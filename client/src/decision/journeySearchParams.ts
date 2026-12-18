@@ -3,20 +3,13 @@
  * the two wins.
  *
  * `journeyState.ts` stores the journey in `sessionStorage`. The URL is the
- * form that a visitor can share. Only `journeySearchParams.ts` converts
- * between the two, and only it sets precedence.
+ * form that a visitor can share.
  *
  * - A valid URL value replaces the stored value of that field. Each field is
  *   decided on its own. `items` is one field: a valid list replaces the whole
  *   stored list.
  * - A missing or invalid URL value is ignored, and the stored value stays.
  *   One exception, for `items`, is stated in `journeyFromSearchParams`.
- * - The URL has one key per field: `goal`, `condition`, `intent`,
- *   `repairMode`, `items`, `priority`, `travelMode`, `location`, and
- *   `distance`. `items` is a comma-separated list of slugs, as in
- *   `items=clothing,tools`.
- * - The URL carries the item types only. The `id`, `brand`, and `model` of an
- *   item are not in the URL.
  * - Nine routes call `hydrateJourneyFromSearch` in `beforeLoad`: `/decide`,
  *   `/decide/reuse`, `/decide/recycle`, `/decide/repair`, and the five
  *   `/decision/*` steps. `/decide/join` and `/decide/service-type` do not.
@@ -53,9 +46,6 @@ export const WILLING_DISTANCES = [1, 3, 5, 10, 20];
  * Maps each of the six lower-case item-type slugs to its item type.
  * `electronics` is `Computer or phone`. `television` is `Television`, so a
  * link can name it. Each type has one slug, so the map reverses without loss.
- *
- * @remarks A lookup with a plain key also finds inherited properties.
- * `'constructor' in ITEM_TYPE_SLUGS` is `true`. See `journeyFromSearchParams`.
  */
 export const ITEM_TYPE_SLUGS: Record<string, string> = {
   clothing: 'Clothing or textiles',
@@ -72,7 +62,7 @@ const TYPE_TO_SLUG: Record<string, string> = Object.fromEntries(
 
 /**
  * The decision search parameters as the router carries them. Every field is
- * optional. The type does not check a value: `journeyFromSearchParams` does.
+ * optional.
  */
 export interface DecisionSearchParams {
   goal?: string;
@@ -82,15 +72,7 @@ export interface DecisionSearchParams {
   items?: string;
   priority?: string;
   travelMode?: string;
-  /**
-   * The router gives a number for a numeric-looking value such as
-   * `location=2134`. `parseDecisionSearchParams` drops that number.
-   */
   location?: string;
-  /**
-   * The router gives a number for `distance=5` and a string for
-   * `distance=abc`. Both forms are accepted.
-   */
   distance?: string | number;
 }
 
@@ -107,10 +89,7 @@ export interface DecisionSearchParams {
  *   so it gives `undefined`. `distance` is the exception: any string or any
  *   number is kept, including `NaN` and `''`. An empty `raw` gives an object
  *   whose nine values are all `undefined`.
- * @throws TypeError when `raw` is `null` or `undefined`. It throws nothing
- *   else for an object.
- * @remarks It does not write and does not read storage. It sets no limit on
- *   the length of a string.
+ * @throws TypeError when `raw` is `null` or `undefined`.
  *
  * @example
  * parseDecisionSearchParams({ goal: 'repair', distance: 5, items: ['x'], location: 2134 });
@@ -191,16 +170,12 @@ function isTravelMode(value: string): value is TravelMode {
  * @throws TypeError when `search` is `null` or `undefined`. When `items` has a
  *   known slug, it also throws what `createRepairItem` throws, such as a
  *   `crypto.randomUUID()` failure. The error is not caught and no patch is
- *   returned. No other field throws.
- * @remarks It does not read the stored journey and does not write. The
- *   precedence over stored values is applied by {@link hydrateJourneyFromSearch}.
- *   It sets no limit on the count of items or the length of a string, except
- *   the 100 units of `location`. A list of 1000 slugs gave 1000 items.
+ *   returned.
+ * @remarks A list of 1000 slugs gave 1000 items.
  *
- *   Each call makes new item `id` values when `crypto.randomUUID` exists.
- *   Without it, `createRepairItem` builds the `id` from the time in
- *   milliseconds. Items made in one call then share an `id`, and so do items
- *   made in the same millisecond.
+ *   Each call makes new item `id` values. Without `crypto.randomUUID`, items
+ *   made in one call share an `id`, and so do items made in the same
+ *   millisecond.
  *
  *   Limit: the slug lookup also finds inherited object properties. The parts
  *   `constructor` and `__proto__` count as known, and their items have a
@@ -284,17 +259,15 @@ export function journeyFromSearchParams(search: DecisionSearchParams): Partial<J
  *
  *   The empty journey `{ items: [], locationInput: '' }` gives `{}`. It is the
  *   same for `items` set to `{}`, `''`, or a number: the `items` key is
- *   skipped and nothing throws. The array is not checked.
+ *   skipped and nothing throws.
  * @throws TypeError when `state` is `null` or `undefined`, when it has no
- *   `items`, or when it has no string `locationInput`. A journey that fits
- *   `JourneyState` throws nothing. `items` set to `null` or `undefined` is the
- *   same as no `items`, so it throws. It also throws when `items` is a
+ *   `items`, or when it has no string `locationInput`. `items` set to
+ *   `null` or `undefined` is the same as no `items`, so it throws. It also throws when `items` is a
  *   non-empty string or any object with a `length` above 0 that is not an
  *   array.
- * @remarks It does not write. The `id`, `brand`, and `model` of an item are
- *   not carried. Each of the six item types in {@link ITEM_TYPE_SLUGS} has a
- *   slug, so it is read back as the same type. It sets no limit on the count
- *   of items or the length of a string.
+ * @remarks The `id`, `brand`, and `model` of an item are not carried. Each of
+ *   the six item types in {@link ITEM_TYPE_SLUGS} has a slug, so it is read
+ *   back as the same type.
  *
  *   Limit: the slug lookup also finds property names inherited from
  *   `Object.prototype`, such as `constructor`, `toString`, and `__proto__`. An
@@ -342,9 +315,7 @@ export function searchParamsFromJourney(state: JourneyState): DecisionSearchPara
  * @throws What {@link journeyFromSearchParams} throws, before any read or
  *   write. After that, what {@link updateJourneyState} throws, when a write
  *   happens. That is `ReferenceError` when there is no `window`, a storage
- *   error such as a quota error, and what `dispatchEvent` throws. No write
- *   happens when no field is valid, so then it does not throw. A failure to
- *   read storage is not thrown.
+ *   error such as a quota error, and what `dispatchEvent` throws.
  * @remarks A route calls it in `beforeLoad`, so the page renders from the
  *   merged journey. The module header names the nine routes.
  *
@@ -375,7 +346,7 @@ export function searchParamsFromJourney(state: JourneyState): DecisionSearchPara
  *   Read failure. When `sessionStorage.getItem` throws, the stored journey
  *   reads as empty and the error does not reach the caller. A valid field is
  *   written into an empty journey, so the unreadable value is replaced and
- *   the event fires. When no field is valid, nothing is read.
+ *   the event fires.
  *
  *   Failure residue. When `setItem` throws, the stored journey stays as it
  *   was, no event fires, and the error reaches the caller. When creating or
@@ -388,7 +359,7 @@ export function searchParamsFromJourney(state: JourneyState): DecisionSearchPara
  *
  *   A listener sees the new journey already stored, because the write comes
  *   before the event. A listener error does not reach the caller of this
- *   function. Node reports it as an uncaught exception. A browser was not run.
+ *   function. Node reports it as an uncaught exception.
  *
  *   Overlap. The read, the merge, and the write run in one synchronous step,
  *   so two calls in one tab do not interleave. Each tab has its own storage.
