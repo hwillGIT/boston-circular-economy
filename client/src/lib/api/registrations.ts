@@ -1,20 +1,18 @@
 /**
  * Registration requests.
  *
- * A registration is a request that holds a name and a contact for one provider. The contact is a
- * phone number or an email address. The provider confirms by phone, as the form tells the visitor.
- * `createRegistration` sends one `POST` and `listRegistrations` sends one `GET`, both through
- * `fetchJSON`. `client.ts` states how `API_BASE` is chosen from `VITE_API_URL`, the headers, the
- * bearer token, and the error types.
+ * A registration is a request that holds a name and a contact for one provider. The provider
+ * confirms by phone, as the form tells the visitor. Every call goes through `fetchJSON`. `client.ts`
+ * states how `API_BASE` is chosen from `VITE_API_URL`, the headers, the bearer token, and the error
+ * types.
  *
  * Users: `decision/RegistrationForm.tsx` calls `createRegistration`. `pages/confirmation.tsx` and
  * `pages/repair-form.tsx` call `listRegistrations`. All three import through the `lib/api` barrel.
  *
- * Server: the server defines no registration route, and no server code names registrations. With
- * the default `API_BASE`, `POST /api/v1/registrations` and `GET /api/v1/registrations` get status
- * 404 with the body `{"detail":"Not Found"}`. Each call then rejects with `ApiError`, `code` is
- * `'UNKNOWN'`, and the message is `API 404: Not Found — {"detail":"Not Found"}` when the status
- * text is `Not Found`. `client.ts` states the error-body rule for other servers. With this server,
+ * Server: the server defines no registration route. With the default `API_BASE`,
+ * `POST /api/v1/registrations` and `GET /api/v1/registrations` get status 404 with the body
+ * `{"detail":"Not Found"}`. Each call then rejects with `ApiError`, `code` is `'UNKNOWN'`, and the
+ * message is `API 404: Not Found — {"detail":"Not Found"}` when the status text is `Not Found`. `client.ts` states the error-body rule for other servers. With this server,
  * no call in this branch records a registration.
  */
 
@@ -24,7 +22,7 @@ import { API_BASE, fetchJSON } from './client';
  * A registration as a response describes it.
  *
  * Fields: `id` is the registration number. `location_id` is the provider id. `name` and `contact`
- * are the text that the visitor gave. `created_at` is a string.
+ * are the text that the visitor gave.
  *
  * Readers: `RegistrationForm` reads `id` from the result of `createRegistration`, and puts it in
  * the `/confirmation` URL. `pages/confirmation.tsx` compares `row.id` with the id in the URL, and
@@ -71,8 +69,7 @@ export interface CreateRegistrationInput {
  * Sends one registration request as a `POST` and returns the `data` property of the response.
  *
  * Request: one `fetchJSON` call to `${API_BASE}/registrations` with `method: 'POST'` and
- * `body: JSON.stringify(input)`. `fetchJSON` adds the headers, and the bearer token when one is
- * stored.
+ * `body: JSON.stringify(input)`.
  *
  * Body: `JSON.stringify` decides the text. It sends the properties in their order, and leaves out a
  * property whose value is `undefined`. It writes `NaN` and `Infinity` as `null`, and a `Date` as an
@@ -142,8 +139,9 @@ export async function createRegistration(input: CreateRegistrationInput): Promis
  * response.
  *
  * Request: one `fetchJSON` call with the URL alone, so the request is a `GET`. The URL is
- * `${API_BASE}/registrations?location_id=` and the text of `locationId`. The id is written as
- * `String` writes it, with no encoding step. The table shows the query text that was run.
+ * `${API_BASE}/registrations?location_id=` and the text of `locationId`. The id is written into the
+ * URL by template interpolation, with no encoding. A `Symbol` rejects with `TypeError` before the
+ * token read and before `fetch`. The table shows the query text that was run.
  *
  * | `locationId` | Query text |
  * | --- | --- |
