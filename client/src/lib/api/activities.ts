@@ -4,7 +4,7 @@
  * `getActivities` and `getImpactStats` read from the API. `logActivity` sends `POST` and
  * `deleteActivity` sends `DELETE`. `computeImpactStats` is local: it reads only its argument. The
  * four network calls go through `fetchJSON`, and `client.ts` states the headers, the bearer token
- * and the error types.
+ * and the error types. `client.ts` also states how `API_BASE` is chosen from `VITE_API_URL`.
  *
  * Server: the server in this branch defines no `/activities` route. Its `router.py` holds `/ping`,
  * `/search` and `/feedback` only.
@@ -164,10 +164,10 @@ export async function deleteActivity(id: number | string): Promise<void> {
  * Reads the impact statistics from the API.
  *
  * Request: a `GET` to `${API_BASE}/activities/stats` through `fetchJSON`, called with the URL alone.
- * The envelope, the return cases and the throw cases are those of `getActivities`.
  *
- * @returns A promise of the server value, `res.data`.
- * @remarks The result is the server value. `computeImpactStats` is a separate local sum.
+ * @returns A promise of `res.data`. The envelope, the return cases and the throw cases are those of
+ *   `getActivities`.
+ * @remarks `computeImpactStats` is the local sum of a list.
  *
  * @example
  * // Mock fetch answers 200 with {"data":{"items_diverted":2,"co2_prevented":6,"money_saved":12.25,"credits_earned":4}}:
