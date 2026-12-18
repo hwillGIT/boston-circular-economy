@@ -132,8 +132,15 @@ function sanitizeState(value: unknown): JourneyState {
  *   - The store cannot be read.
  *   - There is no `window`.
  * @remarks The checks: `items` keeps only entries that have the string fields
- *   `id`, `type`, `brand`, and `model`. `locationInput` is cut to 100
- *   characters. `willingDistance` is 1, 3, 5, 10, or 20.
+ *   `id`, `type`, `brand`, and `model`. An entry keeps any extra properties it
+ *   has, because the check reads only those four fields. `locationInput` is
+ *   cut to 100 characters. `willingDistance` is 1, 3, 5, 10, or 20.
+ *
+ *   The cut counts UTF-16 code units, as `slice(0, 100)` does. An emoji takes
+ *   two units. When the cut falls between them, the text ends with half of the
+ *   pair, a lone high surrogate, and is not well formed. 98 letters and an
+ *   emoji are 100 units and stay whole. 99 letters and an emoji end in the
+ *   lone half. `updateJourneyState` applies the same checks.
  *
  *   It does not write. A damaged stored value stays in storage until the next
  *   write. The empty journey is one shared object, so do not mutate the result.
@@ -239,8 +246,12 @@ function getSnapshot(): JourneyState {
  *
  * @returns The journey, as {@link getJourneyState} returns it. During a server
  *   render it returns the empty journey, whatever the storage holds.
- * @remarks It re-renders on the event `boston-repair-journey-change` and on the
- *   window `storage` event. Call it only inside a component. It does not write.
+ * @remarks The event `boston-repair-journey-change` and the window `storage`
+ *   event each make it read storage again. It returns the same object while
+ *   the checked journey is unchanged. So an event, or a stored value that
+ *   differs only in a key the checks drop, does not by itself cause a render.
+ *   A render follows only when the checked journey differs from the last one
+ *   returned. Call it only inside a component. It does not write.
  *
  * @example
  * // storage holds a goal of 'reuse'
@@ -256,10 +267,15 @@ export function useJourneyState(): JourneyState {
  *
  * @param type - The item type. It is not checked. Defaults to `''`.
  * @returns A new object with the given `type` and empty `brand` and `model`.
- *   The `id` is `crypto.randomUUID()` when the browser has it. Otherwise the
- *   `id` is `item-` and the time in milliseconds, so two calls in the same
- *   millisecond give the same `id`.
- * @remarks It does not write to storage.
+ *   The `id` is `crypto.randomUUID()` when the global `crypto` has it.
+ *   Otherwise the `id` is `item-` and the time in milliseconds, so two calls in
+ *   the same millisecond give the same `id`.
+ * @throws What `crypto.randomUUID()` throws. The error is not caught, so no
+ *   item is made.
+ * @remarks It does not write to storage. It does not check for `window`. It
+ *   reads the global `crypto`, so it runs wherever that global exists, such as
+ *   a server render on Node 24. Where `crypto` is missing, it takes the
+ *   `item-` `id`.
  *
  * @example
  * createRepairItem('Tool');
@@ -283,7 +299,9 @@ export function createRepairItem(type = ''): RepairItem {
  *   `/decision/travel` when `travelMode` or `willingDistance` is missing or
  *   `locationInput` is empty after trimming. `null` when none applies.
  * @remarks It checks that an answer exists and does not check its format. The
- *   recommendation step has no answer, so it has no entry.
+ *   recommendation step has no answer, so it has no entry. For
+ *   `willingDistance`, missing means any false value: `undefined`, `0`, or
+ *   `NaN`. Any other number counts as answered, including `-1` and `2`.
  *
  * @example
  * firstIncompleteRoute({ items: [], locationInput: '' }); // '/decision/goal'
@@ -386,8 +404,10 @@ export function serviceTypeSuggestion(
  *
  * @param goal - The goal. Optional.
  * @returns A new object with `resultTitle`, `optionNoun`, and `noMatchTitle`.
- *   `reuse`, `circular`, and `recycle` each give their own words. `repair`,
- *   `undefined`, and any other value give the repair words.
+ *   `optionNoun` is `reuse` for `reuse`, `circular` for `circular`, and
+ *   `recycling` for `recycle`. `repair`, `undefined`, and any other value give
+ *   `repair`. For every goal, `resultTitle` is `Your {optionNoun} options`. Also,
+ *   `noMatchTitle` is `No {optionNoun} match is available in the preview data`.
  *
  * @example
  * goalPresentation('recycle');
@@ -427,9 +447,29 @@ export function goalPresentation(goal?: DecisionGoal): GoalPresentation {
  * Gives the recommendation text that the recommendation step shows for a goal.
  *
  * @param goal - The goal. Optional.
- * @returns A new object with `title`, `intro`, and `nextStep`. `reuse`,
- *   `circular`, and `recycle` each give their own text. `repair`, `undefined`,
- *   and any other value give the repair text.
+ * @returns A new object with `title`, `intro`, and `nextStep`. `repair`,
+ *   `undefined`, and any other value give the repair text. The text for each
+ *   goal is exactly:
+ *   - `reuse`. `title`: 'Help a working item find its next use'. `intro`:
+ *     'Reuse or donation can keep a useful product in circulation without
+ *     requiring a new owner to buy one.' `nextStep`: 'Compare reuse and
+ *     donation providers, then contact one to confirm that they accept your
+ *     item’s type and condition before making a trip.'
+ *   - `circular`. `title`: 'Keep the item useful through a circular option'.
+ *     `intro`: 'Reuse, resale, sharing, or rental may preserve the item’s
+ *     useful value.' `nextStep`: 'Compare the available circular options, then
+ *     contact the provider to confirm your exact item and current
+ *     availability.'
+ *   - `recycle`. `title`: 'Find a responsible end-of-life option'. `intro`:
+ *     'Recycling is appropriate when repair and reuse are not practical and an
+ *     approved material pathway exists.' `nextStep`: 'We will look for
+ *     recycling listings for your item. If the preview data has no match, you
+ *     will get clear recovery choices instead of an invented recommendation.'
+ *   - `repair`. `title`: 'Start by checking whether repair is practical'.
+ *     `intro`: 'Repair can keep the product in use and avoid an unnecessary
+ *     replacement.' `nextStep`: 'Compare repair providers, then contact one to
+ *     confirm they work on your exact item, brand, and model. Do not travel
+ *     until price, timing, and acceptance are clear.'
  *
  * @example
  * goalRecommendation('reuse').title; // 'Help a working item find its next use'
