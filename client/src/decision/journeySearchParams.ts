@@ -3,8 +3,8 @@
  * the two wins.
  *
  * `journeyState.ts` stores the journey in `sessionStorage`. The URL is the
- * form that a visitor can share. This file is the one place that converts
- * between the two. It is also the one place that sets precedence.
+ * form that a visitor can share. Only `journeySearchParams.ts` converts
+ * between the two, and only it sets precedence.
  *
  * - A valid URL value replaces the stored value of that field. Each field is
  *   decided on its own. `items` is one field: a valid list replaces the whole
@@ -19,7 +19,7 @@
  *   item are not in the URL.
  * - Nine routes call `hydrateJourneyFromSearch` in `beforeLoad`: `/decide`,
  *   `/decide/reuse`, `/decide/recycle`, `/decide/repair`, and the five
- *   `/decision/*` steps.
+ *   `/decision/*` steps. `/decide/join` and `/decide/service-type` do not.
  */
 
 import {
@@ -76,13 +76,9 @@ const TYPE_TO_SLUG: Record<string, string> = Object.fromEntries(
  */
 export interface DecisionSearchParams {
   goal?: string;
-  /** Allowed values: `working` and `broken`. */
   condition?: string;
-  /** Allowed values: `keep` and `pass-on`. */
   intent?: string;
-  /** Allowed values: `event` and `shop`. */
   repairMode?: string;
-  /** Comma-separated slugs, as in `clothing,tools`. */
   items?: string;
   priority?: string;
   travelMode?: string;
@@ -111,8 +107,10 @@ export interface DecisionSearchParams {
  *   so it gives `undefined`. `distance` is the exception: any string or any
  *   number is kept, including `NaN` and `''`. An empty `raw` gives an object
  *   whose nine values are all `undefined`.
- * @throws TypeError when `raw` is `null` or `undefined`.
- * @remarks It does not write and does not read storage.
+ * @throws TypeError when `raw` is `null` or `undefined`. It throws nothing
+ *   else for an object.
+ * @remarks It does not write and does not read storage. It sets no limit on
+ *   the length of a string.
  *
  * @example
  * parseDecisionSearchParams({ goal: 'repair', distance: 5, items: ['x'], location: 2134 });
@@ -171,8 +169,10 @@ function isTravelMode(value: string): value is TravelMode {
  *   value. `{}` is returned when no field passes, and for an empty `search`.
  *   The rules, by field:
  *   - `goal`, `condition`, `intent`, `repairMode`, `priority`, `travelMode`:
- *     the value must be one of the allowed values, in the same case. `Repair`,
- *     ` repair`, and `''` fail.
+ *     the value must be in the matching list, in the same case. The lists are
+ *     `DECISION_GOALS`, `ITEM_CONDITIONS`, `ITEM_INTENTS`, `REPAIR_MODES`,
+ *     `DECISION_PRIORITIES`, and `DECISION_TRAVEL_MODES`. `Repair`, ` repair`,
+ *     and `''` fail.
  *   - `items`: the text is split at commas. Each part is trimmed and lower
  *     cased, and an empty part is dropped. A part that is a key of
  *     {@link ITEM_TYPE_SLUGS} becomes an item with that type, an empty `brand`
@@ -188,10 +188,19 @@ function isTravelMode(value: string): value is TravelMode {
  *     of those, so `'5'`, `'05'`, `' 5 '`, `'5.0'`, `'5e0'`, and `'0x5'` all
  *     give 5. `''`, `' '`, `'abc'`, 0, 2, 5.5, 7, -5, `NaN`, and `Infinity`
  *     leave it out.
+ * @throws TypeError when `search` is `null` or `undefined`. When `items` has a
+ *   known slug, it also throws what `createRepairItem` throws, such as a
+ *   `crypto.randomUUID()` failure. The error is not caught and no patch is
+ *   returned. No other field throws.
  * @remarks It does not read the stored journey and does not write. The
  *   precedence over stored values is applied by {@link hydrateJourneyFromSearch}.
- *   Each call makes new item `id` values, so two calls with the same `items`
- *   give different `id` values.
+ *   It sets no limit on the count of items or the length of a string, except
+ *   the 100 units of `location`. A list of 1000 slugs gave 1000 items.
+ *
+ *   Each call makes new item `id` values when `crypto.randomUUID` exists.
+ *   Without it, `createRepairItem` builds the `id` from the time in
+ *   milliseconds. Items made in one call then share an `id`, and so do items
+ *   made in the same millisecond.
  *
  *   Limit: the slug lookup also finds inherited object properties. The parts
  *   `constructor` and `__proto__` count as known, and their items have a
@@ -256,26 +265,36 @@ export function journeyFromSearchParams(search: DecisionSearchParams): Partial<J
 }
 
 /**
- * Builds the search parameters for a journey. A key is present only for a
- * field that has a value.
+ * Builds the search parameters for a journey.
  *
  * @param state - The journey. Not mutated.
- * @returns A new object. The keys:
+ * @returns A new object. A key is present only for a field that has a value.
+ *   The keys:
  *   - `goal`, `condition`, `intent`, `repairMode`, `priority`, `travelMode`:
- *     present when the value is set. The value is copied and not checked, so
- *     `goal: 'bogus'` gives `goal: 'bogus'`.
+ *     present when the value is not `undefined` and not `''`. The value is
+ *     copied and not checked, so `goal: 'bogus'` gives `goal: 'bogus'`.
  *   - `items`: the slugs of the item types, joined with `,`, in item order. A
- *     repeated type gives a repeated slug. An item type that has no slug is
- *     skipped. The key is absent when no item has a slug.
+ *     repeated type gives a repeated slug. A type with no slug is skipped. The
+ *     match is exact, so `tool`, ` Tool`, and `computer or phone` have no slug.
+ *     The key is absent when no item has a slug.
  *   - `location`: `locationInput` trimmed. It is absent when the trimmed text
  *     is empty. It is not cut to 100 characters.
  *   - `distance`: `willingDistance` as a number. It is present for any number
  *     that is not `undefined`, including 0 and 7.
  *
  *   The empty journey `{ items: [], locationInput: '' }` gives `{}`.
+ * @throws TypeError when `state` is `null` or when it has no `items` array. A
+ *   journey that fits `JourneyState` throws nothing.
  * @remarks It does not write. The `id`, `brand`, and `model` of an item are
  *   not carried. Each of the six item types in {@link ITEM_TYPE_SLUGS} has a
- *   slug, so it is read back as the same type.
+ *   slug, so it is read back as the same type. It sets no limit on the count
+ *   of items or the length of a string.
+ *
+ *   Limit: the slug lookup also finds property names inherited from
+ *   `Object.prototype`, such as `constructor`, `toString`, and `__proto__`. An
+ *   item with such a type is not skipped. Its slug is the text of the inherited
+ *   value, such as `function Object() { [native code] }` for `constructor`.
+ *   {@link journeyFromSearchParams} does not read that text back as an item.
  *
  * @example
  * searchParamsFromJourney({
@@ -309,41 +328,70 @@ export function searchParamsFromJourney(state: JourneyState): DecisionSearchPara
 }
 
 /**
- * Merges the valid URL fields into the stored journey. A valid URL value
- * replaces the stored value of that field.
+ * Merges the valid URL fields into the stored journey.
  *
  * @param search - The parameters, as {@link parseDecisionSearchParams} gives
  *   them. Not mutated.
  * @returns Nothing.
- * @throws What {@link updateJourneyState} throws, when a write happens. That
- *   is `ReferenceError` when there is no `window`, and a storage error such as
- *   a quota error. No write happens when no field is valid, so then it does
- *   not throw.
- * @remarks Each decide route calls it in `beforeLoad`, so the page renders
- *   from the merged journey.
+ * @throws What {@link journeyFromSearchParams} throws, before any read or
+ *   write. After that, what {@link updateJourneyState} throws, when a write
+ *   happens. That is `ReferenceError` when there is no `window`, a storage
+ *   error such as a quota error, and what `dispatchEvent` throws. No write
+ *   happens when no field is valid, so then it does not throw. A failure to
+ *   read storage is not thrown.
+ * @remarks A route calls it in `beforeLoad`, so the page renders from the
+ *   merged journey. The module header names the nine routes.
  *
  *   The write rule. When {@link journeyFromSearchParams} gives `{}`, it does
  *   not read or write storage and fires no event. Otherwise it merges the
  *   patch over the stored journey. It writes through `updateJourneyState`
  *   only when the merged journey differs from the stored one when both are
  *   written as JSON. An identical value, such as `goal=repair` for a stored
- *   goal of `repair`, does not write and fires no event. A write fires
- *   `boston-repair-journey-change`.
+ *   goal of `repair`, does not write and fires no event.
  *
- *   `items` always writes. Each URL item has a new `id`, so the merged list
- *   always differs. The URL list replaces the stored list, including the
- *   `id`, `brand`, and `model` of each stored item. A stored `brand` of
- *   `Acme` is lost when the URL has `items=tools`.
+ *   `items` writes on every call, because each URL item has a new random `id`.
+ *   The URL list replaces the stored list, including the `id`, `brand`, and
+ *   `model` of each stored item. A stored `brand` of `Acme` is lost when the
+ *   URL has `items=tools`. Without `crypto.randomUUID`, the `id` repeats within
+ *   one millisecond. A repeated `items=tools` over an identical stored list
+ *   then writes nothing.
  *
- *   A stored journey that fails its checks reads as empty, so a valid URL
- *   field is written into an empty journey. The write replaces the damaged
- *   value.
+ *   Damaged storage, as {@link getJourneyState} defines it. Stored text that
+ *   is not valid JSON, or not a JSON object, reads as the empty journey. A
+ *   valid URL field is then written into an empty journey, and the write
+ *   replaces the damaged value.
  *
- *   Failure residue: when `setItem` throws, the stored journey stays as it
- *   was, no event fires, and the error reaches the caller.
+ *   A stored object with one invalid field keeps its other fields, and the
+ *   invalid field reads as missing. A URL field that leaves the read journey
+ *   unchanged writes nothing, so the invalid stored field stays in storage.
+ *   Any other valid field writes the read journey without it.
  *
- *   Overlap: the read, the merge, and the write run in one synchronous step,
+ *   Read failure. When `sessionStorage.getItem` throws, the stored journey
+ *   reads as empty and the error does not reach the caller. A valid field is
+ *   written into an empty journey, so the unreadable value is replaced and
+ *   the event fires. When no field is valid, nothing is read.
+ *
+ *   Failure residue. When `setItem` throws, the stored journey stays as it
+ *   was, no event fires, and the error reaches the caller. When creating or
+ *   dispatching the event throws, the new journey is already stored and the
+ *   error reaches the caller.
+ *
+ *   The event is a plain `Event`, not a `CustomEvent`. It is named
+ *   `boston-repair-journey-change`, and `window` is its target. It has no
+ *   payload and does not bubble. A write fires it once.
+ *
+ *   A listener sees the new journey already stored, because the write comes
+ *   before the event. A listener error does not reach the caller of this
+ *   function. Node reports it as an uncaught exception. A browser was not run.
+ *
+ *   Overlap. The read, the merge, and the write run in one synchronous step,
  *   so two calls in one tab do not interleave. Each tab has its own storage.
+ *
+ *   Reentrancy. A listener can call it again, after the first write and inside
+ *   the first event. The inner call merges over the first write, and its event
+ *   reaches the listener. The first call returns last. With `{ goal: 'repair' }`
+ *   first and a listener that calls `{ priority: 'time' }`, storage ends with
+ *   both.
  *
  * @example
  * // storage holds {"goal":"repair","items":[],"locationInput":"","willingDistance":5}
