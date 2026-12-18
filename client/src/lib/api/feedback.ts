@@ -118,8 +118,9 @@ export interface FeedbackRecord {
  * @throws A promise rejection, by cause.
  *   - A status outside 200 to 299 rejects with `ApiError`. For this server, the message reads
  *     `API `, the status, `: ` and the status text, then ` — ` and the body text, and `code` is
- *     `'UNKNOWN'`. A response with an `{"error":{"message": ...}}` body gives its own message and
- *     `code`. The module header states which bodies this server answers with 422 and with 501.
+ *     `'UNKNOWN'`. A response with a string `error.message` gives that message, and its string
+ *     `error.code` or `'UNKNOWN'`, as `client.ts` states. The module header states which bodies
+ *     this server answers with 422 and with 501.
  *   - A status of 204 rejects with `TypeError`, because `fetchJSON` gives `undefined`. A JSON `null`
  *     body rejects with `TypeError` in the same way.
  *   - A circular value in `input`, or a `BigInt`, rejects with `TypeError`. This happens before the
