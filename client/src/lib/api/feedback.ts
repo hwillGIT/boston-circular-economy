@@ -9,15 +9,17 @@
  * `FeedbackKind` through the `lib/api` barrel.
  *
  * Server: with the default `API_BASE`, the URL is `POST /api/v1/feedback`, which the server defines.
- * The server body type, `FeedbackInput` in `schema.py`, requires `reaction` (`like` or `dislike`)
- * and takes an optional `message`. The body of this module holds `kind`, `category` and `message`,
- * and no `reaction`, so the server answers 422. A body that holds `reaction` gets 501. The route
- * has no storage code yet, so the server stores no report.
+ * The server body type, `FeedbackInput` in `schema.py`, requires `reaction`, which is `'like'` or
+ * `'dislike'`. It takes `message` as a string or `null`, with no length limit. It holds no field for
+ * `category`, `contact_email`, or `location_id`, and the route ignores extra fields.
+ *
+ * Status: a body without `reaction`, with another `reaction`, or with a `message` that is not a
+ * string gets 422, and the message starts with `API 422: `. The body of this module holds no
+ * `reaction`, so it gets 422. A valid server body gets 501, and the message starts with
+ * `API 501: `. The route has no storage code yet, so the server stores no report.
  *
  * Other module: `client/src/api/feedback.ts` holds `useSubmitFeedback`, which posts the server
  * `FeedbackInput` body through `openapi-fetch`. That is a different module, and nothing calls it.
- *
- * @module api/feedback
  */
 
 import { API_BASE, fetchJSON } from './client';
@@ -26,8 +28,8 @@ import { API_BASE, fetchJSON } from './client';
  * The kind of a report. `'provider'` is a report about one listing. `'tool'` is a report about the
  * app, such as a page that does not work.
  *
- * `pages/feedback.tsx` reads the kind from the URL, uses `'tool'` when the URL has none, and offers
- * a different list of categories for each kind.
+ * `pages/feedback.tsx` reads the kind from the URL and offers a different list of categories for
+ * each kind. It uses `'tool'` when the URL has no `kind` or a value other than these two.
  */
 export type FeedbackKind = 'provider' | 'tool';
 
@@ -51,15 +53,13 @@ export type FeedbackKind = 'provider' | 'tool';
  * - `request_id`: the reference code of a failed request, a string. The page sends the trimmed text
  *   when it is not empty. No server code reads or logs it.
  *
- * Pairing: the type allows any `kind` with any optional field. `pages/feedback.tsx` decides which
- * fields go with which kind, and `submitFeedback` sends whatever the object holds.
- *
- * Run time: the type exists at compile time only. Any property that the object holds is sent,
- * including `reaction`, which is the field that the server requires. A value outside the types is
- * sent as it is.
+ * Pairing and run time: the type exists at compile time only, and it allows any `kind` with any
+ * optional field. `pages/feedback.tsx` decides which fields go with which kind. `submitFeedback`
+ * sends what `JSON.stringify` keeps of the object, extra properties included, and states the rules.
  *
  * Validity beyond the types, such as category words, message length, email shape, and whether the
- * listing exists, belongs to `pages/feedback.tsx`. The server body type holds no field for these.
+ * listing exists, belongs to `pages/feedback.tsx`. The module header states what the server body
+ * type holds.
  *
  * @example
  * const input: CreateFeedbackInput = { kind: 'provider', location_id: 12, category: 'closed', message: 'Shut since May' };
@@ -78,11 +78,10 @@ export interface CreateFeedbackInput {
  * The record that `submitFeedback` is typed to return.
  *
  * Fields: `id` is the report number, and `pages/feedback.tsx` shows it as `#id`. `kind` is the kind
- * of the report. `status` and `created_at` are strings, and no server code in this branch defines
- * their values. The page reads `id` only.
+ * of the report. `status` and `created_at` are strings. The page reads `id` only.
  *
- * No server code in this branch returns a record, so the four fields are the type only. The client
- * does not check them, and the response decides what the caller gets, as `submitFeedback` states.
+ * No server code in this branch returns a record or defines `status` or `created_at`, so the four
+ * fields are the type only. The client does not check them, and the response decides what the caller gets, as `submitFeedback` states.
  */
 export interface FeedbackRecord {
   id: number;
@@ -117,10 +116,9 @@ export interface FeedbackRecord {
  *   `data`, such as a bare record or an array, gives `undefined`. Other properties of the response,
  *   such as `meta`, are discarded.
  * @throws A promise rejection, by cause.
- *   - A status outside 200 to 299 rejects with `ApiError`. For the body of this module, this
- *     server answers 422. The message reads `API 422: ` and the status text, then ` — ` and the
- *     body text, and `code` is `'UNKNOWN'`. A body that holds `reaction` gets 501, and its message
- *     starts with `API 501: `.
+ *   - A status outside 200 to 299 rejects with `ApiError`. The message reads `API `, the status, `: `
+ *     and the status text, then ` — ` and the body text. `code` is `'UNKNOWN'`. The module header
+ *     states which bodies this server answers with 422 and with 501.
  *   - A status of 204 rejects with `TypeError`, because `fetchJSON` gives `undefined`. A JSON `null`
  *     body rejects with `TypeError` in the same way.
  *   - A circular value in `input`, or a `BigInt`, rejects with `TypeError`. This happens before the
@@ -128,16 +126,16 @@ export interface FeedbackRecord {
  *   - A body that is empty or not JSON on a status from 200 to 299 other than 204 rejects with
  *     `SyntaxError`. A `fetch` that rejects, or a token read that throws, gives that error to the
  *     caller. `client.ts` states these cases.
- * @remarks Failure residue: one call sends one `POST`. After any rejection, a second call with the
- *   same input sends a second `POST` with the same body text.
- *   A rejection by `fetch`, a `SyntaxError`, or a `TypeError` for a 204 does not show whether the
+ * @remarks Failure residue: a call that reaches `fetchJSON` sends one request. After such a
+ *   rejection, a second call with the same input sends a second `POST` with the same body text. A
+ *   rejection by `fetch`, a `SyntaxError`, or a `TypeError` for a 204 does not show whether the
  *   server received the first request.
  *
  *   After a rejection, `pages/feedback.tsx` keeps every field of the form and enables the button
- *   again. It shows the error message when the message is not empty and does not start with `API `.
- *   Otherwise it shows `We could not send your feedback. Try again.` A result of `undefined` makes
- *   the page read `record.id` of `undefined`. That throws a `TypeError` whose message does not start
- *   with `API `, so the page shows that message.
+ *   again. It shows the error message when the error is an `Error` and its message is not empty and
+ *   does not start with `API `. Otherwise it shows `We could not send your feedback. Try again.` A
+ *   result of `undefined` makes the page read `record.id` of `undefined`. That throws a `TypeError`
+ *   whose message does not start with `API `, so the page shows that message.
  *
  *   Overlap: two calls at once send two `POST` requests, and the promises settle in the order of the
  *   responses. The page disables the button while the call runs. `handleSubmit` does not read
