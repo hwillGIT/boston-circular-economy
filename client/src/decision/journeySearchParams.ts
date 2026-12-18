@@ -287,8 +287,10 @@ export function journeyFromSearchParams(search: DecisionSearchParams): Partial<J
  *   skipped and nothing throws. The array is not checked.
  * @throws TypeError when `state` is `null` or `undefined`, when it has no
  *   `items`, or when it has no string `locationInput`. A journey that fits
- *   `JourneyState` throws nothing. It also throws when `items` is a non-empty
- *   string or any object with a `length` above 0 that is not an array.
+ *   `JourneyState` throws nothing. `items` set to `null` or `undefined` is the
+ *   same as no `items`, so it throws. It also throws when `items` is a
+ *   non-empty string or any object with a `length` above 0 that is not an
+ *   array.
  * @remarks It does not write. The `id`, `brand`, and `model` of an item are
  *   not carried. Each of the six item types in {@link ITEM_TYPE_SLUGS} has a
  *   slug, so it is read back as the same type. It sets no limit on the count
