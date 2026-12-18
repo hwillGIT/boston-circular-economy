@@ -4,7 +4,7 @@ This guide lists the calls between the client and the server and what each call 
 
 ## Which calls exist?
 
-The server defines three routes. The client calls many more. Only the first three rows below work against the server on this branch.
+The server defines three routes. The client calls many more. Only the first two rows below match a defined server route. Only the first row returns data, and the second row answers 501.
 
 | Client call | Request | Server route | Defined |
 | --- | --- | --- | --- |
@@ -45,7 +45,7 @@ The `lib/api` wrapper `fetchJSON` throws an `ApiError` for any status outside 20
 
 The `openapi-fetch` layer throws its own `ApiError`, with `status` and `body`. Its message is the `detail` string, or `Request failed with status {status}`. Nothing uses that layer today.
 
-Pages show a fixed sentence and not the thrown message, with one exception. `/search` matches the text `not covered by the listings` in the message to show a ZIP-specific sentence. No server code produces that text.
+Most pages show a fixed sentence and not the thrown message. Three places use the message. `/search` matches the text `not covered by the listings` in the message to show a ZIP-specific sentence, and no server code produces that text. `/feedback` shows the message when it is not empty and does not start with `API `. `ActivityLogForm` always shows the message. With this server, every error status gives a message that starts with `API `, so `/feedback` shows its fixed sentence and `ActivityLogForm` shows the `API {status}` text.
 
 `fetchJSON` reads a bearer token from `localStorage` under `bce_token` and sends it when present. The server checks no token.
 
@@ -63,7 +63,7 @@ Pages show a fixed sentence and not the thrown message, with one exception. `/se
 
 | Case | Behavior |
 | --- | --- |
-| A page starts a new fetch before the old one ends. | `/search`, `/results`, `/options/$optionId`, `/confirmation`, and `/feedback` set a `cancelled` flag in the effect cleanup. They ignore the late response. The old request still runs to the end. |
+| A page starts a new fetch before the old one ends. | `/search`, `/results`, `/options/$optionId`, `/confirmation`, `/feedback`, and `/repair-form` set a `cancelled` flag in the effect cleanup. They ignore the late response. The old request still runs to the end. |
 | The registration form submits twice. | The button is disabled while the call runs, so a second click does nothing. |
 | `useExploreLocations` loads again after a retry. | The hook does not cancel the earlier call. The last response to arrive sets the state. |
 | Two browser tabs change the journey. | Each tab has its own `sessionStorage`, so neither sees the other. |
