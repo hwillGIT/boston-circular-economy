@@ -156,9 +156,10 @@ interface ApiErrorBody {
  * Token: it reads `localStorage.getItem('bce_token')` before any network call. The test is
  * truthiness. The values `null`, `''`, `0`, `false` and `NaN` send no `Authorization` header. A
  * stand-in that returns `7`, `true` or `{}` sends `Bearer 7`, `Bearer true` and
- * `Bearer [object Object]`. The string `'0'` is sent. When the read throws, no request is sent and
- * the returned promise rejects with that error. When `localStorage` is not defined, it rejects with
- * `ReferenceError`.
+ * `Bearer [object Object]`. The string `'0'` is sent.
+ *
+ * Token read errors: when the read throws, no request is sent and the returned promise rejects with
+ * that error. When `localStorage` is not defined, it rejects with `ReferenceError`.
  *
  * @param url - The full URL.
  * @param options - Request options, passed to `fetch` as described above. Not mutated. Optional.
