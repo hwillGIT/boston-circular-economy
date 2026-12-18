@@ -26,6 +26,9 @@ import { API_BASE, fetchJSON } from './client';
  * `JSON.stringify` keeps, including an `id`, a `co2_saved` or a `credits` that is present anyway.
  * No server code in this branch derives `co2_saved` or `credits`.
  *
+ * Validity beyond these types, such as date format, text length, `action` and `item` words, and
+ * numeric range and unit, belongs to the server.
+ *
  * @example
  * // A valid input:
  * const input: NewActivityInput = { date: '2026-12-01T10:00:00.000Z', action: 'repair', item: 'Toaster', savings: 10 };
@@ -49,6 +52,9 @@ export type NewActivityInput = Omit<Activity, 'id' | 'co2_saved' | 'credits'>;
  *   - A status from 200 to 299 other than 204 with an empty or non-JSON body rejects with
  *     `SyntaxError`.
  *   - A `fetch` that rejects gives that error to the caller.
+ * @remarks Ordering, filtering, pagination and uniqueness of the list belong to the server value,
+ *   which the function returns as supplied. Two calls at once send two requests, and the promises
+ *   settle in the order of the responses.
  *
  * @example
  * // Mock fetch answers 200 with {"data":[{"id":1}],"meta":{"page":1}}:
@@ -165,9 +171,10 @@ export async function deleteActivity(id: number | string): Promise<void> {
  *
  * Request: a `GET` to `${API_BASE}/activities/stats` through `fetchJSON`, called with the URL alone.
  *
- * @returns A promise of `res.data`. The envelope, the return cases and the throw cases are those of
- *   `getActivities`.
- * @remarks `computeImpactStats` is the local sum of a list.
+ * @returns A promise of `res.data`. The envelope, the return cases, the throw cases and the overlap
+ *   of simultaneous calls are those of `getActivities`.
+ * @remarks Snapshot time, freshness and aggregation window belong to the server value.
+ *   `computeImpactStats` is the local sum of a list.
  *
  * @example
  * // Mock fetch answers 200 with {"data":{"items_diverted":2,"co2_prevented":6,"money_saved":12.25,"credits_earned":4}}:
