@@ -7,16 +7,10 @@
  *
  * After each write by `recordActivity`, `lastActiveWeek` is in `weeklyHistory`
  * and `longestStreak` is at least `currentStreak`. This holds when the stored
- * counts are finite numbers. Reads do not validate the stored value. A
- * malformed record is returned as it is, or makes `recordActivity` throw.
- *
- * Nothing in the module limits the size of `weeklyHistory`, locks the key, or
- * deletes the key. It registers no `storage` listener. The module has no
- * tests: no test file imports it.
+ * counts are finite numbers.
  *
  * `components/ActivityLogForm.tsx` calls `recordActivity` after its
- * `logActivity` call succeeds. Nothing outside this module calls
- * `getStreakData` or `getCurrentWeek`.
+ * `logActivity` call succeeds.
  */
 
 /**
@@ -34,23 +28,20 @@ export interface StreakData {
 const STREAK_KEY = 'bce_eco_streak';
 
 /**
- * Returns the week label for the current moment from the system clock, without
- * touching the store.
+ * Returns the week label for the current moment from the system clock.
  *
  * @returns A string `YYYY-Wn`. `YYYY` is the year of the Thursday of that week.
  *   Outside the clock cases below, `n` is 1 to 53 and has no zero padding:
- *   `2026-W2`, not `2026-W02`. A week
- *   starts on Monday at 00:00 UTC, whatever the time zone of the device. Early
- *   January and late December can belong to the neighbour year: `2027-01-01`
- *   is in `2026-W53`.
+ *   `2026-W2`, not `2026-W02`. A week starts on Monday at 00:00 UTC, whatever
+ *   the time zone of the device. Early January and late December can belong to
+ *   the neighbour year: `2027-01-01` is in `2026-W53`.
  * @remarks It follows ISO 8601 week numbering, with one fault. Take the year of
  *   the Thursday of the week. If that year starts on a Friday (UTC), the number
  *   is one too high at any time after 00:00:00.000 UTC. Those years include
  *   2021 and 2027. In them `W1` appears only at exactly 00:00:00.000 UTC, and
  *   the last week of a 52-week year reads `W53`.
  *
- *   Clock cases: no date range is supported or promised. `YYYY` is the UTC year
- *   printed as it is, with no padding and a `-` sign when negative: `999-W24`,
+ *   Clock cases: `YYYY` is the UTC year printed as it is, with no padding and a `-` sign when negative: `999-W24`,
  *   `-1-W25`, `10000-W24`. A valid `Date` runs from `-271821-04-20T00:00:00.000Z`
  *   to `+275760-09-13T00:00:00.000Z`. The final instant that gives `-271821-WNaN`
  *   is `-271820-01-02T23:59:59.999Z`, and every earlier valid instant gives it too.
@@ -75,11 +66,11 @@ const STREAK_KEY = 'bce_eco_streak';
  * getCurrentWeek(); // '2027-W2'
  * // Clock set to 2027-01-04T00:00:00.000Z
  * getCurrentWeek(); // '2027-W1'
- * // Clock set to -271821-04-20T00:00:00.000Z, the earliest valid date
+ * // Clock set to -271821-04-20T00:00:00.000Z
  * getCurrentWeek(); // '-271821-WNaN'
- * // Clock set to +275760-09-13T00:00:00.000Z, the latest valid date
+ * // Clock set to +275760-09-13T00:00:00.000Z
  * getCurrentWeek(); // '275760-W37'
- * // Clock set to one millisecond outside either end, an invalid date
+ * // Clock set to one millisecond outside either end
  * getCurrentWeek(); // 'NaN-WNaN'
  * // Clock set to 0050-06-15T12:00:00Z, the year 50. The Thursday moment is
  * // 0050-06-16T12:00:00Z, so y=50, j=166.5, G=-693960, n=ceil(-693792.5/7)
@@ -105,7 +96,7 @@ export function getCurrentWeek(): string {
  *   (`null`, `0`, `"x"`, `true`) is returned as that primitive.
  * @throws SyntaxError when the stored text is not valid JSON.
  * @throws ReferenceError when `localStorage` is not defined. Otherwise whatever
- *   access to `localStorage` or `getItem` throws. Nothing catches it.
+ *   access to `localStorage` or `getItem` throws.
  *
  * @example
  * // localStorage holds
@@ -137,8 +128,7 @@ export function getStreakData(): StreakData {
  * Or `lastActiveWeek` is week 52 or higher of the previous year and the
  * current week is week 1. In every other case `currentStreak` becomes 1. This
  * includes a week that is earlier than `lastActiveWeek`, and an empty or
- * unreadable `lastActiveWeek`. `longestStreak` becomes the larger of its old
- * value and the new `currentStreak`, each read as a number.
+ * unreadable `lastActiveWeek`.
  *
  * `lastActiveWeek` that is absent, `null`, `false`, zero, or an empty string
  * counts as no earlier week: it is not parsed and the streak resets. Any
@@ -166,7 +156,7 @@ export function getStreakData(): StreakData {
  *   throw: `includes` finds it, no entry is added, and the call writes.
  * @throws ReferenceError when `localStorage` is not defined. Otherwise whatever
  *   access to `localStorage`, `getItem`, or `setItem` throws, for example when
- *   the quota is full. Nothing catches it.
+ *   the quota is full.
  * @remarks Failure residue: after any throw the stored record keeps its old
  *   value, and the new streak is lost.
  *
@@ -175,9 +165,9 @@ export function getStreakData(): StreakData {
  *   first. Two tabs can read the same record, and the last write wins. The
  *   write of the other tab is lost.
  *
- *   Count types: the call does not validate counts, and apart from Count throw
- *   it does not throw for them. In the continue case `currentStreak + 1` follows the JavaScript `+` rule: a
- *   string, array, or object count joins as text, so `'2'` becomes `'21'`.
+ *   Count types: in the continue case `currentStreak + 1` follows the
+ *   JavaScript `+` rule: a string, array, or object count joins as text, so
+ *   `'2'` becomes `'21'`.
  *   `null` and `false` add as 0, `true` as 1, and a missing count gives `NaN`.
  *   In the reset case `currentStreak` is the number 1. `longestStreak` is
  *   `Math.max` of both counts, each read with `Number`. It is always a number
@@ -201,18 +191,18 @@ export function getStreakData(): StreakData {
  *   Count values: a missing `currentStreak` gives `NaN` in both counts in the
  *   continue case, and 1 in the reset case. A missing `longestStreak` becomes
  *   `NaN` in both cases. A `NaN` or infinite result is returned as it is, and
- *   `JSON.stringify` saves it as `null`. No clamp, rounding, or limit applies.
+ *   `JSON.stringify` saves it as `null`.
  *   Fractional and negative counts count up from their value in the continue
  *   case. A count of 2^53 or more can stay the same after adding 1.
  *
  *   History: `weeklyHistory` keeps every entry in place, including duplicates,
  *   unsorted entries, and entries that are not strings. The check for the
  *   current week uses strict equality on each entry, so an entry that is not
- *   the current week string never matches. The list has no limit, and the call
- *   appends at most one entry. 150 weeks of calls give 150 entries.
+ *   the current week string never matches. The call appends at most one entry.
+ *   150 weeks of calls give 150 entries.
  *
- *   Other fields: unknown fields of the stored object are kept as they are, in
- *   the saved record and in the same-week return.
+ *   Other fields: unknown fields of the stored object are kept as they are in
+ *   the saved record.
  *
  * @example
  * // Clock set to 2026-03-16T12:00:00Z (week 2026-W12). localStorage holds
