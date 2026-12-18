@@ -19,7 +19,7 @@ The server defines three routes. The client calls 9 more paths. Only the first t
 | `createRegistration`, `listRegistrations` in [`lib/api/registrations.ts`](../client/src/lib/api/registrations.ts) | `POST /registrations`, `GET /registrations` | None | No |
 | `getActivities`, `logActivity`, `deleteActivity`, `getImpactStats` in [`lib/api/activities.ts`](../client/src/lib/api/activities.ts) | `GET /activities`, `POST /activities`, `DELETE /activities/{id}`, `GET /activities/stats` | None | No |
 
-The paths in the lower rows start with `VITE_API_URL`, or `/api/v1` when that variable is unset. The server also defines `GET /api/v1/ping`, and no client code calls it. `computeImpactStats` in `activities.ts` makes no call. Only `ActivityLogForm` calls `logActivity`, and no client code calls the other activity functions.
+The paths in the lower rows start with `VITE_API_URL`, or `/api/v1` when that variable is unset. The server also defines `GET /api/v1/ping`, and no client code calls it. `computeImpactStats` is local and makes no call. Only `ActivityLogForm` calls an `activities.ts` function: `logActivity`.
 
 [Architecture](architecture.md) explains the two layers.
 
@@ -65,7 +65,7 @@ Most pages show a fixed sentence and not the thrown message. Three places use th
 | --- | --- |
 | A page starts a new fetch before the old one ends. | `/search`, `/results`, `/options/$optionId`, `/confirmation`, `/feedback`, and `/repair-form` set a `cancelled` flag in the effect cleanup. They ignore the late response. The old request still runs to the end. |
 | The registration form submits twice. | The button is disabled while the call runs, so a second click does nothing. |
-| `ActivityLogForm` submits twice. | The submit button is disabled while the call runs, and the submit handler does not check that state. [`activities.ts`](../client/src/lib/api/activities.ts) has no lock and no idempotency key, so two `logActivity` calls send two `POST` requests. |
+| `ActivityLogForm` submits twice. | The submit button is disabled while the call runs. Two `logActivity` calls at once send two `POST` requests, as [`activities.ts`](../client/src/lib/api/activities.ts) states. |
 | `useExploreLocations` loads again after a retry. | The earlier call keeps running. The last response to arrive sets the state. |
 | Two browser tabs change the journey. | Each tab has its own `sessionStorage`, so each keeps its own journey. |
 | The ETL writes `locations.json` while the server reads it. | The writer truncates the file and then writes it. A read in that gap fails to parse. The write happens in place. |
