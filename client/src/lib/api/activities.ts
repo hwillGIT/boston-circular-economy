@@ -2,18 +2,15 @@
  * Activity log calls.
  *
  * `getActivities` and `getImpactStats` read from the API. `logActivity` sends `POST` and
- * `deleteActivity` sends `DELETE`. `computeImpactStats` is local: it reads only its argument. The four
- * network calls go through `fetchJSON`, and `client.ts` states the headers, the bearer token and the
- * error types.
- *
- * Invariant: the module keeps no state.
+ * `deleteActivity` sends `DELETE`. `computeImpactStats` is local: it reads only its argument. The
+ * four network calls go through `fetchJSON`, and `client.ts` states the headers, the bearer token
+ * and the error types.
  *
  * Server: the server in this branch defines no `/activities` route. Its `router.py` holds `/ping`,
  * `/search` and `/feedback` only.
  *
  * Users: only `components/ActivityLogForm.tsx` calls this module, and it calls `logActivity`
- * through the `lib/api` barrel. No client code calls the other functions. No test file covers the
- * module.
+ * through the `lib/api` barrel.
  */
 
 import type { Activity, ImpactStats } from '../types';
@@ -27,11 +24,10 @@ import { API_BASE, fetchJSON } from './client';
  *
  * The type exists at compile time only. At run time `logActivity` sends the properties that
  * `JSON.stringify` keeps, including an `id`, a `co2_saved` or a `credits` that is present anyway.
- * Nothing in this module checks a value. No server code in this branch derives `co2_saved` or
- * `credits`.
+ * No server code in this branch derives `co2_saved` or `credits`.
  *
  * @example
- * // A valid input. The omitted fields are not part of the type:
+ * // A valid input:
  * const input: NewActivityInput = { date: '2026-12-01T10:00:00.000Z', action: 'repair', item: 'Toaster', savings: 10 };
  */
 export type NewActivityInput = Omit<Activity, 'id' | 'co2_saved' | 'credits'>;
@@ -41,8 +37,7 @@ export type NewActivityInput = Omit<Activity, 'id' | 'co2_saved' | 'credits'>;
 /**
  * Reads the activity list from the API.
  *
- * Request: `fetchJSON` on `${API_BASE}/activities`, with no options and no query. `fetch` receives
- * no `method` property, so it is a `GET`.
+ * Request: a `GET` to `${API_BASE}/activities` through `fetchJSON`, called with the URL alone.
  *
  * @returns A promise of `res.data`, which is the `data` property of the parsed response. The value
  *   is returned as it is, whatever its type. A response without `data`, such as a bare array, gives
@@ -69,17 +64,15 @@ export async function getActivities(): Promise<Activity[]> {
  * Sends a new activity to the API with `POST`.
  *
  * Request: `fetchJSON` on `${API_BASE}/activities` with `method: 'POST'` and
- * `body: JSON.stringify(activity)`. No other option is set.
+ * `body: JSON.stringify(activity)`.
  *
  * Body: the rules are those of `JSON.stringify`.
  * - A property of `undefined`, a function or a symbol is left out. A `null` stays.
- * - An extra property stays, including `id`, `co2_saved` and `credits`.
  * - `NaN` and `Infinity` become `null`. A `Date` becomes its ISO string, and an invalid `Date`
  *   becomes `null`. A `toJSON` method is used.
- * - A circular value or a `BigInt` makes `JSON.stringify` throw.
  * - An input of `null` sends the body `null`. An input of `undefined` sends a request with no body.
  *
- * @param activity - The activity to log. Not mutated and not checked.
+ * @param activity - The activity to log. Not mutated.
  * @returns A promise of `res.data`: the `data` property of the parsed response, as it is. A
  *   response without `data` gives `undefined`. Other properties of the response are discarded.
  * @throws A promise rejection, by cause.
@@ -89,24 +82,22 @@ export async function getActivities(): Promise<Activity[]> {
  *   - A status from 200 to 299 other than 204 with an empty or non-JSON body rejects with
  *     `SyntaxError`.
  *   - A `fetch` that rejects gives that error to the caller.
- *   - A body that `JSON.stringify` cannot write rejects with `TypeError`, before the token read and
- *     before `fetch`.
- * @remarks Failure residue: a failed call leaves no state in this module and writes nothing to
- *   storage. It reads `bce_token` once and sends one request, with no retry. A token read that
- *   throws sends no request.
+ *   - A body that `JSON.stringify` cannot write, such as a circular value or a `BigInt`, rejects with
+ *     `TypeError` before the token read and before `fetch`.
+ * @remarks Failure residue: a call that reaches `fetchJSON` reads `bce_token` once and sends one
+ *   request. A token read that throws ends the call before any request.
  *
  *   Caller: `ActivityLogForm` calls `recordActivity` only after this call succeeds.
  *
  *   Unknown outcome: a request may reach a server, and then the response fails. The 204, non-JSON
  *   and network-failure cases are of this kind. The rejection does not tell the caller whether the
- *   server stored the activity. The request has no idempotency key, so a second call sends a second
- *   `POST`.
+ *   server stored the activity. A second call sends a second `POST`.
  *
- *   Overlap: two calls at once start two requests, with no lock and no check for the same input.
- *   The promises settle in the order of the responses. The submit button of `ActivityLogForm` is
- *   disabled while a call runs. The submit handler does not check that state.
+ *   Overlap: two calls at once start two requests, and the promises settle in the order of the
+ *   responses. The submit button of `ActivityLogForm` is disabled while a call runs. The handler
+ *   checks `isFormValid` only, so the button is the one guard.
  *
- *   Limits: runs used a mock `fetch` and a stand-in `localStorage`. No server and no browser ran.
+ *   Limits: runs used a mock `fetch` and a stand-in `localStorage`.
  *
  * @example
  * // Mock fetch answers 200 with {"data":{"id":9},"meta":1}; the stand-in localStorage has no token:
@@ -128,8 +119,8 @@ export async function logActivity(activity: NewActivityInput): Promise<Activity>
  * Sends a `DELETE` for one activity.
  *
  * Request: `fetchJSON` on `${API_BASE}/activities/${id}` with `method: 'DELETE'`. The `id` is
- * written into the URL by template interpolation, with no encoding and no check. A `Symbol` rejects
- * with `TypeError` before the token read and before `fetch`, so no request is sent.
+ * written into the URL by template interpolation, with no encoding. A `Symbol` rejects with
+ * `TypeError` before the token read and before `fetch`.
  *
  * @param id - The activity id, a number or a string.
  * @returns A promise of `undefined`. The response body is discarded, so a status of 204 and a
@@ -145,16 +136,15 @@ export async function logActivity(activity: NewActivityInput): Promise<Activity>
  *   outside the type are written as text: `null`, `undefined` and `NaN` give `.../null`,
  *   `.../undefined` and `.../NaN`, and `{}` gives `.../[object Object]`.
  *
- *   Failure residue: a failed call leaves no state in this module and writes nothing to storage.
- *   It reads `bce_token` once and sends one request, with no retry. A token read that throws sends
- *   no request. After a rejection the caller cannot tell whether the server deleted the activity.
- *   A repeated call sends a repeated `DELETE`. A server that answers 404 to the second call makes
- *   it reject with `ApiError`.
+ *   Failure residue: a call that reaches `fetchJSON` reads `bce_token` once and sends one request.
+ *   A token read that throws ends the call before any request. After a rejection the caller cannot
+ *   tell whether the server deleted the activity. A repeated call sends a repeated `DELETE`. A
+ *   server that answers 404 to the second call makes it reject with `ApiError`.
  *
- *   Overlap: two calls at once, or a call beside `logActivity`, start independent requests, with
- *   no lock and no ordering. The promises settle in the order of the responses.
+ *   Overlap: two calls at once, or a call beside `logActivity`, start independent requests. The
+ *   promises settle in the order of the responses.
  *
- *   Limits: runs used a mock `fetch`. No server and no browser ran.
+ *   Limits: runs used a mock `fetch`.
  *
  * @example
  * // Mock fetch answers 204, and the stand-in localStorage has no token:
@@ -173,10 +163,10 @@ export async function deleteActivity(id: number | string): Promise<void> {
 /**
  * Reads the impact statistics from the API.
  *
- * Request: `fetchJSON` on `${API_BASE}/activities/stats`, with no options and no query. It is a
- * `GET`. The envelope, the return cases and the throw cases are those of `getActivities`.
+ * Request: a `GET` to `${API_BASE}/activities/stats` through `fetchJSON`, called with the URL alone.
+ * The envelope, the return cases and the throw cases are those of `getActivities`.
  *
- * @returns A promise of `res.data`, as it is. The four `ImpactStats` fields are not checked.
+ * @returns A promise of the server value, `res.data`.
  * @remarks The result is the server value. `computeImpactStats` is a separate local sum.
  *
  * @example
@@ -193,7 +183,7 @@ export async function getImpactStats(): Promise<ImpactStats> {
  *
  * @param activities - The activities, in any order. Not mutated, and neither are the entries.
  * @returns A new object each time:
- *   - `items_diverted`: the number of entries.
+ *   - `items_diverted`: the number of entries. A hole in a sparse array is not an entry.
  *   - `co2_prevented`: the sum of `co2_saved`.
  *   - `money_saved`: the sum of `savings`.
  *   - `credits_earned`: the sum of `credits`.
@@ -204,9 +194,8 @@ export async function getImpactStats(): Promise<ImpactStats> {
  *   `0.1 + 0.2` gives `0.30000000000000004`.
  * @throws `TypeError` when `activities` has no `reduce` method, as for `null`, `undefined`, a plain
  *   object, a `Map`, a `Set` and a string. It also throws `TypeError` when an entry is `null` or
- *   `undefined`. A number or a string as an entry counts as one entry with 0 for each sum. A hole in
- *   a sparse array is skipped. A typed array has `reduce`, so `new Int32Array([1, 2])` gives
- *   `items_diverted` of 2 and three zeros.
+ *   `undefined`. A number or a string as an entry counts as one entry with 0 for each sum. A typed
+ *   array has `reduce`, so `new Int32Array([1, 2])` gives `items_diverted` of 2 and three zeros.
  * @remarks The code uses `||` and `+`, so a value outside the type changes the result. A string
  *   such as `'5'` is joined as text: one entry gives `co2_prevented` of `'05'`, a string. `true`
  *   counts as 1. An object `{}` gives `'0[object Object]'`. `Infinity` gives `Infinity`.
@@ -216,7 +205,10 @@ export async function getImpactStats(): Promise<ImpactStats> {
  * // { items_diverted: 1, co2_prevented: 4.5, money_saved: 10, credits_earned: 3 }
  * computeImpactStats([]); // { items_diverted: 0, co2_prevented: 0, money_saved: 0, credits_earned: 0 }
  * computeImpactStats([{ items_diverted: 1, co2_prevented: 5, money_saved: 10, credits_earned: 5 }]);
- * // The output names are not input fields: { items_diverted: 1, co2_prevented: 0, money_saved: 0, credits_earned: 0 }
+ * // Only items_diverted counts, because the input fields are co2_saved, savings and credits:
+ * // { items_diverted: 1, co2_prevented: 0, money_saved: 0, credits_earned: 0 }
+ * computeImpactStats([{ co2_saved: 1 }, , { co2_saved: 1 }]);
+ * // A hole is not an entry: { items_diverted: 2, co2_prevented: 2, money_saved: 0, credits_earned: 0 }
  */
 export function computeImpactStats(activities: Activity[]): ImpactStats {
   return activities.reduce(

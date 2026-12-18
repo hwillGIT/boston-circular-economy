@@ -19,7 +19,7 @@ The server defines three routes. The client calls 9 more paths. Only the first t
 | `createRegistration`, `listRegistrations` in [`lib/api/registrations.ts`](../client/src/lib/api/registrations.ts) | `POST /registrations`, `GET /registrations` | None | No |
 | `getActivities`, `logActivity`, `deleteActivity`, `getImpactStats` in [`lib/api/activities.ts`](../client/src/lib/api/activities.ts) | `GET /activities`, `POST /activities`, `DELETE /activities/{id}`, `GET /activities/stats` | None | No |
 
-The paths in the lower rows start with `VITE_API_URL`, or `/api/v1` when that variable is unset. The server also defines `GET /api/v1/ping`, and no client code calls it. `computeImpactStats` is local and makes no call. Only `ActivityLogForm` calls an `activities.ts` function: `logActivity`.
+The paths in the lower rows start with `VITE_API_URL`, or `/api/v1` when that variable is unset. The server also defines `GET /api/v1/ping`, and no client code calls it. `computeImpactStats` is local. Only `ActivityLogForm` calls an `activities.ts` function: `logActivity`.
 
 [Architecture](architecture.md) explains the two layers.
 
