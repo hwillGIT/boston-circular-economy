@@ -1,3 +1,20 @@
+/**
+ * Results page for `/results`.
+ *
+ * The page sends a visitor with an incomplete journey to the first incomplete step. Otherwise it
+ * loads the repair options for the journey goal and lists them. The map view shows the same list
+ * on a map.
+ *
+ * Storage role: when a visitor opens a provider, the page writes `results-shown-count` and
+ * `results-scroll-y` to `sessionStorage`. The next mount of the page reads the count back. The page
+ * removes only `results-shown-count`. It passes `results-scroll-y` to `DecisionLayout` as
+ * `restoreScrollKey`, and `DecisionLayout` reads and removes that key. The page uses no other
+ * storage.
+ *
+ * Contract scope: only the storage code is contracted here. That is `readRestoredCount`, the mount
+ * effect that removes `results-shown-count`, and the storage part of `viewOption`. Rendering,
+ * filtering, the map, the sheet and the fetch have no contract in this file.
+ */
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -45,8 +62,31 @@ function ResultsPage() {
   // S4.9 (decision 47): LIST is the default — no map — and MAP shows
   // the map as the background with the results sheet over it.
   const [view, setView] = useState<ResultsView>('list');
-  // S10.1 back-to-results: restore the shown count saved when leaving
-  // for a detail page, so the same rows are visible on return.
+  /**
+   * Reads the shown count that `viewOption` saved before the visitor left for a provider page.
+   *
+   * @returns The saved count as a number, or `null`.
+   *   It is `null` when the key `results-shown-count` is absent.
+   *   It is `null` when the text is not a finite number or the number is below `PAGE_SIZE` (10).
+   *   It is `null` when reading `sessionStorage` throws.
+   *   Otherwise it is `Number(text)`, not rounded, with no upper limit.
+   *   `Number` accepts `'10.5'` (10.5), `'0x14'` (20), `'1e1'` (10), `'  15  '` (15), `'+15'` (15)
+   *   and `'1e300'`. It gives `null` for `''`, `'   '` and `'0'`, which are 0. It gives `null` for
+   *   `'9.999'`, `'-20'`, `'NaN'`, `'Infinity'`, `'1e400'` and `'10px'`.
+   * @remarks It does not write to the store and does not remove the key.
+   *   `restoredCountRef` holds the result. The read runs again on each render while the ref is `null`.
+   *   Nothing checks that the count is a whole number, a multiple of 10, or at most the number of rows.
+   *   `slice` turns 12.5 into 12 rows. This function was run against a stand-in store. It was not
+   *   run in React or in a browser.
+   *
+   * @example
+   * // Store: { 'results-shown-count': '30', 'results-scroll-y': '500' }
+   * readRestoredCount(); // 30
+   * // Store: { 'results-shown-count': '9' }
+   * readRestoredCount(); // null
+   * // Store: { 'results-shown-count': '0x14' }
+   * readRestoredCount(); // 20
+   */
   const readRestoredCount = (): number | null => {
     try {
       const raw = window.sessionStorage.getItem('results-shown-count');
@@ -97,9 +137,22 @@ function ResultsPage() {
     return () => query.removeEventListener('change', onChange);
   }, []);
 
-  // S10.1 back-to-results: the shown-count initializer above already
-  // read the saved value during render — clear the key on mount so a
-  // later fresh visit starts at the page size.
+  // Mount effect: removes `results-shown-count` after the first commit, so a later fresh visit
+  // starts at `PAGE_SIZE`.
+  //
+  // Order: `readRestoredCount` runs in the render body, so a mount reads the key before its own
+  // effect removes it. This comes from the code and the order of render and effect, not from a React run.
+  // A mount that renders after another mount's removal reads `null`.
+  //
+  // Failure: when `removeItem` throws, the error is swallowed and the key stays.
+  // The next mount then reads it as a return from a provider page.
+  //
+  // Not removed here: `results-scroll-y`. `DecisionLayout` removes it.
+  //
+  // Example, run against a stand-in store: the store holds `results-shown-count` '30' and
+  // `results-scroll-y` '500'. The mount reads 30, the effect runs, and the store holds only
+  // `results-scroll-y` '500'. A second mount reads `null`. When `removeItem` throws, the store still
+  // holds '30' and the next mount reads 30.
   useEffect(() => {
     try {
       window.sessionStorage.removeItem('results-shown-count');
@@ -261,9 +314,37 @@ function ResultsPage() {
     };
   }, [view, isDesktop]);
 
+  /**
+   * Saves the scroll place and the shown count, then opens the provider page.
+   * Only the storage part and the navigation target are contracted here.
+   *
+   * Storage: in one `try` block it writes `results-scroll-y` as `String(window.scrollY)`, then
+   * `results-shown-count` as `String(shownCount)`. It overwrites both keys when they exist.
+   * Navigation: it then calls `navigate` to `/options/$optionId` with `option.id`. This happens
+   * after a successful write and after a failed write.
+   *
+   * @param option - The provider to open. Only `option.id` is used.
+   * @throws Nothing for a storage error: it catches the error and writes nothing more.
+   *   A throw from `navigate` is not caught.
+   * @remarks Failure residue, from runs against a stand-in store:
+   *   - When the first `setItem` throws, this call writes neither key. Keys already stored stay.
+   *   - When the second throws after the first lands, `results-scroll-y` holds the new value.
+   *     `results-shown-count` is not written, so a value already stored under it stays.
+   *   - The return then restores the scroll place. The shown count is `PAGE_SIZE` unless an older
+   *     count remains in the store.
+   *
+   *   Nothing in this function removes `results-scroll-y`. `DecisionLayout` removes it at mount.
+   *   Overlap: two calls in one tab write in order, and the last call's two values stay.
+   *   No lock guards the store. Two tabs were not run.
+   *
+   * @example
+   * // window.scrollY is 1234 and shownCount is 30.
+   * viewOption(option);
+   * // Store: { 'results-scroll-y': '1234', 'results-shown-count': '30' }, then navigate.
+   * // When the second setItem throws, the store is { 'results-scroll-y': '1234' }, then navigate.
+   * // With window.scrollY 1234.5 and shownCount 12.5, the store holds '1234.5' and '12.5'.
+   */
   const viewOption = (option: RepairOption) => {
-    // S10.1 back-to-results: save the scroll place and the shown count
-    // before leaving for the detail page, so the return restores both.
     try {
       window.sessionStorage.setItem('results-scroll-y', String(window.scrollY));
       window.sessionStorage.setItem('results-shown-count', String(shownCount));
