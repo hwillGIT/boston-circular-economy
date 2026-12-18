@@ -34,19 +34,24 @@ export interface StreakData {
 const STREAK_KEY = 'bce_eco_streak';
 
 /**
- * Returns the week label for the current moment, from the system clock.
+ * Returns the week label for the current moment from the system clock, without
+ * touching the store.
  *
  * @returns A string `YYYY-Wn`. `YYYY` is the year of the Thursday of that week.
  *   `n` is 1 to 53 and has no zero padding: `2026-W2`, not `2026-W02`. A week
- *   starts on Monday at 00:00 UTC. The time zone of the device does not matter.
- *   Early January and late December can belong to the neighbour year:
- *   `2027-01-01` is in `2026-W53`.
+ *   starts on Monday at 00:00 UTC, whatever the time zone of the device. Early
+ *   January and late December can belong to the neighbour year: `2027-01-01`
+ *   is in `2026-W53`.
  * @remarks It follows ISO 8601 week numbering, with one fault. Take the year of
  *   the Thursday of the week. If that year starts on a Friday (UTC), the number
  *   is one too high at any time after 00:00:00.000 UTC. Those years include
  *   2021 and 2027. In them `W1` appears only at exactly 00:00:00.000 UTC, and
- *   the last week of a 52-week year reads `W53`. It does not read or write the
- *   store.
+ *   the last week of a 52-week year reads `W53`.
+ *
+ *   No date range is promised. `YYYY` is the UTC year printed as it is, with no
+ *   padding and a `-` sign when negative: `999-W24`, `10000-W24`. An invalid
+ *   clock gives `NaN-WNaN`. Years 0 to 99 and the earliest date give a wrong or
+ *   `NaN` week number.
  *
  * @example
  * // Clock set to 2026-03-09T12:00:00Z
@@ -67,16 +72,18 @@ export function getCurrentWeek(): string {
 }
 
 /**
- * Reads the streak record from `localStorage`. It writes nothing.
+ * Reads the streak record from `localStorage` and stores nothing, not even the default.
  *
- * @returns A new object on each call. With no stored value, or an empty
- *   string, it returns the default record and does not store it. The default
- *   is `{ currentStreak: 0, longestStreak: 0, lastActiveWeek: '', weeklyHistory: [] }`.
- *   With any other stored value it returns the result of `JSON.parse`, with no
- *   check of its fields. A stored text of `{}`, `null`, `0`, `[]` or `"x"`
- *   comes back as that parsed value, not as a `StreakData`.
+ * @returns With no stored value, or an empty string, the default record
+ *   `{ currentStreak: 0, longestStreak: 0, lastActiveWeek: '', weeklyHistory: [] }`.
+ *   With any other stored value, the result of `JSON.parse`, with no check of
+ *   its fields. A stored text of `{}`, `null`, `0`, `[]` or `"x"` comes back as
+ *   that parsed value, not as a `StreakData`. The default record, a parsed
+ *   object, and a parsed array are new objects on each call. A parsed primitive
+ *   (`null`, `0`, `"x"`, `true`) is returned as that primitive.
  * @throws SyntaxError when the stored text is not valid JSON.
- * @throws Whatever `localStorage.getItem` throws. Nothing catches it.
+ * @throws ReferenceError when `localStorage` is not defined. Otherwise whatever
+ *   access to `localStorage` or `getItem` throws. Nothing catches it.
  *
  * @example
  * // localStorage holds
@@ -110,6 +117,14 @@ export function getStreakData(): StreakData {
  * includes a week that is earlier than `lastActiveWeek`, and an empty or
  * unreadable `lastActiveWeek`. `longestStreak` keeps the larger value.
  *
+ * `lastActiveWeek` that is absent, `null`, `false`, zero, or an empty string
+ * counts as no earlier week: it is not parsed and the streak resets. Any
+ * other `lastActiveWeek` is split at `-W`, and the first two parts are read
+ * with `Number`. Padding, spaces, and hex forms read as their number, and parts
+ * after the second are ignored. A part that is missing, or that `Number` cannot
+ * read, gives `NaN` and the streak resets. Fractions and week 0 compare as the
+ * numbers they are.
+ *
  * @returns The record after the call, a new object on each call. When
  *   `lastActiveWeek` is already the current week, it returns the stored record
  *   with no change and no write, whatever its other fields hold. Otherwise
@@ -119,32 +134,56 @@ export function getStreakData(): StreakData {
  *   change the store.
  * @throws SyntaxError when the stored text is not valid JSON.
  * @throws TypeError when the stored value is `null`, a number, a string, or a
- *   boolean. Also when `weeklyHistory` is missing or is not an array, or a
- *   truthy `lastActiveWeek` is not a string. This happens before the write.
- * @throws Whatever `localStorage.setItem` or `getItem` throws, for example
- *   when the quota is full. Nothing catches it.
+ *   boolean. Also when `weeklyHistory` is missing or not an array, or a truthy
+ *   `lastActiveWeek` is not a string, unless the stored week is the current
+ *   week. This happens before the write.
+ *   A string `weeklyHistory` that contains the current week as text does not
+ *   throw: `includes` finds it, no entry is added, and the call writes.
+ * @throws ReferenceError when `localStorage` is not defined. Otherwise whatever
+ *   access to `localStorage`, `getItem`, or `setItem` throws, for example when
+ *   the quota is full. Nothing catches it.
  * @remarks Failure residue: after any throw the stored record keeps its old
- *   value, and the new streak is lost. This was run with a stand-in store whose
- *   `setItem` throws.
- * @remarks Overlap: the call reads the record, then writes it back, with no
- *   lock. Two calls in the same tab run one after the other, and the second
- *   one sees the first. Two tabs can read the same record, and the last write
- *   wins. The write of the other tab is lost.
- * @remarks A stored count that is not a number does not throw. A missing
- *   count can give `NaN`, which `JSON.stringify` stores as `null`. A string
- *   count joins as text: `'2'` becomes `'21'` when the streak continues. A
- *   negative count counts up from its value. Duplicate or unsorted entries in
- *   `weeklyHistory` stay. The list has no limit, and the call appends at
- *   most one entry. 150 weeks of calls give 150 entries.
+ *   value, and the new streak is lost.
+ *
+ *   Overlap: the call reads the record, then writes it back, with no lock. Two
+ *   calls in the same tab run one after the other, and the second one sees the
+ *   first. Two tabs can read the same record, and the last write wins. The
+ *   write of the other tab is lost.
+ *
+ *   Count types: the call does not validate counts and does not throw for them.
+ *   In the continue case `currentStreak + 1` follows the JavaScript `+` rule: a
+ *   string, array, or object count joins as text, so `'2'` becomes `'21'`.
+ *   `null` and `false` add as 0, `true` as 1, and a missing count gives `NaN`.
+ *   In the reset case `currentStreak` is the number 1. `longestStreak` is
+ *   `Math.max` of both counts, each read with `Number`. It is always a number
+ *   after a write, and `NaN` when a count cannot be read.
+ *
+ *   Count values: a missing `currentStreak` gives `NaN` in both counts in the
+ *   continue case. In the reset case it gives 1 and keeps `longestStreak`. A
+ *   missing `longestStreak` becomes `NaN` in both cases. The call returns `NaN`
+ *   and infinite counts as they are, and `JSON.stringify` saves them as `null`.
+ *   No clamp, rounding, or limit applies. Fractional and negative counts count
+ *   up from their value, and a count of 2^53 or more can stay the same after
+ *   adding 1.
+ *
+ *   History: `weeklyHistory` keeps every entry in place, including duplicates,
+ *   unsorted entries, and entries that are not strings. The check for the
+ *   current week uses strict equality on each entry, so an entry that is not
+ *   the current week string never matches. The list has no limit, and the call
+ *   appends at most one entry. 150 weeks of calls give 150 entries.
+ *
+ *   Other fields: unknown fields of the stored object are kept as they are, in
+ *   the saved record and in the same-week return.
  *
  * @example
  * // Clock set to 2026-03-16T12:00:00Z (week 2026-W12). localStorage holds
  * // bce_eco_streak = '{"currentStreak":2,"longestStreak":5,"lastActiveWeek":"2026-W11","weeklyHistory":["2026-W10","2026-W11"]}'
  * recordActivity();
  * // { currentStreak: 3, longestStreak: 5, lastActiveWeek: '2026-W12', weeklyHistory: ['2026-W10', '2026-W11', '2026-W12'] }
- * // Same clock, and lastActiveWeek is '2026-W05' with currentStreak 3, longestStreak 5
+ * // Same clock, and the record is currentStreak 3, longestStreak 5,
+ * // lastActiveWeek '2026-W05', weeklyHistory ['2026-W05']
  * recordActivity();
- * // currentStreak 1, longestStreak 5, lastActiveWeek '2026-W12'
+ * // { currentStreak: 1, longestStreak: 5, lastActiveWeek: '2026-W12', weeklyHistory: ['2026-W05', '2026-W12'] }
  * // Same clock, and a second call in the same week
  * recordActivity();
  * // the same record, with no write
