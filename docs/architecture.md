@@ -118,7 +118,9 @@ No code or test checks that the four lists agree. A type that is missing from a 
 | `ACTION_CHIPS` | The form does not offer the type. |
 | `labels` | The prompt reads `What did you do?` for that type. |
 
-No file imports `ActivityLogForm`, so no visitor reaches the form today. The server defines no activity route and no impact values. The comment in `co2.ts` that points to a server impact policy names a file that is not in this repository.
+[`pages/explore.tsx`](../client/src/pages/explore.tsx) imports `ActivityLogForm`. On `/explore`, a visitor who selects a location sees a Log This Activity button in `LocationDetail`, and the button opens the form. Submitting the form calls `logActivity`, which sends `POST /api/v1/activities`. The server defines no such route and answers 404, so the form shows the error text and `recordActivity` does not run. `/explore` also loads its locations from `GET /api/v1/locations?all=true`. The server answers that call with 404 as well, so on this server the page lists no location to select.
+
+The server defines no impact values. The comment in `co2.ts` that points to a server impact policy names a file that is not in this repository.
 
 ## What does not work yet?
 
