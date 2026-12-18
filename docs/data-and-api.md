@@ -39,7 +39,7 @@ The server answers every other path with 404, including `/` and `/api/v1/locatio
 
 ## How does an error reach the page?
 
-The `lib/api` wrapper `fetchJSON` throws an `ApiError` for any status outside 200 to 299. `ApiError` carries `status`, `code`, `message`, and `requestId`. [`client.ts`](../client/src/lib/api/client.ts) defines it. A status from 200 to 299 other than 204 with an empty or non-JSON body throws a `SyntaxError`. A failed `fetch` throws its own error. Both are stated in `client.ts`.
+The `lib/api` wrapper `fetchJSON` throws an `ApiError` for any status outside 200 to 299. `ApiError` carries `status`, `code`, `message`, and `requestId`. [`client.ts`](../client/src/lib/api/client.ts) defines it. Other failures, such as a body that is not JSON or a failed `fetch`, are stated in `client.ts`.
 
 `fetchJSON` expects a body shaped `{"error": {"code", "message", "requestId"}}`. The server sends `{"detail": ...}` instead. So `fetchJSON` sets `code` to `UNKNOWN`, and the message reads `API {status}: {statusText} — {body text}`. It reads `requestId` from the `X-Request-Id` response header. The server omits that header, so `requestId` is `null`.
 
@@ -47,7 +47,7 @@ The `openapi-fetch` layer throws its own `ApiError`, with `status` and `body`. I
 
 Most pages show a fixed sentence and not the thrown message. Three places use the message. `/search` matches the text `not covered by the listings` in the message to show a ZIP-specific sentence, and no server code produces that text. `/feedback` shows the message when it is not empty and does not start with `API `. `ActivityLogForm` always shows the message. With this server, every error status gives a message that starts with `API `, so `/feedback` shows its fixed sentence and `ActivityLogForm` shows the `API {status}` text.
 
-`fetchJSON` reads a bearer token from `localStorage` under `bce_token` and sends it when it is not empty. The server ignores the token, so sending it protects nothing. [`client.ts`](../client/src/lib/api/client.ts) states what happens when the read throws.
+`fetchJSON` reads a bearer token from `localStorage` under `bce_token` and sends it when present. The server ignores the token, so sending it protects nothing. [`client.ts`](../client/src/lib/api/client.ts) states when it is sent and what happens when the read throws.
 
 ## What remains after a failure?
 

@@ -1,18 +1,7 @@
 /**
  * Network call wrapper.
  *
- * `fetchJSON` is the one function that the `lib/api` modules use to call the API. It sends the
- * request, returns the parsed JSON, and turns a failed response into an `ApiError`.
- *
- * Token: each call reads `bce_token` from `localStorage` and sends it as a bearer token when the
- * value is truthy. Nothing in this module writes or removes the token.
- *
- * Invariants: the module keeps no state apart from the two constants, which are fixed when it
- * loads. It sets no timeout, makes no retry, and writes nothing to storage. A caller that needs any
- * of these adds it around the call.
- *
- * Limits: no code here checks a response against a type. The class `ApiError` in
- * `client/src/api/client.ts` is a different class and has no contract here.
+ * `fetchJSON` is the one function that the `lib/api` modules use to call the API.
  */
 
 /**
@@ -21,9 +10,6 @@
  * Value: `import.meta.env.VITE_API_URL`, or `'/api/v1'` when that value is missing, `undefined` or
  * `''`. A value of one space is used as it is. The value is read once, when the module loads, and a
  * later change to the environment does not change it.
- *
- * Users: `locations.ts`, `feedback.ts`, `registrations.ts` and `activities.ts` in `lib/api` build
- * their URLs from it. `healthCheck` uses it too.
  *
  * @example
  * // Run with VITE_API_URL unset, then set to 'https://api.example.test/api/v1':
@@ -34,8 +20,7 @@ export const API_BASE = import.meta.env.VITE_API_URL || '/api/v1';
 /**
  * The name of the response header that `fetchJSON` reads the request id from.
  *
- * Its value is `'X-Request-Id'`. Only `fetchJSON` reads it. The lookup is case-insensitive, so a
- * header `x-request-id` is found as well. Nothing in this module sends the header on a request.
+ * The lookup is case-insensitive, so a header `x-request-id` is found as well.
  *
  * @example
  * REQUEST_ID_HEADER; // 'X-Request-Id'
@@ -49,9 +34,9 @@ export const REQUEST_ID_HEADER = 'X-Request-Id';
  * - `meta.page`, `meta.limit` and `meta.total`: three numbers that the client expects. The server
  *   in this branch defines no `/locations` route and sends no `meta`.
  *
- * Nothing in this module checks a response against this type. A response without `meta` is
- * returned as it is, and the type then states a field that is not there. `getLocations` in
- * `locations.ts` uses the type, and `pages/search.tsx` reads `meta.total` from its result.
+ * The client does not check a response against this type. A response without `meta` is returned as
+ * it is, and the type then states a field that is not there. `pages/search.tsx` reads `meta.total`
+ * from the result of `getLocations`.
  */
 export interface PaginatedResponse<T> {
   data: T[];
@@ -69,15 +54,15 @@ export interface PaginatedResponse<T> {
  * request id, or `null`. `name` is `'ApiError'`. `message` is the text that `fetchJSON` chose, and
  * the constructor does not change it.
  *
- * The constructor checks nothing and has no defaults: `new ApiError(0, '', '', null)` is valid.
- * An instance is an `Error` and an `ApiError`, and has a `stack` string. The contents of the
- * `stack` and its property descriptor are not contracted. `String(error)` gives `ApiError: ` and the
- * message. It gives `ApiError`, with no colon, when the message is `''`. `status`, `code`, `requestId` and `name` are own enumerable
- * properties, so `JSON.stringify` includes them and leaves out `message`.
+ * The constructor stores the four values as given: `new ApiError(0, '', '', null)` is valid. An
+ * instance is an `Error` and an `ApiError`, and has a `stack` string. `String(error)` gives
+ * `ApiError: ` and the message. It gives `ApiError`, with no colon, when the message is `''`.
+ * `status`, `code`, `requestId` and `name` are own enumerable properties, so `JSON.stringify`
+ * includes them and leaves out `message`.
  *
  * Limits: `client/src/api/client.ts` declares another class named `ApiError`, with `status` and
- * `body`. The two are separate declarations. `instanceof` on one
- * class is not true for an instance of the other. `api/queryClient.ts` tests the other class.
+ * `body`. `instanceof` on one class is false for an instance of the other. `api/queryClient.ts`
+ * tests the other class.
  *
  * @example
  * const error = new ApiError(404, 'NOT_FOUND', 'Location not found', 'req-1');
@@ -107,8 +92,7 @@ export class ApiError extends Error {
  * @returns `err.requestId` when `err` is an `ApiError`. That is a string, which can be `''`, or
  *   `null`. For every other value it returns `null`: an `Error`, an `Error` or an object that has
  *   a `requestId` property, a string, `null` and `undefined`.
- * @remarks It does not throw and does not change `err`. It reads nothing but `err`. The only user
- *   is `hooks/useExploreLocations.ts`.
+ * @remarks It does not throw. The only user is `hooks/useExploreLocations.ts`.
  *
  * @example
  * requestIdOf(new ApiError(500, 'X', 'm', 'req-9')); // 'req-9'
@@ -119,11 +103,7 @@ export function requestIdOf(err: unknown): string | null {
   return err instanceof ApiError ? err.requestId : null;
 }
 
-/**
- * The error body that `fetchJSON` looks for. Only `error.message`, `error.code` and
- * `error.requestId` decide anything, and only when they are strings. `details` is declared and
- * never read.
- */
+/** The error body that `fetchJSON` looks for. */
 interface ApiErrorBody {
   error?: {
     code?: string;
@@ -138,8 +118,8 @@ interface ApiErrorBody {
  *
  * Request: it calls `fetch(url, init)` once. `init` holds every property of `options`, with
  * `headers` replaced by a plain object. The properties `method`, `body`, `signal` and `credentials`
- * pass through as the same values. `url` passes through as it is. It adds no base URL and no
- * method, so a call without `options` is a `GET`.
+ * pass through as the same values. `url` passes through as it is. A call without `options` is a
+ * `GET`.
  *
  * Headers: the plain object holds, in this order, `Content-Type: application/json`, then
  * `Authorization: Bearer <token>` when the token is sent, then the caller headers. A caller header
@@ -167,7 +147,7 @@ interface ApiErrorBody {
  *   - Status 204 gives `undefined`, and the body is not read.
  *   - Any other status from 200 to 299 gives `await res.json()`. A JSON `null`, `[1,2]` or string
  *     is returned as it is.
- * @throws A promise rejection, by cause. Each case below was run.
+ * @throws A promise rejection, by cause.
  *   - A status outside 200 to 299, which includes 301 and 304, rejects with `ApiError`.
  *   - A status from 200 to 299 other than 204 with a body that is empty or not JSON rejects with
  *     `SyntaxError`. This includes 202 and 205 with no body. The error is not an `ApiError`.
@@ -187,22 +167,14 @@ interface ApiErrorBody {
  * - In every other case `code` is `'UNKNOWN'` and `requestId` is the header value or `null`. The
  *   message is `API <status>: <statusText> — <text>`.
  *
- * The second case covers a plain text body, an empty body and a body of `{"detail": "..."}`. It
- * covers an `error` that is a string, a number, an array or `null`. It covers a non-string
- * `error.message`. For status 500 with an empty body and no status text, the message is
+ * For status 500 with an empty body and no status text, the message is
  * `API 500:  — ` with two spaces. The dash is an em dash.
  *
- * @remarks Failure residue: a failed call leaves the token and `localStorage` as they were. It
- *   makes one `get` call on `bce_token` and no write. It sets no module state and makes no retry:
- *   `fetch` is called once. The returned error is the only result.
+ * @remarks Failure residue: a failed call leaves the token and `localStorage` as they were.
  *
- *   Overlap: calls run independently. They share no state and use no lock. Each call reads the
- *   token when it starts, so a token change between two calls shows in the second call only. The
- *   promises settle in the order of the responses, not the order of the calls.
- *
- *   Limits: runs used a mock `fetch`, Node `Response` objects and a stand-in `localStorage`. No
- *   run used a real server or a browser. Browser `fetch` behavior for a `Headers` instance, a
- *   status 205 body and a duplicate header key was not run.
+ *   Overlap: each call reads the token when it starts, so a token change between two calls shows
+ *   in the second call only. The promises settle in the order of the responses, not the order of
+ *   the calls.
  *
  * @example
  * // Mock fetch answers 404 with this body and the header X-Request-Id: 'hdr-id':
@@ -264,14 +236,12 @@ export async function fetchJSON<T>(url: string, options?: RequestInit): Promise<
  *
  * @returns A promise of `true` when `fetchJSON` returns for the root URL, and `false` for any
  *   rejection. It never rejects. The result is `true` for a status 204 and for a status from 200 to
- *   299 with a JSON body.
- *
- *   The result is `false` for a status outside 200 to 299 and for a body that is empty or not JSON.
- *   It is `false` for a failed `fetch`. It is `false` for a throwing token read and for an
- *   undefined `localStorage`, and these two give `false` before any request.
- * @remarks Request: it calls `fetchJSON` with no options, so it is a `GET` that sends the token
- *   and the JSON content type. The URL is `API_BASE` with its first `/api/v1` removed, then `/`.
- *   Only the first match is removed, wherever it is. The table shows the URLs that were run.
+ *   299 with a JSON body. The result is `false` for a status outside 200 to 299 and for a body that
+ *   is empty or not JSON. It is `false` for a failed `fetch`, a throwing token read, and an
+ *   undefined `localStorage`. The last two give `false` before any request.
+ * @remarks Request: it calls `fetchJSON` with no options. The URL is `API_BASE` with its first
+ *   `/api/v1` removed, then `/`. Only the first match is removed, wherever it is. The table
+ *   shows the URLs that were run.
  *
  *   | `API_BASE` | URL |
  *   | --- | --- |
@@ -283,8 +253,7 @@ export async function fetchJSON<T>(url: string, options?: RequestInit): Promise<
  *   | `https://api.example.test/api/v1/extra` | `https://api.example.test/extra/` |
  *   | `/api/v1x` | `x/` |
  *
- *   Failure residue and overlap are those of `fetchJSON`. The failure reason is lost. No code
- *   calls this function today.
+ *   Failure residue and overlap are those of `fetchJSON`. The failure reason is lost.
  *
  * @example
  * // Mock fetch answers 200 with {"status":"ok"}, API_BASE is '/api/v1':
