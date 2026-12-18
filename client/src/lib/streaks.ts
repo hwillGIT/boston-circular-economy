@@ -52,11 +52,19 @@ const STREAK_KEY = 'bce_eco_streak';
  *   Clock cases: no date range is supported or promised. `YYYY` is the UTC year
  *   printed as it is, with no padding and a `-` sign when negative: `999-W24`,
  *   `-1-W25`, `10000-W24`. A valid `Date` runs from `-271821-04-20T00:00:00.000Z`
- *   to `+275760-09-13T00:00:00.000Z`. The earliest moment and every moment up to
- *   `-271820-01-02` give `-271821-WNaN`, and the latest moment gives `275760-W37`.
- *   One millisecond outside that range is an invalid clock and gives
- *   `NaN-WNaN`. A year from 0 to 99 prints correctly, and its `n` is an integer
- *   from -99137 to -99084, never 1 to 53.
+ *   to `+275760-09-13T00:00:00.000Z`. The final instant that gives `-271821-WNaN`
+ *   is `-271820-01-02T23:59:59.999Z`, and every earlier valid instant gives it too.
+ *   The first instant after it is `-271820-01-03T00:00:00.000Z`, which gives
+ *   `-271820-W1`. The latest moment gives `275760-W37`, and one millisecond outside
+ *   the valid range is an invalid clock that gives `NaN-WNaN`.
+ *
+ *   Years 0 to 99: call the moment moved to the Thursday of its week, with the
+ *   same time of day, the Thursday moment. When its UTC year `y` is from 0 to 99,
+ *   the label is `y-Wn` with `n=ceil((j+1+G)/7)`. `j` is the days, with a
+ *   fraction, from `y-01-01T00:00:00.000Z` to the Thursday moment. `G` is -693960
+ *   or -693961, computed as -(1900 x 365 + L), where `L` counts the Gregorian leap
+ *   years from `y` to `y+1899`. `n` is a negative integer from -99137 to -99084,
+ *   never 1 to 53. The year `y` in the label is correct.
  *
  * @example
  * // Clock set to 2026-03-09T12:00:00Z
@@ -73,7 +81,8 @@ const STREAK_KEY = 'bce_eco_streak';
  * getCurrentWeek(); // '275760-W37'
  * // Clock set to one millisecond outside either end, an invalid date
  * getCurrentWeek(); // 'NaN-WNaN'
- * // Clock set to 0050-06-15T12:00:00Z, the year 50
+ * // Clock set to 0050-06-15T12:00:00Z, the year 50. The Thursday moment is
+ * // 0050-06-16T12:00:00Z, so y=50, j=166.5, G=-693960, n=ceil(-693792.5/7)
  * getCurrentWeek(); // '50-W-99113'
  */
 export function getCurrentWeek(): string {
