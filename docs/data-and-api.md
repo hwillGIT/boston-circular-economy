@@ -47,7 +47,7 @@ The `openapi-fetch` layer throws its own `ApiError`, with `status` and `body`. I
 
 Most pages show a fixed sentence and not the thrown message. Three places use the message. `/search` matches the text `not covered by the listings` in the message to show a ZIP-specific sentence, and no server code produces that text. `/feedback` shows the message when it is not empty and does not start with `API `. `ActivityLogForm` always shows the message. With this server, every error status gives a message that starts with `API `, so `/feedback` shows its fixed sentence and `ActivityLogForm` shows the `API {status}` text.
 
-An `Error` that is not an `ApiError` has a message without the `API ` prefix. `/feedback` shows that message when it is not empty. [`feedback.ts`](../client/src/lib/api/feedback.ts) states which `submitFeedback` rejections these are.
+An `Error` that is not an `ApiError` follows the same rule: `/feedback` shows its message when the message is not empty and does not start with `API `. [`feedback.ts`](../client/src/lib/api/feedback.ts) states which `submitFeedback` rejections these are.
 
 `fetchJSON` reads a bearer token from `localStorage` under `bce_token` and sends it when present. The server checks no token. [`client.ts`](../client/src/lib/api/client.ts) states when it is sent and what happens when the read throws.
 

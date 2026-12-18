@@ -13,9 +13,9 @@
  * `'dislike'`. It takes `message` as a string or `null`, with no length limit. It holds no field for
  * `category`, `contact_email`, or `location_id`, and the route ignores extra fields.
  *
- * Status: a body without `reaction`, with another `reaction`, or with a `message` that is not a
- * string gets 422, and the message starts with `API 422: `. The body of this module holds no
- * `reaction`, so it gets 422. A valid server body gets 501, and the message starts with
+ * Status: a body gets 422 when it has no `reaction`, another `reaction`, or a `message` that is
+ * neither a string nor `null`. The message then starts with `API 422: `. The body of this module
+ * holds no `reaction`, so it gets 422. A valid server body gets 501, and the message starts with
  * `API 501: `. The route has no storage code yet, so the server stores no report.
  *
  * Other module: `client/src/api/feedback.ts` holds `useSubmitFeedback`, which posts the server
@@ -116,9 +116,10 @@ export interface FeedbackRecord {
  *   `data`, such as a bare record or an array, gives `undefined`. Other properties of the response,
  *   such as `meta`, are discarded.
  * @throws A promise rejection, by cause.
- *   - A status outside 200 to 299 rejects with `ApiError`. The message reads `API `, the status, `: `
- *     and the status text, then ` — ` and the body text. `code` is `'UNKNOWN'`. The module header
- *     states which bodies this server answers with 422 and with 501.
+ *   - A status outside 200 to 299 rejects with `ApiError`. For this server, the message reads
+ *     `API `, the status, `: ` and the status text, then ` — ` and the body text, and `code` is
+ *     `'UNKNOWN'`. A response with an `{"error":{"message": ...}}` body gives its own message and
+ *     `code`. The module header states which bodies this server answers with 422 and with 501.
  *   - A status of 204 rejects with `TypeError`, because `fetchJSON` gives `undefined`. A JSON `null`
  *     body rejects with `TypeError` in the same way.
  *   - A circular value in `input`, or a `BigInt`, rejects with `TypeError`. This happens before the
@@ -126,10 +127,10 @@ export interface FeedbackRecord {
  *   - A body that is empty or not JSON on a status from 200 to 299 other than 204 rejects with
  *     `SyntaxError`. A `fetch` that rejects, or a token read that throws, gives that error to the
  *     caller. `client.ts` states these cases.
- * @remarks Failure residue: a call that reaches `fetchJSON` sends one request. After such a
- *   rejection, a second call with the same input sends a second `POST` with the same body text. A
- *   rejection by `fetch`, a `SyntaxError`, or a `TypeError` for a 204 does not show whether the
- *   server received the first request.
+ * @remarks Failure residue: a call that reaches `fetch`, after `JSON.stringify` and the token read,
+ *   sends one request. After a rejection of such a call, a second call with the same input sends a
+ *   second `POST` with the same body text. A rejection by `fetch`, a `SyntaxError`, or a
+ *   `TypeError` for a 204 does not show whether the server received the first request.
  *
  *   After a rejection, `pages/feedback.tsx` keeps every field of the form and enables the button
  *   again. It shows the error message when the error is an `Error` and its message is not empty and
