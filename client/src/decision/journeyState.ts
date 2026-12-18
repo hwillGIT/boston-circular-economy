@@ -3,14 +3,8 @@ import { useSyncExternalStore } from 'react';
 /**
  * The journey: the visitor's answers in the decision steps, stored in
  * `sessionStorage` under the key `boston-repair-journey`.
- *
- * Every write passes through `sanitizeState`, so the stored journey holds only
- * allowed values. A stored value that fails the check reads as missing.
  * `journeySearchParams.ts` converts the journey to and from URL parameters and
  * holds the rule that decides which of the two wins.
- *
- * Storage belongs to one browser tab. A change fires the window event
- * `boston-repair-journey-change`, which `useJourneyState` listens for.
  */
 
 export type DecisionGoal = 'repair' | 'reuse' | 'circular' | 'recycle';
@@ -18,15 +12,15 @@ export type DecisionPriority = 'money' | 'time';
 export type TravelMode = 'walk' | 'transit' | 'bike' | 'drive';
 /**
  * The condition of the item and what the visitor wants to do with it.
- * The URL can set both. No page asks for them today.
- * `serviceTypeSuggestion` maps a pair of answers to a goal.
+ * The URL can set both. `serviceTypeSuggestion` maps a pair of answers to a
+ * goal.
  */
 export type ItemCondition = 'working' | 'broken';
 export type ItemIntent = 'keep' | 'pass-on';
 /**
  * How the visitor wants a repair done: at a free repair event or at a paid
  * shop. `/decide/repair` asks for it. The answer is stored and carried in the
- * URL, and it does not change the routing or the results.
+ * URL.
  */
 export type RepairMode = 'event' | 'shop';
 
@@ -55,7 +49,6 @@ export interface JourneyState {
   condition?: ItemCondition;
   /** What the visitor wants to do with the item. Only the URL sets it today. */
   intent?: ItemIntent;
-  /** How the visitor wants the repair done, asked on `/decide/repair`. */
   repairMode?: RepairMode;
   items: RepairItem[];
   priority?: DecisionPriority;
@@ -140,16 +133,14 @@ function sanitizeState(value: unknown): JourneyState {
  *   two units. When the cut falls between them, the text ends with half of the
  *   pair, a lone high surrogate, and is not well formed. 98 letters and an
  *   emoji are 100 units and stay whole. 99 letters and an emoji end in the
- *   lone half. `updateJourneyState` applies the same checks.
+ *   lone half.
  *
- *   It does not write. A damaged stored value stays in storage until the next
- *   write. The empty journey is one shared object, so do not mutate the result.
+ *   A damaged stored value stays in storage until the next write. The empty journey is one shared object, so do not mutate the result.
  *
  * @example
  * // storage holds {"goal":"reuse","items":[],"locationInput":"02131","bogus":1}
  * getJourneyState();
  * // { goal: 'reuse', items: [], locationInput: '02131' }
- * // Fields with no value are undefined and are left out here.
  */
 export function getJourneyState(): JourneyState {
   if (typeof window === 'undefined') return EMPTY_STATE;
@@ -203,8 +194,7 @@ export function updateJourneyState(patch: Partial<JourneyState>): JourneyState {
  *   there is no `window`.
  * @remarks It removes the storage key and then fires
  *   `boston-repair-journey-change`. It fires the event even when nothing was
- *   stored. After a call, {@link getJourneyState} returns the empty journey.
- *   When `removeItem` throws, the stored journey stays and no event fires.
+ *   stored. When `removeItem` throws, the stored journey stays and no event fires.
  *
  * @example
  * resetJourneyState();
@@ -250,8 +240,7 @@ function getSnapshot(): JourneyState {
  *   event each make it read storage again. It returns the same object while
  *   the checked journey is unchanged. So an event, or a stored value that
  *   differs only in a key the checks drop, does not by itself cause a render.
- *   A render follows only when the checked journey differs from the last one
- *   returned. Call it only inside a component. It does not write.
+ *   Call it only inside a component. It does not write.
  *
  * @example
  * // storage holds a goal of 'reuse'
@@ -272,10 +261,8 @@ export function useJourneyState(): JourneyState {
  *   the same millisecond give the same `id`.
  * @throws What `crypto.randomUUID()` throws. The error is not caught, so no
  *   item is made.
- * @remarks It does not write to storage. It does not check for `window`. It
- *   reads the global `crypto`, so it runs wherever that global exists, such as
- *   a server render on Node 24. Where `crypto` is missing, it takes the
- *   `item-` `id`.
+ * @remarks It reads the global `crypto`, so it runs wherever that global
+ *   exists, such as a server render on Node 24.
  *
  * @example
  * createRepairItem('Tool');
@@ -298,8 +285,7 @@ export function createRepairItem(type = ''): RepairItem {
  *   empty after trimming. `/decision/preferences` when `priority` is missing.
  *   `/decision/travel` when `travelMode` or `willingDistance` is missing or
  *   `locationInput` is empty after trimming. `null` when none applies.
- * @remarks It checks that an answer exists and does not check its format. The
- *   recommendation step has no answer, so it has no entry. For
+ * @remarks It checks that an answer exists and does not check its format. For
  *   `willingDistance`, missing means any false value: `undefined`, `0`, or
  *   `NaN`. Any other number counts as answered, including `-1` and `2`.
  *
@@ -358,7 +344,7 @@ export function isValidLocationInput(value: string): boolean {
  *   Otherwise, and for the empty string, `null`. The first rule that matches
  *   wins, and a rule matches inside a word, so `Stool` gives `tools`.
  * @remarks The result is one of four of the six values in `ITEM_CATEGORIES` in
- *   `searchParams.ts`. No type gives `books` or `furniture`.
+ *   `searchParams.ts`.
  *
  * @example
  * itemCategory('Computer or phone'); // 'electronics'
@@ -382,8 +368,7 @@ export function itemCategory(type: string): string | null {
  *   `keep` gives `maintain-tips`. `working` with `pass-on` gives `reuse`.
  *   `broken` with `keep` gives `repair`. `broken` with `pass-on` gives
  *   `recycle`.
- * @remarks It is pure. Only tests call it today, so it does not change any
- *   route or any result.
+ * @remarks Only tests call it today.
  *
  * @example
  * serviceTypeSuggestion({ condition: 'broken', intent: 'keep' }); // 'repair'
