@@ -39,7 +39,7 @@ The server answers every other path with 404, including `/` and `/api/v1/locatio
 
 ## How does an error reach the page?
 
-The `lib/api` wrapper `fetchJSON` throws an `ApiError` for any status outside 200 to 299. `ApiError` carries `status`, `code`, `message`, and `requestId`. [`client.ts`](../client/src/lib/api/client.ts) defines it. A status from 200 to 299 with an empty or non-JSON body throws a `SyntaxError`, and a failed `fetch` throws its own error. Both are stated in `client.ts`.
+The `lib/api` wrapper `fetchJSON` throws an `ApiError` for any status outside 200 to 299. `ApiError` carries `status`, `code`, `message`, and `requestId`. [`client.ts`](../client/src/lib/api/client.ts) defines it. A status from 200 to 299 other than 204 with an empty or non-JSON body throws a `SyntaxError`. A failed `fetch` throws its own error. Both are stated in `client.ts`.
 
 `fetchJSON` expects a body shaped `{"error": {"code", "message", "requestId"}}`. The server sends `{"detail": ...}` instead. So `fetchJSON` sets `code` to `UNKNOWN`, and the message reads `API {status}: {statusText} — {body text}`. It reads `requestId` from the `X-Request-Id` response header. The server does not set that header.
 
