@@ -8,7 +8,7 @@ The client is a React site built with Vite. It calls a REST API under `/api/v1`.
 
 | Part | What it does | Source |
 | --- | --- | --- |
-| Client | Renders every page. Keeps the journey in the browser. Calls the API for providers, feedback, and registrations. | [`client/src/`](../client/src/) |
+| Client | Renders every page. Keeps the journey in the browser. Calls the API for providers, feedback, registrations, and activities. | [`client/src/`](../client/src/) |
 | Server | Serves three routes: `GET /api/v1/ping`, `GET /api/v1/search`, and `POST /api/v1/feedback`. | [`router.py`](../server/src/api/public/router.py) |
 | ETL | Fetches source data and writes the location file. It runs as its own `uv run` jobs, apart from the server. | [`etl/`](../etl/) |
 | Shared models | Define the location fields that the ETL and the server both use. | [`domain.py`](../packages/contracts/src/contracts/domain.py) |
@@ -21,7 +21,7 @@ The client has two API layers.
 
 | Layer | Location | Base address | Used by |
 | --- | --- | --- | --- |
-| `fetchJSON` wrapper | [`client/src/lib/api/`](../client/src/lib/api/) | `VITE_API_URL`, or `/api/v1` | Every page and hook that loads data, and the registration form. |
+| `fetchJSON` wrapper | [`client/src/lib/api/`](../client/src/lib/api/) | `VITE_API_URL`, or `/api/v1` | Every page and hook that loads data, the registration form, and [`ActivityLogForm.tsx`](../client/src/components/ActivityLogForm.tsx). |
 | `openapi-fetch` client | [`client/src/api/`](../client/src/api/) | `VITE_API_BASE_URL`, or the same origin | — |
 
 The `openapi-fetch` client follows the server schema in [`schema.d.ts`](../client/src/api/schema.d.ts).
@@ -127,7 +127,7 @@ The comment in `co2.ts` that points to a server impact policy names a file that 
 
 | Limit | Evidence |
 | --- | --- |
-| The client calls routes the server does not define: `/locations`, `/locations/{id}`, `/locations/nearby`, `/locations/geocode`, `/registrations`, and `/activities`. | `server/src/main.py` mounts only the public router, and that router has the three routes above. |
+| The client calls routes the server does not define: `/locations`, `/locations/{id}`, `/locations/nearby`, `/locations/geocode`, `/registrations`, `/activities`, `/activities/{id}`, and `/activities/stats`. | `server/src/main.py` mounts only the public router, and that router has the three routes above. |
 | `POST /api/v1/feedback` answers 501 to a valid body. The client sends `kind`, `category`, and `message`. The server requires `reaction`, so the client body gets 422. | [`router.py`](../server/src/api/public/router.py), [`schema.py`](../server/src/api/public/schema.py), and [`feedback.ts`](../client/src/lib/api/feedback.ts). |
 | The client location type differs from the server `SearchResult`. | The client expects a numeric `id` and flat address fields. The server sends a string `id` and an `address` object. |
 | Some comments name server files that are not in the repository, such as `server/src/index.ts` and `server/src/db/migrations.ts`. | `git ls-files server` omits both. |

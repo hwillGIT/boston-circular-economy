@@ -65,6 +65,7 @@ Most pages show a fixed sentence and not the thrown message. Three places use th
 | --- | --- |
 | A page starts a new fetch before the old one ends. | `/search`, `/results`, `/options/$optionId`, `/confirmation`, `/feedback`, and `/repair-form` set a `cancelled` flag in the effect cleanup. They ignore the late response. The old request still runs to the end. |
 | The registration form submits twice. | The button is disabled while the call runs, so a second click does nothing. |
+| `ActivityLogForm` submits twice. | The submit button is disabled while the call runs, and the submit handler does not check that state. [`activities.ts`](../client/src/lib/api/activities.ts) has no lock and no idempotency key, so two `logActivity` calls send two `POST` requests. |
 | `useExploreLocations` loads again after a retry. | The earlier call keeps running. The last response to arrive sets the state. |
 | Two browser tabs change the journey. | Each tab has its own `sessionStorage`, so each keeps its own journey. |
 | The ETL writes `locations.json` while the server reads it. | The writer truncates the file and then writes it. A read in that gap fails to parse. The write happens in place. |
