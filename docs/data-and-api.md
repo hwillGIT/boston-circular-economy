@@ -59,7 +59,7 @@ An `Error` that is not an `ApiError` follows the same `/feedback` rule.
 | `createRegistration` | The form shows an error and enables the button again. The page stays on the registration form. |
 | `logActivity` in `ActivityLogForm` | The form shows the error. `recordActivity` runs after the call succeeds, so a failed call leaves the streak in `localStorage` as it was. If `recordActivity` throws, the form shows that error although `logActivity` had succeeded. [`activities.ts`](../client/src/lib/api/activities.ts) states what remains unknown to the form after a failed response. |
 | `submitFeedback` in `/feedback` | The form shows the error line. |
-| `useSubmitFeedback` | [`feedback.ts`](../client/src/api/feedback.ts) states the mutation state, what a second call sends, and the retry rule. |
+| `useSubmitFeedback` | [`api/feedback.ts`](../client/src/api/feedback.ts) states the mutation state, what a second call sends, and the retry rule. |
 | `GET /api/v1/search` | The server writes nothing. |
 | ETL (extract, transform, load) jobs | See [Data pipeline](data-pipeline.md). |
 
@@ -70,7 +70,7 @@ An `Error` that is not an `ApiError` follows the same `/feedback` rule.
 | A page starts a new fetch before the old one ends. | `/search`, `/results`, `/options/$optionId`, `/confirmation`, `/feedback`, and `/repair-form` set a `cancelled` flag in the effect cleanup. They ignore the late response. The old request still runs to the end. |
 | The registration form submits twice. | The button is disabled while the call runs. Two `createRegistration` calls at once send two `POST` requests. |
 | The feedback form submits twice. | The submit button is disabled while the call runs. Two `submitFeedback` calls at once send two `POST` requests. |
-| Two `useSubmitFeedback` mutations run at once. | They send two `POST` requests, as [`feedback.ts`](../client/src/api/feedback.ts) states. |
+| Two `useSubmitFeedback` mutations run at once. | They send two `POST` requests, as [`api/feedback.ts`](../client/src/api/feedback.ts) states. |
 | `ActivityLogForm` submits twice. | The submit button is disabled while the call runs. Two `logActivity` calls at once send two `POST` requests, as [`activities.ts`](../client/src/lib/api/activities.ts) states. |
 | `useExploreLocations` loads again after a retry. | The earlier call keeps running. The last response to arrive sets the state. |
 | Two browser tabs change the journey. | Each tab has its own `sessionStorage`, so each keeps its own journey. |

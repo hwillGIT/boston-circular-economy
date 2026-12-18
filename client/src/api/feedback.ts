@@ -4,8 +4,7 @@
  * `useSubmitFeedback` sends the request through `openapi-fetch`, with the request type generated in
  * `schema.d.ts`. It rejects with the `ApiError` of `api/client.ts`, which differs from the `ApiError`
  * of `lib/api/client.ts`. The feedback form calls `submitFeedback` in `lib/api/feedback.ts`
- * instead. That function goes through `fetchJSON` and sends the body `kind`, `category`, and
- * `message`.
+ * instead. That function goes through `fetchJSON` and sends the body type `CreateFeedbackInput`.
  *
  * Users: no file in `client/src` calls the hook.
  *
@@ -29,9 +28,9 @@ import type { components } from './schema'
  * model `FeedbackInput`.
  *
  * Validity beyond the type: the server owns every check, and the hook sends the object as it is.
- * With this server, a `reaction` that is missing, is `'Like'`, or is any other value gets 422. A
- * `message` that is not a string or `null` gets 422, and so does a body that is not an object. A
- * `message` of 100000 characters and an extra property both pass validation and get 501.
+ * With this server, a `reaction` that is missing, is `'Like'`, or is `'meh'` gets 422. A numeric
+ * `message` (`5`) gets 422, and so do a `null` body and an empty body. A `message` of 100000
+ * characters and an extra property both pass validation and get 501.
  *
  * @example
  * const input: FeedbackInput = { reaction: 'like', message: 'Helpful map' };
@@ -46,9 +45,8 @@ export type FeedbackInput = components['schemas']['FeedbackInput']
  * `client/src` mounts that provider, and none imports the `queryClient` of `api/queryClient.ts`.
  *
  * Result: the `useMutation` result. Before the first call, `status` is `'idle'`, `data` is
- * `undefined`, and `error` is `null`. `mutateAsync(input)` returns a promise of the response body.
- * `mutate(input)` returns `undefined`, and a rejection shows in `status` and `error` only. The
- * status fields describe the call that started last.
+ * `undefined`, and `error` is `null`. `mutate(input)` returns `undefined`, and a rejection shows in
+ * `status` and `error` only.
  *
  * Request: one `POST` to `/api/v1/feedback`, with the header `Content-Type: application/json` and
  * the body `JSON.stringify(input)`. The request has no `Authorization` header. The table shows the
@@ -81,7 +79,7 @@ export type FeedbackInput = components['schemas']['FeedbackInput']
  *   - A circular value in `input`, or a `BigInt`, rejects with `TypeError` before `fetch` runs, so
  *     the call sends no request.
  * @remarks Failure residue: after a rejection, `status` is `'error'`, and `error`, `variables`, and
- *   `failureCount` (1) stay until the next call or `reset()`. A second call with the same input
+ *   `failureCount` (1) hold the failure. A second call with the same input
  *   sends a second `POST` with the same body text. After a rejection by `fetch` or a `SyntaxError`,
  *   the caller cannot tell whether the server received the first request.
  *
@@ -96,8 +94,8 @@ export type FeedbackInput = components['schemas']['FeedbackInput']
  *
  * @example
  * // Stand-ins: the hook rendered with `react-dom/server` under a new `QueryClient`, and a mock
- * // `fetch` that answers 201 with {} as JSON. The base URL was `http://localhost`, because Node
- * // needs an absolute URL. `mutateAsync` is the function of that render.
+ * // `fetch` that answers 201 with {} as JSON. The base URL was `http://localhost`. `mutateAsync` is
+ * // the function of that render.
  * await mutateAsync({ reaction: 'like', message: 'Helpful map' }); // {}
  * // The mock fetch received one Request:
  * // POST http://localhost/api/v1/feedback, header content-type: application/json,
