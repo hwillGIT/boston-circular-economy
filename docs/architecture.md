@@ -1,12 +1,12 @@
 # Architecture
 
-This guide states how the client and the server divide the work and where the journey is stored. It also covers routing, the map, and what does not work yet. It describes the code. Source files hold the contracts, and this guide links to them.
+This guide states how the client and the server divide the work and where the journey is stored. It also covers routing, the map, and what does not work. It describes the code. Source files hold the contracts, and this guide links to them.
 
 ## How do the client and the server divide the work?
 
 The client is a React site built with Vite. It calls a REST API under `/api/v1`. The server is a FastAPI application. The ETL (extract, transform, load) jobs write the location file that the server reads.
 
-| Part | What it does today | Source |
+| Part | What it does | Source |
 | --- | --- | --- |
 | Client | Renders every page. Keeps the journey in the browser. Calls the API for providers, feedback, and registrations. | [`client/src/`](../client/src/) |
 | Server | Serves three routes: `GET /api/v1/ping`, `GET /api/v1/search`, and `POST /api/v1/feedback`. | [`router.py`](../server/src/api/public/router.py) |
@@ -46,7 +46,7 @@ Each decision route runs `hydrateJourneyFromSearch` in `beforeLoad`, before the 
 | `locationInput` | `location` | Text with a non-space character, cut to 100 characters | It is a string, cut to 100 characters. |
 | `willingDistance` | `distance` | The integer 1, 3, 5, 10, or 20 | It is one of the same five numbers. |
 
-Three details follow from the code, and a run of both files confirmed them.
+Three details follow from the code.
 
 - A URL `items` list replaces the whole stored list. Each item gets a new `id`, and `brand` and `model` become empty strings. A list with no known slug changes nothing.
 - The router turns a value such as `distance=5` into a number. The parser accepts the number and the string.
@@ -122,9 +122,8 @@ On [`/explore`](../client/src/pages/explore.tsx), a visitor who selects a locati
 
 The comment in `co2.ts` that points to a server impact policy names a file that is not in this repository.
 
-## What does not work yet?
+## What does not work?
 
-These limits come from reading the code.
 
 | Limit | Evidence |
 | --- | --- |
@@ -133,4 +132,4 @@ These limits come from reading the code.
 | The client location type differs from the server `SearchResult`. | The client expects a numeric `id` and flat address fields. The server sends a string `id` and an `address` object. |
 | Some comments name server files that are not in the repository, such as `server/src/index.ts` and `server/src/db/migrations.ts`. | `git ls-files server` omits both. |
 | The server reads one JSON file as its whole data store and serves every caller alike. | [`router.py`](../server/src/api/public/router.py). |
-| `npm run lint -w client` reports errors. | The errors are in files that this guide does not touch. |
+| `npm run lint -w client` reports errors. | The errors are in `client/src` files outside the guides. |
