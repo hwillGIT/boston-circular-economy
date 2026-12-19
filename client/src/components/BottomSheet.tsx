@@ -1,5 +1,5 @@
 /**
- * Modal bottom sheet: a dialog card fixed to the bottom edge, over a scrim.
+ * Renders a modal bottom sheet: a dialog card fixed to the bottom edge, over a scrim.
  *
  * The sheet closes from three places: the Escape key, a click on the scrim and
  * the X button. Focus moves to the title when the sheet opens and returns to
@@ -10,13 +10,13 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import './BottomSheet.css';
 
-/** Props of {@link BottomSheet}. */
 interface BottomSheetProps {
-  /** Sheet title, shown at the top. It is also the dialog label and the text of the X button label. */
+  /** Titles the sheet, shown at the top. It is also the dialog label and the text of the X
+   * button label. */
   title: string;
-  /** Called by the Escape key, a scrim click and the X button. The parent unmounts the sheet. */
+  /** Fires on the Escape key, a scrim click and the X button. The parent unmounts the sheet. */
   onClose: () => void;
-  /** The sheet body, rendered in the scrolling content area under the title. */
+  /** Fills the sheet body, rendered in the scrolling content area under the title. */
   children: ReactNode;
 }
 

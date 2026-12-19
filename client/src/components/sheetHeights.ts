@@ -1,5 +1,5 @@
 /**
- * Detents of the results sheet: the resting heights `peek`, `half` and `full`.
+ * Defines the detents of the results sheet: the resting heights `peek`, `half` and `full`.
  *
  * Each height is measured against the map area, which is the viewport below the
  * header and the LIST / MAP switch. `peek` is a fixed 144 px. `half` is 50% of
@@ -8,20 +8,21 @@
  * detent, and the height buttons jump to a detent.
  */
 
-/** A detent name, from the lowest height to the highest. */
+/** Names a detent, from the lowest height to the highest. */
 export type SheetHeight = 'peek' | 'half' | 'full';
 
-/** The detents in order from lowest to highest. `stepSheetHeight` moves along this order. */
+/** Lists the detents in order from lowest to highest. `stepSheetHeight` moves along this order. */
 export const SHEET_HEIGHTS: SheetHeight[] = ['peek', 'half', 'full'];
 
-/** Height of the `peek` detent in pixels: room for the grab handle, the count line and the first row. */
+/** Sets the height of the `peek` detent in pixels: room for the grab handle, the count line and
+ * the first row. */
 export const SHEET_PEEK_PX = 144;
 
 /**
  * Gives the pixel height of a detent.
  *
  * @param height - The detent.
- * @param mapAreaHeight - Height of the map area in pixels.
+ * @param mapAreaHeight - Scales the `half` and `full` heights, in pixels.
  * @returns `SHEET_PEEK_PX` for `peek`, whatever the map area. For `half` and
  *   `full`, 50% and 88% of `mapAreaHeight`, rounded to the nearest integer
  *   with halves rounded up. A `mapAreaHeight` of 0 gives 0 for both.
@@ -49,7 +50,7 @@ export function sheetHeightPx(height: SheetHeight, mapAreaHeight: number): numbe
  *
  * @param draggedPx - The height of the sheet at release, in pixels. Any
  *   number, including values below `peek` and above `full`.
- * @param mapAreaHeight - Height of the map area in pixels.
+ * @param mapAreaHeight - Scales the `half` and `full` heights, in pixels.
  * @returns The closest detent. A tie goes to the lower detent, and `NaN` gives `peek`.
  *
  * @example

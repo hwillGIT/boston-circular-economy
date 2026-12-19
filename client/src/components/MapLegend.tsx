@@ -1,5 +1,5 @@
 /**
- * Map legend: a collapsible list of colour categories, each a filter button.
+ * Renders the map legend: a collapsible list of colour categories, each a filter button.
  *
  * Each category pairs a colour dot with a label and an optional count. The parent owns the filter
  * state: it passes `activeKey` and receives the picked key through `onSelect`.
@@ -7,25 +7,24 @@
 import { useState } from 'react';
 import './MapLegend.css';
 
-/** One legend entry. */
+/** Describes one legend entry. */
 interface LegendCategory {
   /** Identifies the entry. `onSelect` receives it, and `activeKey` matches it. */
   key: string;
-  /** CSS `background` value of the dot: a solid colour, or a gradient for a category of two colours. */
+  /** Sets the CSS `background` value of the dot: a solid colour, or a gradient for a category of two colours. */
   color: string;
-  /** Entry text, also used in the accessible name of the button. */
+  /** Labels the entry, and joins the accessible name of the button. */
   label: string;
-  /** Shown after the label when it is defined, so a count of 0 appears. */
+  /** Follows the label when it is defined, so a count of 0 appears. */
   count?: number;
 }
 
-/** Props of {@link MapLegend}. */
 interface MapLegendProps {
-  /** The entries, rendered in array order. */
+  /** Lists the entries, rendered in array order. */
   categories: LegendCategory[];
-  /** The key that filters the map and the list now, or `null` for all providers. Defaults to `null`. */
+  /** Holds the key that filters the map and the list now, or `null` for all providers. Defaults to `null`. */
   activeKey?: string | null;
-  /** Called with the picked key, or with `null` when the filter clears. */
+  /** Receives the picked key, or `null` when the filter clears. */
   onSelect?: (key: string | null) => void;
   /** Adds the `map-legend--in-flow` class. The stylesheet sets `position: static` and full width, so the legend sits in the page flow. Defaults to `false`. */
   inFlow?: boolean;

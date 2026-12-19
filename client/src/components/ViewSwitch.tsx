@@ -1,5 +1,5 @@
 /**
- * The LIST / MAP switch: a radio group of two buttons that chooses the results view.
+ * Renders the LIST / MAP switch: a radio group of two buttons that chooses the results view.
  *
  * Only the checked button is in the Tab order, so Tab reaches the switch once. The left and right
  * arrow keys move the choice to the other button. The stylesheet gives each button a minimum
@@ -10,11 +10,10 @@ import './ViewSwitch.css';
 
 export type ResultsView = 'list' | 'map';
 
-/** Props of {@link ViewSwitch}. */
 interface ViewSwitchProps {
-  /** The checked view. */
+  /** Checks one view. */
   view: ResultsView;
-  /** Called with `list` or `map` when a button is clicked or an arrow key moves the choice. */
+  /** Receives `list` or `map` when a button is clicked or an arrow key moves the choice. */
   onChange: (view: ResultsView) => void;
   /**
    * Receives the element of the checked button each time React attaches its ref, and `null` when

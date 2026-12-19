@@ -1,6 +1,6 @@
 /**
- * Map area: a MapLibre map behind the `MapFacade`, with the loading, failure and empty states
- * of the map area.
+ * Renders the map area: a MapLibre map behind the `MapFacade`, with the loading, failure and
+ * empty states of the map area.
  *
  * The component starts the map once in its container, shows the providers as markers, and
  * reports clicks and moves to the parent. It replaces the map with a message while the provider
@@ -13,7 +13,7 @@ import { isWebGLFailure } from '../lib/map/webglSupport';
 import { MARKER_COLORS } from '../lib/types';
 import './MapView.css';
 
-/** One provider on the map. */
+/** Describes one provider on the map. */
 interface LocationData {
   id: number;
   lat: number;
@@ -21,52 +21,52 @@ interface LocationData {
   /** Cost kind. It selects the marker colour from `MARKER_COLORS`. */
   type: string;
   name: string;
-  /** Service text in plain words, announced with the marker. */
+  /** Adds service text in plain words to the marker announcement. */
   service?: string;
 }
 
-/** Props of {@link MapView}. */
 interface MapViewProps {
-  /** The providers to mark. The first non-empty set also sets the initial view. */
+  /** Lists the providers to mark. The first non-empty set also sets the initial view. */
   locations: LocationData[];
-  /** Called with the id of the clicked marker. */
+  /** Receives the id of the clicked marker. */
   onMarkerClick?: (locationId: number) => void;
   /**
-   * Called when a cluster at the maximum zoom is activated. It cannot expand further, so the call
+   * Fires when a cluster at the maximum zoom is activated. It cannot expand further, so the call
    * carries the member ids in list order and the page focuses the first list entry.
    */
   onClusterFocusFirst?: (locationIds: number[]) => void;
-  /** Called at the end of each camera move with the view bounds in degrees. The call also carries `zoom`. */
+  /** Receives the view bounds in degrees at the end of each camera move. The call also carries `zoom`. */
   onMapMove?: (bounds: { north: number; south: number; east: number; west: number }) => void;
-  /** The id of the selected provider. The camera flies to it and its marker stays highlighted. */
+  /** Selects a provider by id. The camera flies to it and its marker stays highlighted. */
   selectedLocationId?: number | null;
-  /** The id of the hovered provider. Its highlight takes precedence over the selected one. */
+  /** Marks the hovered provider by id. Its highlight takes precedence over the selected one. */
   hoveredLocationId?: number | null;
-  /** Extra class names for the wrapper. Defaults to `''`. */
+  /** Adds class names to the wrapper. Defaults to `''`. */
   className?: string;
-  /** Accessible name of the map region. The map sets it when it starts. */
+  /** Names the map region for assistive technology. The map sets it when it starts. */
   mapLabel?: string;
   /**
-   * The failure text of the provider fetch. A non-empty value stops the map and shows the
+   * Holds the failure text of the provider fetch. A non-empty value stops the map and shows the
    * providers failure message in the map area. The value acts as a flag: the message text is fixed.
    */
   providersError?: string | null;
-  /** Request id of the failed load, when the server gave one. It shows under the failure message as `Reference`. */
+  /** Holds the request id of the failed load, when the server gave one. It shows under the
+   * failure message as `Reference`. */
   providersRequestId?: string | null;
-  /** Called by the `Try again` button of the providers failure message. The page owns the fetch and its retry. */
+  /** Fires on the `Try again` button of the providers failure message. The page owns the fetch and its retry. */
   onRetryProviders?: () => void;
   /** `true` when the fetch finished with no matching provider. The map stops and the empty message shows in the map area. */
   noResults?: boolean;
 }
 
 /**
- * What the map area shows.
+ * Names what the map area shows.
  *
  * - `loading`: the shimmer with the words `Loading map...` until the tiles report.
  * - `ready`: the map is live.
  * - `tile-failed`: the tiles in view all errored. The map and its markers stay live under a notice.
- * - `failed`: the map did not start, or a map call failed after it started.
- * - `webgl-failed`: the browser has no WebGL, so the map engine never loaded.
+ * - `failed`: the map failed to start, or a map call failed after it started.
+ * - `webgl-failed`: the browser lacks WebGL, so the map engine stays unloaded.
  * - `empty`: the query matched nothing, so no map started.
  */
 type MapStatus = 'loading' | 'ready' | 'tile-failed' | 'failed' | 'webgl-failed' | 'empty';
@@ -232,7 +232,7 @@ export default function MapView({
     }
   }, [highlightedId, mapLive]);
 
-  // Fly steps: 1. keep the latest locations in a ref after each render, 2. fly when the
+  // Fly steps: 1. Keep the latest locations in a ref after each render. 2. Fly when the
   // selection changes or the map becomes live with a selection. The array is a new object on
   // every render, so as an effect dependency it would restart the flight each render.
   const locationsRef = useRef(locations);
