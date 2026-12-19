@@ -22,7 +22,7 @@ interface LegendCategory {
 interface MapLegendProps {
   /** Lists the entries, rendered in array order. */
   categories: LegendCategory[];
-  /** Holds the key that currently filters the map and the list, or `null` for all providers. Defaults to `null`. */
+  /** Holds the key that filters the map and the list, or `null` for all providers. Defaults to `null`. */
   activeKey?: string | null;
   /** Receives the picked key, or `null` when the filter clears. */
   onSelect?: (key: string | null) => void;
