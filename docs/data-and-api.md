@@ -4,7 +4,7 @@ This guide lists the calls between the client and the server and what each call 
 
 ## Which calls exist?
 
-The server defines three routes. The client calls many more. Only the first two rows below match a defined server route. Only the first row returns data, and the second row answers 501.
+The server defines three routes. The client calls 9 more paths. Only the first two rows below match a defined server route. Only the first row returns data, and the second row answers 501.
 
 | Client call | Request | Server route | Defined |
 | --- | --- | --- | --- |
@@ -21,7 +21,7 @@ The server defines three routes. The client calls many more. Only the first two 
 
 The paths in the lower rows start with `VITE_API_URL`, or `/api/v1` when that variable is unset. The server also defines `GET /api/v1/ping`, and no client code calls it.
 
-Every page and hook imports from `lib/api`. Nothing imports the `api/` folder. [Architecture](architecture.md) explains the two layers.
+[Architecture](architecture.md) explains the two layers.
 
 ## What does the server send, and when?
 
@@ -33,7 +33,7 @@ Every page and hook imports from `lib/api`. Nothing imports the `api/` folder. [
 
 The result fields are `id`, `name`, `lat`, `lon`, `address`, `services`, `contact`, `availability`, and `last_verified`. [`schema.py`](../server/src/api/public/schema.py) defines them, and [Domain and schema](domain-and-schema.md) explains each one.
 
-A corrupt `locations.json` raises `JSONDecodeError` inside the route. The route does not catch it.
+A corrupt `locations.json` raises `JSONDecodeError` inside the route, and the error propagates out of the route.
 
 The server answers every other path with 404, including `/` and `/api/v1/locations`.
 
@@ -41,13 +41,13 @@ The server answers every other path with 404, including `/` and `/api/v1/locatio
 
 The `lib/api` wrapper `fetchJSON` throws an `ApiError` for any status outside 200 to 299. `ApiError` carries `status`, `code`, `message`, and `requestId`. [`client.ts`](../client/src/lib/api/client.ts) defines it.
 
-`fetchJSON` expects a body shaped `{"error": {"code", "message", "requestId"}}`. The server sends `{"detail": ...}` instead. So `fetchJSON` sets `code` to `UNKNOWN`, and the message reads `API {status}: {statusText} — {body text}`. It reads `requestId` from the `X-Request-Id` response header. The server does not set that header.
+`fetchJSON` expects a body shaped `{"error": {"code", "message", "requestId"}}`. The server sends `{"detail": ...}` instead. So `fetchJSON` sets `code` to `UNKNOWN`, and the message reads `API {status}: {statusText} — {body text}`. It reads `requestId` from the `X-Request-Id` response header. The server omits that header, so `requestId` is `null`.
 
-The `openapi-fetch` layer throws its own `ApiError`, with `status` and `body`. Its message is the `detail` string, or `Request failed with status {status}`. Nothing uses that layer today.
+The `openapi-fetch` layer throws its own `ApiError`, with `status` and `body`. Its message is the `detail` string, or `Request failed with status {status}`.
 
 Most pages show a fixed sentence and not the thrown message. Three places use the message. `/search` matches the text `not covered by the listings` in the message to show a ZIP-specific sentence, and no server code produces that text. `/feedback` shows the message when it is not empty and does not start with `API `. `ActivityLogForm` always shows the message. With this server, every error status gives a message that starts with `API `, so `/feedback` shows its fixed sentence and `ActivityLogForm` shows the `API {status}` text.
 
-`fetchJSON` reads a bearer token from `localStorage` under `bce_token` and sends it when present. The server checks no token.
+`fetchJSON` reads a bearer token from `localStorage` under `bce_token` and sends it when present. The server ignores the token, so sending it protects nothing.
 
 ## What remains after a failure?
 
@@ -57,7 +57,7 @@ Most pages show a fixed sentence and not the thrown message. Three places use th
 | `createRegistration` | The form shows an error and enables the button again. The page does not move to `/confirmation`. |
 | `logActivity` in `ActivityLogForm` | The form shows the error. `recordActivity` runs only after the call succeeds, so the streak in `localStorage` does not change. |
 | `GET /api/v1/search` | The server writes nothing. |
-| ETL jobs | See [Data pipeline](data-pipeline.md). |
+| ETL (extract, transform, load) jobs | See [Data pipeline](data-pipeline.md). |
 
 ## What happens when calls overlap?
 
@@ -65,9 +65,9 @@ Most pages show a fixed sentence and not the thrown message. Three places use th
 | --- | --- |
 | A page starts a new fetch before the old one ends. | `/search`, `/results`, `/options/$optionId`, `/confirmation`, `/feedback`, and `/repair-form` set a `cancelled` flag in the effect cleanup. They ignore the late response. The old request still runs to the end. |
 | The registration form submits twice. | The button is disabled while the call runs, so a second click does nothing. |
-| `useExploreLocations` loads again after a retry. | The hook does not cancel the earlier call. The last response to arrive sets the state. |
-| Two browser tabs change the journey. | Each tab has its own `sessionStorage`, so neither sees the other. |
-| The ETL writes `locations.json` while the server reads it. | The writer truncates the file and then writes it. A read in that gap fails to parse. No lock and no temporary file protect the read. |
-| Two ETL runs write the same snapshot. | Each run reads, merges, and writes the file. The second write drops records that only the first run added. No lock coordinates them. |
+| `useExploreLocations` loads again after a retry. | The earlier call keeps running. The last response to arrive sets the state. |
+| Two browser tabs change the journey. | Each tab has its own `sessionStorage`, so each keeps its own journey. |
+| The ETL writes `locations.json` while the server reads it. | The writer truncates the file and then writes it. A read in that gap fails to parse. The write happens in place. |
+| Two ETL runs write the same snapshot. | Each run reads, merges, and writes the file. The second write drops records that only the first run added. Each run proceeds unaware of the other. |
 
 The journey functions read and write `sessionStorage` in one synchronous step, so two calls in one tab cannot interleave.
