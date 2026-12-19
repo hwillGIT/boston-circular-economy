@@ -1,3 +1,11 @@
+/**
+ * Results sheet: the result list drawn over the map in the MAP view.
+ *
+ * The sheet rests at one of three detents from `sheetHeights`: `peek`, `half` and `full`. A drag on the
+ * header, the Peek / Half / Full buttons, the foot buttons, the X button and the Escape key
+ * change the detent. The list is the answer to the search, so the X button collapses the
+ * sheet to `peek`.
+ */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   nearestSheetHeight,
@@ -8,14 +16,17 @@ import {
 } from './sheetHeights';
 import './ResultsSheet.css';
 
+/** Props of {@link ResultsSheet}. */
 interface ResultsSheetProps {
-  /** The count line, e.g. "Showing the first 10 of 22 matching providers". */
+  /** The count line, for example "Showing the first 10 of 22 matching providers". It takes focus when the sheet mounts. */
   countText: string;
-  /** Escape from peek returns focus here — the LIST / MAP switch. */
+  /** Called by the Escape key while the sheet is at `peek`. The page moves focus to the LIST / MAP switch. */
   onEscapeToSwitch: () => void;
+  /** The result list, rendered in the scrolling content area under the header. */
   children: ReactNode;
 }
 
+/** Button text of each detent. */
 const HEIGHT_LABELS: Record<SheetHeight, string> = {
   peek: 'Peek',
   half: 'Half',
@@ -23,22 +34,21 @@ const HEIGHT_LABELS: Record<SheetHeight, string> = {
 };
 
 /**
- * The results sheet (S4.9, decision 47, component-system §20A): the
- * list over the map background in MAP view. Three heights — peek
- * (144px), half (50% of the map area, the default), full (88%) —
- * reached by drag on the header or by the height buttons; a grab
- * handle; a visible X that returns the sheet to peek; no scrim; never
- * dismissed entirely, because the list is the answer and there is no
- * screen to dismiss it to.
+ * Renders the sheet. The initial detent is `half`.
  *
- * Two deliberate deviations from §20A, both recorded in the S4.9
- * backlog entry: the sheet does NOT trap Tab — a trap would hide the
- * map markers from keyboard users and break S4.6 — and the height
- * buttons are a three-way Peek / Half / Full control, because §20A's
- * two foot buttons ("See all places" to full, "Show less" to peek)
- * cannot reach half by button, and the acceptance needs every height
- * reachable by button. The foot buttons are kept as well, at the end
- * of the sheet's scrolling list.
+ * @remarks
+ * Tab moves through the sheet and the rest of the page in document order, so keyboard users reach the
+ * map markers. The three height buttons reach every detent without a pointer. The two foot buttons
+ * sit at the end of the list: `See all places` sets `full`, and `Show less` sets `peek`. At `half`
+ * both render, at `full` only `Show less` renders, and at `peek` neither renders.
+ *
+ * A drag runs these steps:
+ * 1. Pointer down on the header, outside any button, stores the start position and the sheet
+ *    height. It also captures the pointer.
+ * 2. Each pointer move sets the inline sheet height to the start height plus the upward pointer
+ *    travel. The height stays between the `peek` height and the `full` height.
+ * 3. Pointer up or cancel clears the inline height and sets the detent that
+ *    `nearestSheetHeight` picks for the height at release.
  */
 export default function ResultsSheet({ countText, onEscapeToSwitch, children }: ResultsSheetProps) {
   const [height, setHeight] = useState<SheetHeight>('half');
@@ -48,18 +58,19 @@ export default function ResultsSheet({ countText, onEscapeToSwitch, children }: 
   const countRef = useRef<HTMLParagraphElement>(null);
   const dragRef = useRef<{ startY: number; startHeight: number } | null>(null);
 
-  // Opening MAP view mounts the sheet, and focus moves to the count
-  // line (§20A) — the sheet is the list, so the count is the heading.
+  // Mount: focus moves to the count line, the heading of the list, on the next animation
+  // frame. The cleanup cancels the frame request when the sheet unmounts first.
   useEffect(() => {
     const frame = requestAnimationFrame(() => countRef.current?.focus({ preventScroll: true }));
     return () => cancelAnimationFrame(frame);
   }, []);
 
+  // The map area is the parent element of the sheet. The detent heights derive from it.
   const mapAreaHeight = () => sheetRef.current?.parentElement?.clientHeight ?? 0;
 
   const onHeaderPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
-    // Buttons keep their own behaviour — a drag starts from the
-    // handle or the header's empty space, never from a button.
+    // Drag step 1: a drag starts from the handle or the empty header space. A press on a
+    // button belongs to the button.
     if ((event.target as HTMLElement).closest('button')) return;
     if (!sheetRef.current || !headerRef.current) return;
     dragRef.current = { startY: event.clientY, startHeight: sheetRef.current.offsetHeight };
@@ -68,6 +79,7 @@ export default function ResultsSheet({ countText, onEscapeToSwitch, children }: 
   };
 
   const onHeaderPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    // Drag step 2: dragging up raises the sheet, so the height grows as `clientY` falls.
     const drag = dragRef.current;
     if (!drag || !sheetRef.current) return;
     const area = mapAreaHeight();
@@ -80,6 +92,8 @@ export default function ResultsSheet({ countText, onEscapeToSwitch, children }: 
   };
 
   const endDrag = (event: React.PointerEvent<HTMLDivElement>) => {
+    // Drag step 3: read the height reached, clear the inline height so the detent class
+    // applies again, then snap to the nearest detent.
     const drag = dragRef.current;
     if (!drag || !sheetRef.current) return;
     dragRef.current = null;
@@ -93,6 +107,7 @@ export default function ResultsSheet({ countText, onEscapeToSwitch, children }: 
   };
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
+    // Escape steps down one detent. At `peek` it hands focus to the page through `onEscapeToSwitch`.
     if (event.key !== 'Escape') return;
     event.stopPropagation();
     if (height === 'peek') {
