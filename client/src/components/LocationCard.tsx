@@ -1,6 +1,6 @@
 /**
- * Result card for one provider location: name, cost badge, open state, address, activity tags
- * and cost or transit details.
+ * Renders the result card for one provider location: name, cost badge, open state, address,
+ * activity tags and cost or transit details.
  *
  * The cost badge uses the legend words of `MARKER_LABELS`, so the card, the legend and the map
  * markers name each cost kind in one way.
@@ -10,15 +10,14 @@ import type { Location } from '../lib/types';
 import { MARKER_LABELS } from '../lib/types';
 import './LocationCard.css';
 
-/** Props of {@link LocationCard}. */
 export interface LocationCardProps {
-  /** The provider to show. */
+  /** Supplies the provider to show. */
   location: Location;
-  /** Called on a click, and on the Enter key or the Space key while the card has focus. */
+  /** Fires on a click, and on the Enter key or the Space key while the card has focus. */
   onClick: () => void;
-  /** Called when the pointer enters the card. */
+  /** Fires when the pointer enters the card. */
   onMouseEnter?: () => void;
-  /** Called when the pointer leaves the card. */
+  /** Fires when the pointer leaves the card. */
   onMouseLeave?: () => void;
   /** Adds the `is-hovered` class when `true`. Defaults to `false`. */
   isHovered?: boolean;
@@ -33,7 +32,7 @@ export interface LocationCardProps {
  * @remarks
  * The render runs these steps:
  * 1. It reads `hours` from `location.hours`, or from `opening_hours` when `hours` is empty.
- * 2. With `hours` set, it looks for today's entry. Entries are separated by `; `, and today's entry
+ * 2. With `hours` set, it looks for today's entry. Entries are separated by `; `. Today's entry
  *    starts with the long English weekday name of the local date. An entry that contains
  *    `Closed` gives the state `Closed`. Any other entry gives `Open`.
  * 3. With `hours` set and no entry for today, the badge reads `Hours available`. Without
@@ -42,7 +41,8 @@ export interface LocationCardProps {
  *    `MARKER_LABELS` word of `location.type`, or `Cost to confirm` for a type outside that table.
  * 5. Each activity becomes a tag with underscores replaced by spaces and each word capitalized.
  * 6. The footer repeats the type badge text and adds `cost_tier` when present. It adds the walking
- *    time to the nearest MBTA station when `walk_minutes` and `mbta_station` are both truthy.
+ *    time to the nearest Massachusetts Bay Transportation Authority (MBTA) station when
+ *    `walk_minutes` and `mbta_station` are both truthy.
  */
 const LocationCard: React.FC<LocationCardProps> = ({
   location,

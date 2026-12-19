@@ -1,5 +1,5 @@
 /**
- * Activity log form: a modal that records a completed circular-economy action.
+ * Records a completed circular-economy action in a modal form.
  *
  * The visitor picks one or more action chips, names the item, and may add the money saved and
  * notes. The form previews the CO₂ and credit estimate and sends the activity to the API with
@@ -15,7 +15,7 @@ import '../styles/forms.css';
 import './ActivityLogForm.css';
 
 /**
- * The action chips in display order. Each `value` is a key of `CO2_PER_ACTION` and
+ * Lists the action chips in display order. Each `value` is a key of `CO2_PER_ACTION` and
  * `CREDITS_PER_ACTION` in `lib/co2.ts`, which the preview reads. A value outside those tables
  * previews as 0 kg and 0 credits.
  */
@@ -29,13 +29,13 @@ const ACTION_CHIPS = [
   { value: 'refurbish', label: '🛠️ Refurbish' },
 ];
 
-/** Props of {@link ActivityLogForm}. */
 interface ActivityLogFormProps {
-  /** The provider where the action happened. It adds `location_id` and `location_name` to the payload and a `Location` row to the preview. Absent or `null` omits both fields. */
+  /** Names the provider where the action happened. It adds `location_id` and `location_name` to the
+   * payload and a `Location` row to the preview. Absent or `null` omits both fields. */
   location?: Location | null;
-  /** Called by the X button, a click on the overlay, the Escape key and the end of the success view. */
+  /** Fires on the X button, a click on the overlay, the Escape key and the end of the success view. */
   onClose: () => void;
-  /** Called once after the success view, before the final `onClose`. */
+  /** Fires once after the success view, before the final `onClose`. */
   onSuccess?: () => void;
 }
 
@@ -185,10 +185,12 @@ const ActivityLogForm: React.FC<ActivityLogFormProps> = ({ location, onClose, on
             {impact?.credits ? <p>Eco streak: +{impact.credits} credits!</p> : null}
           </div>
         ) : (
-          // The form reads in this order: 1. the action chips, which toggle one action each,
-          // 2. the item field, which shows after the first chosen action, 3. the preview of
-          // CO₂, equivalency, credits and provider name once the form is valid, 4. the optional
-          // money and notes fields behind the details toggle, 5. the error line and the submit button.
+          // The form reads in this order:
+          // 1. The action chips, which toggle one action each.
+          // 2. The item field, which shows after the first chosen action.
+          // 3. The preview of CO₂, equivalency, credits and provider name once the form is valid.
+          // 4. The optional money and notes fields behind the details toggle.
+          // 5. The error line and the submit button.
           <form onSubmit={handleSubmit} className="alf-body">
             <div className="alf-step">
               <label>1. What did you do?</label>

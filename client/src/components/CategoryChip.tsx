@@ -1,22 +1,22 @@
 /**
- * Filter chip: a toggle button that shows a label, an optional emoji and an optional count.
+ * Renders a filter chip: a toggle button that shows a label, an optional emoji and an optional
+ * count.
  *
  * The parent owns the selection: it passes `active` and reacts to `onClick`.
  */
 import React from 'react';
 import './CategoryChip.css';
 
-/** Props of {@link CategoryChip}. */
 export interface CategoryChipProps {
-  /** Chip text. */
+  /** Labels the chip. */
   label: string;
-  /** Shown before the label when it is a non-empty string. */
+  /** Precedes the label when it is a non-empty string. */
   emoji?: string;
   /** Adds the `active` class when `true`. Defaults to `false`. */
   active?: boolean;
-  /** Called on each click. */
+  /** Fires on each click. */
   onClick?: () => void;
-  /** Shown after the label when it is defined, so a count of 0 appears. */
+  /** Follows the label when it is defined, so a count of 0 appears. */
   count?: number;
 }
 

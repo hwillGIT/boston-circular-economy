@@ -1,5 +1,5 @@
 /**
- * Detail panel for one provider location: trust badge, contact actions, cost, hours,
+ * Renders the detail panel for one provider location: trust badge, contact actions, cost, hours,
  * verification date, features, activities, impact figures and two footer actions.
  *
  * The panel is a modal dialog over a backdrop. A click on the backdrop and the X button each call
@@ -11,13 +11,12 @@ import type { Location } from '../lib/types';
 import { costKindForServices, formatLastVerified } from '../lib/types';
 import './LocationDetail.css';
 
-/** Props of {@link LocationDetail}. */
 export interface LocationDetailProps {
-  /** The provider to show. */
+  /** Supplies the provider to show. */
   location: Location;
-  /** Called by a click on the backdrop and by the X button. */
+  /** Fires on a click on the backdrop and on the X button. */
   onClose: () => void;
-  /** Called by the `Log This Activity` button. */
+  /** Fires on the `Log This Activity` button. */
   onLogActivity: () => void;
 }
 
@@ -30,8 +29,8 @@ export interface LocationDetailProps {
  *   `tel:` link, and `website` adds a link that opens in a new tab.
  * - The `Directions` link always renders. It opens a Google Maps search of the URL-encoded address
  *   in a new tab.
- * - The cost line comes from `costKindForServices(location.services)`: `Cost: Free.`,
- *   `Cost: Paid — price not provided.`, a free-and-paid line, or
+ * - The cost line comes from `costKindForServices(location.services)`. It reads `Cost: Free.`,
+ *   `Cost: Paid — price not provided.`, or a free-and-paid line. It reads
  *   `Cost: Cost to confirm — contact the provider.` when there are no services or one tier is unknown.
  * - The verification line always renders. `formatLastVerified` gives its text, which covers a
  *   missing date.

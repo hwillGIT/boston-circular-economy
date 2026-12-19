@@ -1,6 +1,6 @@
 /**
- * Explore sidebar: the back button, the location count, the search box, the filters and the
- * location list.
+ * Renders the Explore sidebar: the back button, the location count, the search box, the filters
+ * and the location list.
  *
  * The parent owns every value. The sidebar receives the filtered list and the filter state, and
  * reports each change through the setter props.
@@ -12,43 +12,44 @@ import { MBTA_LINES } from '../lib/types';
 import type { Location } from '../lib/types';
 import '../styles/forms.css';
 
-/** Props of {@link ExploreSidebar}. */
 interface ExploreSidebarProps {
-  /** Router navigate function. The Back button calls it with `{ to: '/' }`. */
+  /** Navigates through the router. The Back button calls it with `{ to: '/' }`. */
   navigate: ReturnType<typeof useNavigate>;
-  /** Count shown on the `All` chip. */
+  /** Counts the locations on the `All` chip. */
   locationsLength: number;
-  /** The locations to list, in this order. Their count shows beside the title. */
+  /** Lists the locations, in this order. Their count shows beside the title. */
   filteredLocations: Location[];
-  /** Value of the search box. */
+  /** Fills the search box. */
   searchQuery: string;
-  /** Called with the box text on each change. */
+  /** Receives the box text on each change. */
   setSearchQuery: (query: string) => void;
-  /** The active activity filter, or `null` for all activities. */
+  /** Holds the active activity filter, or `null` for all activities. */
   activeActivity: string | null;
-  /** Called with an activity key, or with `null` to clear the activity filter. */
+  /** Receives an activity key, or `null` to clear the activity filter. */
   setActiveActivity: (activity: string | null) => void;
-  /** The `key` of the selected MBTA line. `all` selects every line. */
+  /** Holds the `key` of the selected Massachusetts Bay Transportation Authority (MBTA) line. `all`
+   * selects every line. */
   activeMBTA: string;
-  /** Called with the `key` of the line picked in the select. */
+  /** Receives the `key` of the line picked in the select. */
   setActiveMBTA: (mbta: string) => void;
-  /** Activity chips in display order. The sidebar renders the first 8 after the `All` chip. */
+  /** Lists the activity chips in display order. The sidebar renders the first 8 after the `All` chip. */
   activityFilters: { key: string; count: number }[];
   /** `true` selects the loading state, which takes precedence over the error and empty states. */
   loading: boolean;
-  /** Text of the load failure. A non-null value selects the error state. */
+  /** Holds the text of the load failure. A non-null value selects the error state. */
   error: string | null;
-  /** Request id of the failed load, when the server gave one. It shows under the error as `Reference`. */
+  /** Holds the request id of the failed load, when the server gave one. It shows under the error
+   * as `Reference`. */
   errorRequestId?: string | null;
-  /** Called by the `Try again` button, which renders in the error state when this prop is set. */
+  /** Fires on the `Try again` button, which renders in the error state when this prop is set. */
   onRetry?: () => void;
-  /** The id of the hovered card, or `null`. */
+  /** Holds the id of the hovered card, or `null`. */
   hoveredId: number | null;
-  /** Called with a card id when the pointer enters a card, and with `null` when it leaves. */
+  /** Receives a card id when the pointer enters a card, and `null` when it leaves. */
   setHoveredId: (id: number | null) => void;
-  /** The id of the selected card, or `null`. */
+  /** Holds the id of the selected card, or `null`. */
   selectedId: number | null;
-  /** Called with the location of a card that was activated. */
+  /** Receives the location of a card that was activated. */
   handleCardClick: (loc: Location) => void;
 }
 

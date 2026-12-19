@@ -1,5 +1,5 @@
 /**
- * Results sheet: the result list drawn over the map in the MAP view.
+ * Draws the result list over the map in the MAP view, as a sheet.
  *
  * The sheet rests at one of three detents from `sheetHeights`: `peek`, `half` and `full`. A drag on the
  * header, the Peek / Half / Full buttons, the foot buttons, the X button and the Escape key
@@ -16,17 +16,17 @@ import {
 } from './sheetHeights';
 import './ResultsSheet.css';
 
-/** Props of {@link ResultsSheet}. */
 interface ResultsSheetProps {
-  /** The count line, for example "Showing the first 10 of 22 matching providers". It takes focus when the sheet mounts. */
+  /** Sets the count line, for example "Showing the first 10 of 22 matching providers". It takes
+   * focus when the sheet mounts. */
   countText: string;
-  /** Called by the Escape key while the sheet is at `peek`. The page moves focus to the LIST / MAP switch. */
+  /** Fires on the Escape key while the sheet is at `peek`. The page moves focus to the LIST / MAP switch. */
   onEscapeToSwitch: () => void;
-  /** The result list, rendered in the scrolling content area under the header. */
+  /** Fills the scrolling content area under the header with the result list. */
   children: ReactNode;
 }
 
-/** Button text of each detent. */
+/** Labels the button of each detent. */
 const HEIGHT_LABELS: Record<SheetHeight, string> = {
   peek: 'Peek',
   half: 'Half',
@@ -39,8 +39,8 @@ const HEIGHT_LABELS: Record<SheetHeight, string> = {
  * @remarks
  * Tab moves through the sheet and the rest of the page in document order, so keyboard users reach the
  * map markers. The three height buttons reach every detent without a pointer. The two foot buttons
- * sit at the end of the list: `See all places` sets `full`, and `Show less` sets `peek`. At `half`
- * both render, at `full` only `Show less` renders, and at `peek` neither renders.
+ * sit at the end of the list: `See all places` sets `full`, and `Show less` sets `peek`. Both
+ * render at `half`. `Show less` renders alone at `full`. At `peek` both foot buttons stay hidden.
  *
  * A drag runs these steps:
  * 1. Pointer down on the header, outside any button, stores the start position and the sheet

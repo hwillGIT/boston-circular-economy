@@ -1,5 +1,5 @@
 /**
- * Site header: the logo link, the main navigation and the prototype notice.
+ * Renders the site header: the logo link, the main navigation and the prototype notice.
  *
  * The left block links to `/`. The centre `nav` lists the links of `NAV_ITEMS`
  * and then the `children` of the header. The right block shows the notice
@@ -9,15 +9,14 @@ import React from 'react';
 import { Link, useMatchRoute } from '@tanstack/react-router';
 import './AppHeader.css';
 
-/** Props of {@link AppHeader}. */
 interface AppHeaderProps {
-  /** Extra navigation content, rendered inside the `nav` after the links. */
+  /** Adds navigation content, rendered inside the `nav` after the links. */
   children?: React.ReactNode;
 }
 
 /**
- * The navigation links, in display order. `icon` is a short text token drawn before the label
- * and hidden from assistive technology.
+ * Lists the navigation links, in display order. `icon` is a short text token drawn before the
+ * label and hidden from assistive technology.
  */
 const NAV_ITEMS = [
   { to: '/decision/goal', label: 'Find repair help', icon: 'START' },
