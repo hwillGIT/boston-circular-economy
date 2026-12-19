@@ -1,3 +1,11 @@
+/**
+ * Records a completed circular-economy action in a modal form.
+ *
+ * The visitor picks one or more action chips, names the item, and may add the money saved and
+ * notes. The form previews the CO₂ and credit estimate and sends the activity to the API with
+ * `logActivity`. It then records the week for the activity streak with `recordActivity`. A
+ * success view shows the estimate for 3 seconds before the modal closes.
+ */
 import React, { useState, useEffect } from 'react';
 import type { Location } from '../lib/types';
 import { logActivity } from '../lib/api';
@@ -6,6 +14,11 @@ import { estimateMultiImpact } from '../lib/co2';
 import '../styles/forms.css';
 import './ActivityLogForm.css';
 
+/**
+ * Lists the action chips in display order. Each `value` is a key of `CO2_PER_ACTION` and
+ * `CREDITS_PER_ACTION` in `lib/co2.ts`, which the preview reads. A value outside those tables
+ * previews as 0 kg and 0 credits.
+ */
 const ACTION_CHIPS = [
   { value: 'repair', label: 'Repair' },
   { value: 'donate', label: '🎁 Donate' },
@@ -17,11 +30,52 @@ const ACTION_CHIPS = [
 ];
 
 interface ActivityLogFormProps {
+  /** Names the provider where the action happened. It adds `location_id` and `location_name` to the
+   * payload and a `Location` row to the preview. Absent or `null` omits both fields. */
   location?: Location | null;
+  /** Fires on the X button, a click on the overlay, the Escape key and the end of the success view. */
   onClose: () => void;
+  /** Fires once after the success view, before the final `onClose`. */
   onSuccess?: () => void;
 }
 
+/**
+ * Renders the modal form.
+ *
+ * @remarks
+ * The form is valid when at least one action is chosen and `item` has a non-blank trim. The
+ * submit button stays disabled while the form is invalid or a send is in progress.
+ *
+ * A submit runs these steps:
+ * 1. A submit event on an invalid form returns. Otherwise the form sets `isSubmitting` and clears
+ *    the previous error.
+ * 2. It builds the payload field by field:
+ *    - `date` is the current time as an ISO string.
+ *    - `action` joins the chosen action values with `, ` in the order the visitor chose them.
+ *    - `item` is the typed text as entered.
+ *    - `location_id` and `location_name` come from `location`, or are `undefined`.
+ *    - `savings` is `parseFloat` of the money field, or 0 for an empty or non-numeric field.
+ *    - `notes` is the notes text, or `undefined` when the text is empty.
+ * 3. `logActivity` sends the payload as a `POST` to the activities endpoint under `API_BASE`.
+ * 4. On success, `recordActivity` updates the weekly streak and the success view replaces the form.
+ *    After 3000 ms the form calls `onSuccess` and then `onClose`.
+ * 5. On failure, `error` holds the error message, or `Failed to log activity` for a value that is
+ *    not an `Error`. The form stays open with the entered values.
+ * 6. `isSubmitting` returns to `false` in both cases.
+ *
+ * The success view shows the CO₂ figure and the equivalency of the estimate, and the credits when
+ * they are above 0.
+ *
+ * Failure residue: a failed send leaves the form open with every entered value and sets `error`.
+ * One `catch` covers `logActivity` and `recordActivity`. A throw from `recordActivity` after the
+ * server accepted the activity shows the error and skips the success view. A resubmit sends a new
+ * `date` in a second request.
+ *
+ * Overlap: the submit button is disabled while `isSubmitting` is `true`. A close during the send
+ * leaves the request running, and on success the form still calls `recordActivity` and starts the
+ * timer. The 3000 ms timer has no cleanup, so a close during the success view is followed by
+ * `onSuccess` and a second `onClose`.
+ */
 const ActivityLogForm: React.FC<ActivityLogFormProps> = ({ location, onClose, onSuccess }) => {
   const [actions, setActions] = useState<Set<string>>(new Set());
   const [item, setItem] = useState('');
@@ -32,7 +86,8 @@ const ActivityLogForm: React.FC<ActivityLogFormProps> = ({ location, onClose, on
   const [success, setSuccess] = useState(false);
   const [showOptional, setShowOptional] = useState(false);
 
-  // Close on escape key
+  // The Escape key calls `onClose` while the form is mounted. The effect re-subscribes when
+  // `onClose` changes.
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
@@ -41,9 +96,12 @@ const ActivityLogForm: React.FC<ActivityLogFormProps> = ({ location, onClose, on
     return () => document.removeEventListener('keydown', handleKey);
   }, [onClose]);
 
+  // The preview estimate exists once an action is chosen. Validity adds a non-blank item.
   const impact = actions.size > 0 ? estimateMultiImpact([...actions]) : null;
   const isFormValid = actions.size > 0 && item.trim().length > 0;
 
+  // A chip click adds the value to the set, or removes it when present. The set is copied, so
+  // each toggle gives React a new value.
   const toggleAction = (value: string) => {
     setActions((prev) => {
       const next = new Set(prev);
@@ -56,6 +114,8 @@ const ActivityLogForm: React.FC<ActivityLogFormProps> = ({ location, onClose, on
     });
   };
 
+  // The step 2 label follows the choice: a generic question for none, a verb question for one
+  // action, and an item question for several.
   const getPlaceholder = () => {
     if (actions.size === 0) return 'What did you do?';
     if (actions.size === 1) {
@@ -92,6 +152,7 @@ const ActivityLogForm: React.FC<ActivityLogFormProps> = ({ location, onClose, on
         notes: notes || undefined,
       });
 
+      // The streak records the week after the server accepted the activity.
       recordActivity();
       setSuccess(true);
       setTimeout(() => {
@@ -105,6 +166,7 @@ const ActivityLogForm: React.FC<ActivityLogFormProps> = ({ location, onClose, on
     }
   };
 
+  // The overlay closes the form on a click. The modal stops propagation, so clicks inside it stay inside.
   return (
     <div className="alf-overlay modal-overlay" onClick={onClose}>
       <div className="alf-modal" onClick={(e) => e.stopPropagation()}>
@@ -123,6 +185,12 @@ const ActivityLogForm: React.FC<ActivityLogFormProps> = ({ location, onClose, on
             {impact?.credits ? <p>Eco streak: +{impact.credits} credits!</p> : null}
           </div>
         ) : (
+          // The form reads in this order:
+          // 1. The action chips, which toggle one action each.
+          // 2. The item field, which shows after the first chosen action.
+          // 3. The preview of CO₂, equivalency, credits and provider name once the form is valid.
+          // 4. The optional money and notes fields behind the details toggle.
+          // 5. The error line and the submit button.
           <form onSubmit={handleSubmit} className="alf-body">
             <div className="alf-step">
               <label>1. What did you do?</label>

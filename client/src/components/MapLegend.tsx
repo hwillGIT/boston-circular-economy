@@ -1,33 +1,45 @@
+/**
+ * Renders the map legend: a collapsible list of colour categories, each a filter button.
+ *
+ * Each category pairs a colour dot with a label and an optional count. The parent owns the filter
+ * state: it passes `activeKey` and receives the picked key through `onSelect`.
+ */
 import { useState } from 'react';
 import './MapLegend.css';
 
+/** Describes one legend entry. */
 interface LegendCategory {
+  /** Identifies the entry. `onSelect` receives it, and `activeKey` matches it. */
   key: string;
-  /** CSS background for the dot — a solid colour, or a split gradient
-   * for a category that holds two colours (S4.7 'mixed'). */
+  /** Sets the CSS `background` value of the dot: a solid colour, or a gradient for a category of two colours. */
   color: string;
+  /** Labels the entry, and joins the accessible name of the button. */
   label: string;
+  /** Follows the label when it is defined, so a count of 0 appears. */
   count?: number;
 }
 
 interface MapLegendProps {
+  /** Lists the entries, rendered in array order. */
   categories: LegendCategory[];
-  /** The key currently filtering the map and the list, or null for all. */
+  /** Holds the key that filters the map and the list, or `null` for all providers. Defaults to `null`. */
   activeKey?: string | null;
-  /** Called with the picked key, or null when the filter clears. */
+  /** Receives the picked key, or `null` when the filter clears. */
   onSelect?: (key: string | null) => void;
-  /** In-flow (S4.9): the legend sits in the results list or the sheet
-   * as a normal block, not as an overlay on the map. */
+  /** Adds the `map-legend--in-flow` class. The stylesheet sets `position: static` and full width, so the legend sits in the page flow. Defaults to `false`. */
   inFlow?: boolean;
 }
 
-/** The map legend (S4.7, Issue #74). Every entry is a filter, not a
- * label: clicking one filters the map and the list to that colour's
- * providers, and the counts are the providers in each colour in the
- * current set — so the legend, the markers, and the list always agree.
- * Clicking the active entry, or "Show all providers", clears the
- * filter. Categories with no providers in the current set are not
- * listed at all. */
+/**
+ * Renders the legend, expanded at first.
+ *
+ * @remarks
+ * 1. A click on the header, which holds the title and the toggle button, flips the collapsed
+ *    state. Collapsed, only the header renders.
+ * 2. Each category button reports its key to `onSelect`. A click on the entry that equals
+ *    `activeKey` reports `null` instead, which clears the filter.
+ * 3. The `Show all providers` button renders while `activeKey` is not `null`, and reports `null`.
+ */
 export default function MapLegend({ categories, activeKey = null, onSelect, inFlow = false }: MapLegendProps) {
   const [isCollapsed, setIsCollapsed] = useState(false);
 

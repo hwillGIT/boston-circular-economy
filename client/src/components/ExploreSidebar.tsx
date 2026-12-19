@@ -1,6 +1,9 @@
 /**
- * @module ExploreSidebar
- * @description Sidebar component for the Explore page, containing search, filters, and the location list.
+ * Renders the Explore sidebar: the back button, the location count, the search box, the filters
+ * and the location list.
+ *
+ * The parent owns every value. The sidebar receives the filtered list and the filter state, and
+ * reports each change through the setter props.
  */
 import { useNavigate } from '@tanstack/react-router';
 import CategoryChip from './CategoryChip';
@@ -10,31 +13,62 @@ import type { Location } from '../lib/types';
 import '../styles/forms.css';
 
 interface ExploreSidebarProps {
+  /** Navigates through the router. The Back button calls it with `{ to: '/' }`. */
   navigate: ReturnType<typeof useNavigate>;
+  /** Counts the locations on the `All` chip. */
   locationsLength: number;
+  /** Lists the locations, in this order. Their count shows beside the title. */
   filteredLocations: Location[];
+  /** Fills the search box. */
   searchQuery: string;
+  /** Receives the box text on each change. */
   setSearchQuery: (query: string) => void;
+  /** Holds the active activity filter, or `null` for all activities. */
   activeActivity: string | null;
+  /** Receives an activity key, or `null` to clear the activity filter. */
   setActiveActivity: (activity: string | null) => void;
+  /** Holds the `key` of the selected Massachusetts Bay Transportation Authority (MBTA) line. `all`
+   * selects every line. */
   activeMBTA: string;
+  /** Receives the `key` of the line picked in the select. */
   setActiveMBTA: (mbta: string) => void;
+  /** Lists the activity chips in display order. The sidebar renders the first 8 after the `All` chip. */
   activityFilters: { key: string; count: number }[];
+  /** `true` selects the loading state, which takes precedence over the error and empty states. */
   loading: boolean;
+  /** Holds the text of the load failure. A non-null value selects the error state. */
   error: string | null;
-  /** Request id of the failed load (S8.3), if the server gave one —
-   * shown under the error so the user can quote it in feedback. */
+  /** Holds the request id of the failed load, when the server gave one. It shows under the error
+   * as `Reference`. */
   errorRequestId?: string | null;
-  /** Retry the provider fetch (S4.8) — the sidebar's Try again button. */
+  /** Fires on the `Try again` button, which renders in the error state when this prop is set. */
   onRetry?: () => void;
+  /** Holds the id of the hovered card, or `null`. */
   hoveredId: number | null;
+  /** Receives a card id when the pointer enters a card, and `null` when it leaves. */
   setHoveredId: (id: number | null) => void;
+  /** Holds the id of the selected card, or `null`. */
   selectedId: number | null;
+  /** Receives the location of a card that was activated. */
   handleCardClick: (loc: Location) => void;
 }
 
+/** Turns an activity key into display text: underscores become spaces and each word is capitalized. */
 const formatActivity = (a: string) => a.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 
+/**
+ * Renders the sidebar.
+ *
+ * @remarks
+ * The list area shows one of four states, checked in this order:
+ * 1. `loading`: six placeholder cards.
+ * 2. `error`: the message `Could not load locations`, the error text, the optional reference and
+ *    the optional `Try again` button.
+ * 3. An empty `filteredLocations`: the message `No locations match your filters in this area` and
+ *    the `Clear all filters` button. That button sets the search text to `''`, the activity to `null`
+ *    and the MBTA line to `all`.
+ * 4. A `LocationCard` for each entry of `filteredLocations`.
+ */
 export default function ExploreSidebar({
   navigate,
   locationsLength,
@@ -69,7 +103,7 @@ export default function ExploreSidebar({
           <span className="sidebar-count">{filteredLocations.length}</span>
         </div>
 
-        {/* Search */}
+        {/* The search box reports each keystroke to `setSearchQuery`. */}
         <div className="sidebar-search">
           <span className="sidebar-search-icon">SEARCH</span>
           <input
@@ -81,7 +115,7 @@ export default function ExploreSidebar({
           />
         </div>
 
-        {/* Activity filters */}
+        {/* `All` clears the activity filter. A second click on the active activity chip clears it too. */}
         <div className="sidebar-filters">
           <CategoryChip
             label="All"
@@ -100,7 +134,7 @@ export default function ExploreSidebar({
           ))}
         </div>
 
-        {/* MBTA filter */}
+        {/* One option for each line of `MBTA_LINES`. */}
         <select
           className="sidebar-search-input sel-f"
           style={{ paddingLeft: '14px', marginTop: '8px' }}
@@ -115,7 +149,7 @@ export default function ExploreSidebar({
         </select>
       </div>
 
-      {/* Location list */}
+      {/* The loading, error and empty states each replace the card list, in that order of precedence. */}
       <div className="sidebar-list">
         {loading ? (
           <div

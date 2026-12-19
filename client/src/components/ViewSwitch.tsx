@@ -1,37 +1,54 @@
+/**
+ * Renders the LIST / MAP switch: a radio group of two buttons that chooses the results view.
+ *
+ * Only the checked button is in the Tab order, so Tab reaches the switch once. The left and right
+ * arrow keys move the choice to the other button. The stylesheet gives each button a minimum
+ * height of 56px.
+ */
 import { useRef } from 'react';
 import './ViewSwitch.css';
 
 export type ResultsView = 'list' | 'map';
 
 interface ViewSwitchProps {
+  /** Checks one view. */
   view: ResultsView;
+  /** Receives `list` or `map` when a button is clicked or an arrow key moves the choice. */
   onChange: (view: ResultsView) => void;
-  /** Ref to the checked button, so the page can return focus here. */
+  /**
+   * Receives the element of the checked button each time React attaches its ref, and `null` when
+   * the ref detaches. A page uses it to return focus to the switch.
+   */
   checkedButtonRef?: (el: HTMLButtonElement | null) => void;
 }
 
 /**
- * The LIST / MAP switch (S4.9, decision 47, UI §3): two buttons side
- * by side, each 56px high. LIST is selected by default; the selected
- * view is Charles Blue fill with white text, the unselected view is
- * white with a 2px blue border and blue text. A radio group: Tab
- * reaches the switch once, arrow keys move between LIST and MAP.
+ * Renders the radio group.
+ *
+ * @returns A `div` with `role="radiogroup"` that holds the `List` button and then the `Map` button.
+ *   Each button has `role="radio"`. The button of `view` has `aria-checked` set and `tabIndex` 0.
+ *   The other button has `tabIndex` -1.
  */
 export default function ViewSwitch({ view, onChange, checkedButtonRef }: ViewSwitchProps) {
   const listRef = useRef<HTMLButtonElement | null>(null);
   const mapRef = useRef<HTMLButtonElement | null>(null);
 
   const onKeyDown = (event: React.KeyboardEvent) => {
+    // Arrow steps: 1. take the left and right arrows, 2. cancel the default key action,
+    // 3. pick the view that is not checked, 4. report it, 5. move focus to its button.
     if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
     event.preventDefault();
     const next = view === 'list' ? 'map' : 'list';
     onChange(next);
-    // Focus follows the choice, so the next Tab leaves from the new view.
+    // Step 5 runs on the next animation frame. Focus follows the choice, so the next Tab
+    // leaves from the new view.
     requestAnimationFrame(() => {
       (next === 'list' ? listRef.current : mapRef.current)?.focus();
     });
   };
 
+  // The ref callback keeps the two local refs current for the arrow focus step. It also reports
+  // the button of the checked view to `checkedButtonRef`.
   const setRef =
     (which: ResultsView) =>
     (el: HTMLButtonElement | null): void => {

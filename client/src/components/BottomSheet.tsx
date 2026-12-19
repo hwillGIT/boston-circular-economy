@@ -1,24 +1,38 @@
+/**
+ * Renders a modal bottom sheet: a dialog card fixed to the bottom edge, over a scrim.
+ *
+ * The sheet closes from three places: the Escape key, a click on the scrim and
+ * the X button. Focus moves to the title when the sheet opens and returns to
+ * the element that held focus before. Tab and Shift+Tab cycle among the focusable
+ * elements inside the sheet while it is open. The stylesheet caps the card at
+ * 60vh and draws the grab handle.
+ */
 import { useEffect, useRef, type ReactNode } from 'react';
 import './BottomSheet.css';
 
 interface BottomSheetProps {
-  /** Sheet title, shown at the top and used as the dialog label. */
+  /** Titles the sheet, shown at the top. It is also the dialog label and the text of the X
+   * button label. */
   title: string;
+  /** Fires on the Escape key, a scrim click and the X button. The parent unmounts the sheet. */
   onClose: () => void;
+  /** Fills the sheet body, rendered in the scrolling content area under the title. */
   children: ReactNode;
 }
 
 /**
- * Modal bottom sheet (§20B of the component system): a card that slides up
- * from the bottom over a scrim, at most 60% of the viewport height, with a
- * grab handle, a visible X, and a pinned close behaviour — Escape, scrim
- * tap, and X all close it. Focus moves to the title on open, Tab cycles
- * inside the sheet, and focus returns to the element that opened it.
+ * Renders the sheet with its title, the X button and `children`.
  *
- * Generic on purpose: the "More filters" sheet (decision 54) is the same
- * kind of sheet, so a later story can reuse this instead of building a
- * second one. It never holds a primary action for the current step, a
- * progress indicator, or a multi-step flow — reading material only.
+ * @remarks
+ * The mount effect runs these steps:
+ * 1. It stores the element that holds focus as the opener, then focuses the title.
+ * 2. It adds one `keydown` listener on `document`. Escape stops propagation and calls
+ *    `onClose`. Tab on the last visible focusable element moves focus to the first.
+ *    Shift+Tab on the first moves it to the last.
+ * 3. Its cleanup removes the listener and focuses the opener.
+ *
+ * The effect depends on `onClose`, so a new `onClose` function runs the cleanup and
+ * the steps again.
  */
 export default function BottomSheet({ title, onClose, children }: BottomSheetProps) {
   const sheetRef = useRef<HTMLDivElement>(null);
@@ -26,6 +40,7 @@ export default function BottomSheet({ title, onClose, children }: BottomSheetPro
   const openerRef = useRef<Element | null>(null);
 
   useEffect(() => {
+    // Step 1: the opener is the element focused before the title takes focus.
     openerRef.current = document.activeElement;
     titleRef.current?.focus();
     const onKeyDown = (e: KeyboardEvent) => {
@@ -35,7 +50,8 @@ export default function BottomSheet({ title, onClose, children }: BottomSheetPro
         return;
       }
       if (e.key !== 'Tab' || !sheetRef.current) return;
-      // Keep Tab inside the sheet while it is open.
+      // Step 2, Tab branch: the focusable set is read on each keypress. Elements
+      // with no client rects, such as hidden ones, drop out of the cycle.
       const focusable = [...sheetRef.current.querySelectorAll<HTMLElement>(
         'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])',
       )].filter((el) => el.getClientRects().length > 0);
@@ -53,11 +69,13 @@ export default function BottomSheet({ title, onClose, children }: BottomSheetPro
     document.addEventListener('keydown', onKeyDown);
     return () => {
       document.removeEventListener('keydown', onKeyDown);
-      // Focus returns to the link that opened the sheet.
+      // Step 3: focus returns to the opener stored in step 1.
       if (openerRef.current instanceof HTMLElement) openerRef.current.focus();
     };
   }, [onClose]);
 
+  // A click on the scrim closes the sheet. The card stops propagation, so a click
+  // inside the card stays inside it.
   return (
     <div className="bottom-sheet-scrim" onClick={onClose}>
       <div
