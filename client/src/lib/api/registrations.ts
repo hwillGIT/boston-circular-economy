@@ -1,5 +1,5 @@
 /**
- * Registration requests.
+ * Sends and lists registration requests.
  *
  * A registration is a request that holds a name and a contact for one provider.
  * The provider confirms a registration by phone. Every call goes through
@@ -9,7 +9,7 @@
 import { API_BASE, fetchJSON } from './client';
 
 /**
- * A registration as a response describes it.
+ * Describes a registration as a response carries it.
  *
  * Fields: `id` is the registration number. `location_id` is the provider id. `name` and `contact`
  * are the text that the visitor gave.
@@ -26,7 +26,7 @@ export interface Registration {
 }
 
 /**
- * The request that `createRegistration` sends.
+ * Holds the request that `createRegistration` sends.
  *
  * Required fields: `location_id` is the provider id. `name` is the visitor name. `contact` is a
  * phone number or an email address.
@@ -34,8 +34,7 @@ export interface Registration {
  * Validity beyond the types: `RegistrationForm` requires a `name` with at least
  * one character after trimming. It requires a `contact` that
  * `isPlausibleContact` accepts: at least 7 digits, or an email shape. It sends
- * the trimmed `name` and `contact`. `createRegistration` sends the input as
- * given.
+ * the trimmed `name` and `contact`. This function sends the input untrimmed.
  *
  * An empty string, an extra property, and a missing property go into the body
  * as `JSON.stringify` writes them.
@@ -68,7 +67,7 @@ export interface CreateRegistrationInput {
  * | `location_id: NaN`, or `contact: Infinity` | `"location_id":null`, or `"contact":null` |
  * | `name: new Date('2026-12-01T10:00:00Z')` | `"name":"2026-12-01T10:00:00.000Z"` |
  * | `null` | `null` |
- * | `undefined` | No body. The `POST` is still sent. |
+ * | `undefined` | The `POST` is sent without a body. |
  *
  * @param input - The request. The input stays unchanged. A frozen object is
  *   accepted.
