@@ -1,5 +1,13 @@
-"""
-    Clothing OpenStreetMap queries, found by what a place is (its tags).
+"""Clothing OpenStreetMap queries, found by what a place is (its tags).
+
+Each entry is one QueryArgs: the tag filters of one Overpass query and the
+services that every place found by those filters offers.
+
+Example:
+    >>> [len(query["querier"]["tag_filters"]) for query in CLOTHING_QUERY_ARGS]
+    [2, 3, 2, 1]
+    >>> [service.activity.value for service in CLOTHING_QUERY_ARGS[2]["services"]]
+    ['resale_buy', 'donation_drop']
 """
 from contracts.domain import Activity, ItemCategory, Service
 
