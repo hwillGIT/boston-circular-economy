@@ -4,11 +4,10 @@
  * The page sends a visitor with an incomplete journey to the first incomplete step. Otherwise it
  * loads the options for the journey goal and lists them. The map view shows the same list on a map.
  *
- * Storage: when a visitor opens a provider, the page writes `results-shown-count` and
- * `results-scroll-y` to `sessionStorage`. The next mount of the page reads the count back and removes
- * it. The page passes `results-scroll-y` to `DecisionLayout` as `restoreScrollKey`, and
- * `DecisionLayout` reads and removes that key. `useJourneyState` reads `boston-repair-journey` from
- * `sessionStorage`, and `getLocations` reads `bce_token` from `localStorage` through `fetchJSON`.
+ * Storage: when a visitor opens a provider, the page writes
+ * `results-shown-count` and `results-scroll-y` to `sessionStorage`. The next
+ * mount of the page reads the count back and removes it. The page passes
+ * `results-scroll-y` to `DecisionLayout` as `restoreScrollKey`.
  */
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -60,21 +59,17 @@ function ResultsPage() {
   /**
    * Reads the shown count that `viewOption` saved before the visitor left for a provider page.
    *
-   * @returns The saved count as a number, or `null`. A number is `Number(text)` of the stored text.
-   *   The result is `null` when the key `results-shown-count` is absent, when the number is not
-   *   finite, and when it is below `PAGE_SIZE` (10). The result is also `null` when any storage
-   *   access throws, including a missing `window`, `window.sessionStorage` or `getItem`.
+   * @returns The saved count as a number, or `null`. The steps run in this order, and the first
+   *   step that applies gives `null`:
+   *   1. Any storage access throws, including a missing `window`, `window.sessionStorage` or
+   *      `getItem`.
+   *   2. The key `results-shown-count` is absent.
+   *   3. `Number(text)` of the stored text is not finite.
+   *   4. The number is below `PAGE_SIZE` (10).
    *
-   *   Accepted, because `Number` accepts the text: `'10.5'` (10.5), `'0x14'` (20), `'1e1'` (10),
-   *   `'  15  '` (15), `'+15'` (15) and `'1e300'`.
-   *
-   *   Gives `null`: `''`, `'   '` and `'0'`, which are 0. Also `'9.999'`, `'-20'`, `'NaN'`,
-   *   `'Infinity'`, `'1e400'` and `'10px'`.
-   * @remarks Ref: `restoredCountRef` holds the result. The code calls this function again on each
-   *   render while the ref is `null`.
-   *
-   *   Validation: the count is used as it is. It can be fractional, not a multiple of 10, or above
-   *   the number of rows, and it has no upper limit. `slice` turns 12.5 into 12 rows.
+   *   Otherwise the result is that number: any finite number of 10 or more, including fractions
+   *   and values above the row count. `Number` rules apply: `'0x14'` gives 20, and `''` gives
+   *   `null`.
    *
    * @example
    * // Store: { 'results-shown-count': '30', 'results-scroll-y': '500' }
@@ -134,15 +129,12 @@ function ResultsPage() {
     return () => query.removeEventListener('change', onChange);
   }, []);
 
-  // Mount effect: removes `results-shown-count` after the first commit, so a later fresh visit
-  // starts at `PAGE_SIZE`. One `removeItem` call per run.
-  //
-  // Order: `readRestoredCount` runs in the render body, so a mount reads the key before its own
-  // effect removes it. A mount that renders after another mount's removal reads `null`.
-  //
-  // Failure: when `removeItem` throws, the error is swallowed and the key stays.
-  // The next mount then reads it as a return from a provider page.
-  // A missing `window`, `window.sessionStorage` or `removeItem` is swallowed the same way.
+  // Mount effect. The steps run in this order:
+  // 1. The first render calls `readRestoredCount` in the render body, so the
+  //    mount reads `results-shown-count` first.
+  // 2. After the first commit, this effect removes the key, so a later fresh
+  //    visit starts at `PAGE_SIZE`.
+  // 3. When `removeItem` throws, the error is swallowed and the key stays.
   //
   // Example: the store holds `results-shown-count` '30' and
   // `results-scroll-y` '500'. The mount reads 30, the effect runs, and the store holds only
@@ -312,37 +304,26 @@ function ResultsPage() {
   /**
    * Saves the scroll place and the shown count, then opens the provider page.
    *
-   * Storage: in one `try` block it writes `results-scroll-y` as `String(window.scrollY)`, then
-   * `results-shown-count` as `String(shownCount)`. It overwrites both keys when they exist.
-   * It makes two `setItem` calls, or one when the first throws.
+   * Storage: in one `try` block it writes `results-scroll-y` as
+   * `String(window.scrollY)`, then `results-shown-count` as
+   * `String(shownCount)`. It overwrites both keys when they exist.
    *
-   * Navigation: it then calls `navigate({ to: '/options/$optionId', params: { optionId: option.id } })`
-   * once. The call follows a successful write and a failed write. It discards the return value of
-   * `navigate`, and the function returns `undefined`.
-   *
-   * @param option - The provider to open. Only `option.id` is read. A `RepairOption` has a string
-   *   `id`, which `adaptRepairOptions` builds as `location-` and the location id, such as `location-7`.
-   * @throws Nothing for a storage error: it catches the error and writes nothing more.
-   *   A throw from `navigate` is not caught, and the storage writes have already happened.
-   *   An `option` of `undefined` or `null` writes both keys, then throws `TypeError` at `option.id`.
-   *   `navigate` is not called. An `option` with no `id`, or a number `id`, is passed to `navigate` as
-   *   it is.
-   * @remarks Missing environment: when `window`, `window.sessionStorage` or `setItem` is missing,
-   *   the `try` block catches the error.
+   * @param option - The provider to open. The function reads `option.id`.
+   * @throws The function catches a storage error and still calls `navigate`. A
+   *   throw from `navigate` reaches the caller after the storage writes. An
+   *   `option` of `undefined` or `null` writes both keys, then throws
+   *   `TypeError` at `option.id`.
    *
    *   Failure residue:
-   *   - When the first `setItem` throws, this call writes neither key. Keys already stored stay.
-   *   - When the second throws after the first succeeds, `results-scroll-y` holds the new value.
-   *     `results-shown-count` is not written, so a value already stored under it stays.
-   *   - The return then restores the scroll place. The shown count is `PAGE_SIZE` unless an older
-   *     count remains in the store.
-   *
-   *   A stale `results-scroll-y` stays until its owner removes it.
+   *   - When the first `setItem` throws, the store keeps the values it held
+   *     before the call.
+   *   - When the second throws after the first succeeds, `results-scroll-y`
+   *     holds the new value. `results-shown-count` keeps any value it held
+   *     before the call.
    *
    *   Overlap: two calls in one tab write in order, and the last call's two values stay.
    *
-   *   A rejected promise from `navigate` is not handled here, and the runtime reports it as
-   *   unhandled.
+   *   A rejected promise from `navigate` surfaces as an unhandled rejection.
    *
    * @example
    * // window.scrollY is 1234 and shownCount is 30. option.id is 'location-7'.
@@ -350,7 +331,6 @@ function ResultsPage() {
    * // Store: { 'results-scroll-y': '1234', 'results-shown-count': '30' }.
    * // navigate({ to: '/options/$optionId', params: { optionId: 'location-7' } })
    * // When the second setItem throws, the store is { 'results-scroll-y': '1234' }, then navigate.
-   * // With window.scrollY 1234.5 and shownCount 12.5, the store holds '1234.5' and '12.5'.
    */
   const viewOption = (option: RepairOption) => {
     try {
