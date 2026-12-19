@@ -34,7 +34,7 @@ You'll need [Node.js](https://nodejs.org/) for the client and [uv](https://docs.
 
 To run the website with real data, follow **[Client: Running locally](client/README.md#running-locally)**. It walks through starting the API alongside the site. To work on the API or the data pipeline on their own, see the [Server README](server/README.md) or the [ETL README](etl/README.md).
 
-## What does the app do today?
+## What does the app do?
 
 The client is a repair and reuse decision tool for Boston residents. It has these pages.
 
