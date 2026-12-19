@@ -1,53 +1,101 @@
+/**
+ * Conversion of marker locations to the GeoJSON that the provider source holds.
+ *
+ * `MarkerLocation` holds `lat` and `lng`. GeoJSON orders a position as
+ * longitude, then latitude. `toLngLat` makes that swap. A wrong order
+ * silently moves every provider to a wrong place. A location
+ * without usable coordinates leaves the collection.
+ */
 import type { FeatureCollection, Point } from 'geojson';
 import type { MarkerLocation } from './MapProviderInterface';
 
-/** The one coordinate conversion (plan §3.1, §6; S11.2): the domain's
- * `lat`/`lon` becomes GeoJSON `[lon, lat]` here and nowhere else. A
- * coordinate-order swap is the likeliest silent bug in the map — it
- * puts every provider in the wrong place without an error — so this
- * function has its own test with a known Boston provider, and no
- * other file converts coordinates. */
+/**
+ * Orders a latitude and a longitude as a GeoJSON position.
+ *
+ * @param lat - Latitude in degrees.
+ * @param lng - Longitude in degrees.
+ * @returns `[lng, lat]`. The values pass through unchanged.
+ *
+ * @example
+ * toLngLat(42.36, -71.06); // [-71.06, 42.36]
+ */
 export function toLngLat(lat: number, lng: number): [number, number] {
   return [lng, lat];
 }
 
-/** A result is mappable only with finite coordinates that are not
- * (0, 0): (0, 0) is the Atlantic off Ghana, never a Boston provider,
- * and plotting a result there would claim a place it is not. A
- * result without usable coordinates is listed, never mapped (plan
- * §3.1). */
+/**
+ * Tests whether a coordinate pair can place a provider on the map.
+ *
+ * @param lat - Latitude in degrees.
+ * @param lng - Longitude in degrees.
+ * @returns `true` when both values are finite and the pair is not
+ *   (0, 0). `false` for `NaN`, `Infinity`, `-Infinity`, and for (0, 0).
+ * @remarks
+ * The pair (0, 0) is the Atlantic Ocean off Ghana, so the check treats it
+ * as a placeholder. A pair with one zero, such as (0, 5), is usable.
+ *
+ * @example
+ * hasUsableCoordinates(42.36, -71.06); // true
+ * hasUsableCoordinates(0, 0); // false
+ * hasUsableCoordinates(0, 5); // true
+ * hasUsableCoordinates(NaN, 1); // false
+ */
 export function hasUsableCoordinates(lat: number, lng: number): boolean {
   return Number.isFinite(lat) && Number.isFinite(lng) && !(lat === 0 && lng === 0);
 }
 
-/** The properties a provider feature carries: the marker's identity
- * (`id`, never rendered as user-facing text), the plain-words text
- * the marker announces, and the cost type that picks its colour. */
+/** The properties of one provider feature. */
 export interface ProviderFeatureProperties {
+  /** Identifies the marker. */
   id: number;
+  /** Plain-words text for the marker announcement. */
   name: string;
+  /** Plain-words text for the marker announcement. `undefined` when the location has none. */
   address?: string;
+  /** Plain-words text for the marker announcement. `undefined` when the location has none. */
   service?: string;
+  /** The cost type, which picks the colour of the marker. */
   type: string;
 }
 
+/** A GeoJSON collection of `Point` features that carry `ProviderFeatureProperties`. */
 export type ProviderFeatureCollection = FeatureCollection<
   Point,
   ProviderFeatureProperties
 >;
 
-/** `MarkerLocation[]` → GeoJSON, through `toLngLat` only. Results
- * without usable coordinates are left out of the collection — they
- * stay in the list, they are never plotted at (0, 0) — and the order
- * of the input is kept, so the map's Tab order can follow the list
- * order. */
+/**
+ * Converts marker locations to a GeoJSON feature collection.
+ *
+ * @param locations - The locations in list order. The array stays
+ *   unchanged.
+ * @returns A new collection with one `Point` feature for each location
+ *   that passes `hasUsableCoordinates`. The features keep the input order,
+ *   so the source order matches the list order. Each position comes from
+ *   `toLngLat`. Each feature carries `id`, `name`, `address`, `service`
+ *   and `type`. An empty input, or an input with no usable location,
+ *   gives `{ type: 'FeatureCollection', features: [] }`.
+ *
+ * @example
+ * locationsToFeatureCollection([
+ *   { id: 7, lat: 42.36, lng: -71.06, type: 'community', name: 'A', service: 'repair', address: '1 St' },
+ *   { id: 8, lat: 0, lng: 0, type: 'x', name: 'Z' },
+ * ]);
+ * // { type: 'FeatureCollection', features: [{ type: 'Feature',
+ * //   geometry: { type: 'Point', coordinates: [-71.06, 42.36] },
+ * //   properties: { id: 7, name: 'A', address: '1 St', service: 'repair', type: 'community' } }] }
+ * locationsToFeatureCollection([]); // { type: 'FeatureCollection', features: [] }
+ */
 export function locationsToFeatureCollection(
   locations: MarkerLocation[],
 ): ProviderFeatureCollection {
   return {
     type: 'FeatureCollection',
     features: locations
+      // Step 1: keep the locations that can be placed.
       .filter((loc) => hasUsableCoordinates(loc.lat, loc.lng))
+      // Step 2: build one feature for each kept location, with the
+      // position from `toLngLat` and the five properties.
       .map((loc) => ({
         type: 'Feature',
         geometry: {

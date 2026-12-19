@@ -1,10 +1,22 @@
-/** The map region's announcement (plan §7, S11.4): the map is a
- * supplementary view, and the announcement says how many providers
- * it shows and where the full details live — the list. The count is
- * part of the sentence, not a second string joined at the call site,
- * so the whole announcement comes from this one function. The static
- * per-page label (MapView's `mapLabel`) is the pre-load announcement;
- * once the providers arrive, MapView replaces it with this one. */
+/**
+ * Writes the announcement of the map region from the provider count.
+ *
+ * The map is a supplementary view of the provider list. The announcement
+ * states the count and points to the list for full details. The count
+ * sits inside the sentence, so one function owns the whole text and a
+ * later translation replaces one string.
+ *
+ * @param count - The number of providers on the map.
+ * @returns `Map view of 1 provider. Use the list for full details and
+ *   contact information.` for 1. The same sentence with `<count> providers`
+ *   for any other number, including 0.
+ *
+ * @example
+ * mapAriaLabel(1);
+ * // 'Map view of 1 provider. Use the list for full details and contact information.'
+ * mapAriaLabel(2);
+ * // 'Map view of 2 providers. Use the list for full details and contact information.'
+ */
 export function mapAriaLabel(count: number): string {
   return count === 1
     ? 'Map view of 1 provider. Use the list for full details and contact information.'
