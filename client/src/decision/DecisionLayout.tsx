@@ -1,5 +1,5 @@
 /**
- * The page shell of the decision flow.
+ * Renders the page shell of the decision flow.
  *
  * It renders a utility bar with a back button, an optional step-progress bar,
  * and a `main` region that holds the page content. On mount it scrolls the
@@ -11,17 +11,17 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import './decision.css';
 
 
-/** One step of the flow. */
+/** Describes one step of the flow. */
 export interface DecisionStep {
-  /** The key of the step, such as `'goal'` or `'items'`. */
+  /** Keys the step, such as `'goal'` or `'items'`. */
   id: string;
-  /** The name that the progress text shows, such as `'Goal'`. */
+  /** Names the step in the progress text, such as `'Goal'`. */
   label: string;
 }
 
 
 /**
- * The props of {@link DecisionLayout}.
+ * Configures {@link DecisionLayout}.
  *
  * The progress bar shows when `currentStep` is set and `steps` holds at least
  * one step. Its text reads `Step N of M`, with `: label` added when
@@ -29,23 +29,23 @@ export interface DecisionStep {
  * `aria-valuenow` holds N as given, so `0` and a number above M show as given.
  */
 export interface DecisionLayoutProps {
-  /** The page content, rendered inside `main`. */
+  /** Renders inside `main` as the page content. */
   children: ReactNode;
-  /** The number of the current step, counted from 1. */
+  /** Counts from 1. */
   currentStep?: number;
-  /** The steps in order. Their count is M in `Step N of M`. */
+  /** Lists the steps in order. Their count is M in `Step N of M`. */
   steps?: DecisionStep[];
-  /** The click handler of the back button. The button is disabled without it. */
+  /** Handles a click on the back button. The button is disabled without it. */
   onBack?: () => void;
-  /** The text of the back button. Defaults to `'Back'`. */
+  /** Labels the back button. Defaults to `'Back'`. */
   backLabel?: string;
-  /** Class names that follow `decision-main` on the `main` element, such as `decision-main--wide`. */
+  /** Adds class names after `decision-main` on `main`, such as `decision-main--wide`. */
   mainClassName?: string;
   /**
-   * A `sessionStorage` key that holds a scroll Y, as text. The layout reads
-   * the key once, at mount, scrolls the window to that Y, and removes the
-   * key. A page writes the key before it navigates away, so the return lands
-   * at the same place. `results.tsx` writes `results-scroll-y` this way.
+   * Names a `sessionStorage` key that holds a scroll Y, as text. The layout
+   * reads the key once, at mount, scrolls the window to that Y, and removes
+   * the key. A page writes the key before it navigates away, so the return
+   * lands at the same place. `results.tsx` writes `results-scroll-y` this way.
    */
   restoreScrollKey?: string;
 }
@@ -54,7 +54,6 @@ export interface DecisionLayoutProps {
 /**
  * Renders the shell of one decision page.
  *
- * @param props - See {@link DecisionLayoutProps}.
  * @returns The `decision-shell` element: the utility bar, the progress bar
  *   when its props are set, and `main` around `children`.
  * @remarks The mount runs these steps in order, once. The mount reads
@@ -122,9 +121,9 @@ export function DecisionLayout({
       }
     }
     // Mount step 2: define the entry action. It scrolls to the saved Y of
-    // step 1, then focuses the first `h1` without a scroll, so the focus call
-    // keeps the position that `scrollTo` set. Focus on the heading stops the
-    // observer of step 4.
+    // step 1. It then focuses the first `h1` without a scroll, so the focus
+    // call keeps the position that `scrollTo` set. Focus on the heading stops
+    // the observer of step 4.
     const enterPage = () => {
       window.scrollTo({ left: 0, top: savedY ?? 0, behavior: 'auto' });
       const heading = mainRef.current?.querySelector<HTMLHeadingElement>('h1');
@@ -144,7 +143,7 @@ export function DecisionLayout({
 
 
     // Mount step 4: run the entry action again when a node is added to or
-    // removed from `main`, so a heading that renders after mount gets focus.
+    // removed from `main`. A heading that renders after mount then gets focus.
     if (mainRef.current) {
       headingObserver = new MutationObserver(enterPage);
       headingObserver.observe(mainRef.current, { childList: true, subtree: true });
