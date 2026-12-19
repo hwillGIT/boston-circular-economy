@@ -1,6 +1,6 @@
 /**
- * A titled list of result cards for one group of options. Each card shows the name of an option
- * with an optional type, summary and facts, and offers a button that opens the option.
+ * Renders a titled list of result cards for one group of options. Each card shows the name of an
+ * option with an optional type, summary and facts, and offers a button that opens the option.
  *
  * `selectedId` marks the picked card. `onHighlight` adds list and map sync: a click on the card and a
  * second button each pick an option without leaving the page.
@@ -8,46 +8,45 @@
 
 import './decision.css';
 
-/** One fact line of a result card, shown as a list item. */
+/** Holds one fact line of a result card, shown as a list item. */
 export interface ResultFact {
-  /** Text of the list item. */
+  /** Fills the list item. */
   label: string;
 }
 
-/** The data of one result card. The page builds it from its own option type. */
+/** Holds the data of one result card. The page builds it from its own option type. */
 export interface DecisionResult {
   /**
    * Identifies the result. It is the React key, the `data-result-id` of the card, and the value that
    * `selectedId` is compared with. The comparison is strict, so `7` and `'7'` are different ids.
    */
   id: string | number;
-  /** Title of the card, in the `h3`. The card always renders it. It is also the hidden text of each button. */
+  /** Titles the card, in the `h3`. The card always renders it. It is also the hidden text of each button. */
   name: string;
-  /** Label above the title. It renders when truthy. */
+  /** Sets the label above the title. It renders when truthy. */
   type?: string;
-  /** Paragraph under the title. It renders when truthy. */
+  /** Sets the paragraph under the title. It renders when truthy. */
   summary?: string;
-  /** List items under the summary, in array order. The list renders when the array has one item or more. */
+  /** Lists items under the summary, in array order. The list renders when the array has one item or more. */
   facts?: ResultFact[];
 }
 
-/** Props of {@link ResultCards}. */
 export interface ResultCardsProps {
-  /** The cards, rendered in array order. An empty array renders the heading and an empty list. */
+  /** Lists the cards, rendered in array order. An empty array renders the heading and an empty list. */
   results: DecisionResult[];
-  /** Text of the `h2` that names the section. Defaults to `Options`. */
+  /** Names the section, as the text of its `h2`. Defaults to `Options`. */
   heading?: string;
   /**
-   * The `id` of the `h2`, which the section names through `aria-labelledby`. Defaults to
+   * Sets the `id` of the `h2`, which the section names through `aria-labelledby`. Defaults to
    * `decision-results-heading`. Two lists on one page need two different values.
    */
   headingId?: string;
   /** Fires with the result when a visitor clicks the details button. */
   onSelect: (result: DecisionResult) => void;
-  /** Visible text of the details button. Defaults to `View details`. */
+  /** Labels the details button. Defaults to `View details`. */
   selectLabel?: string;
   /**
-   * The `id` of the picked result. The card with an equal `id` gets the `is-selected` class and
+   * Holds the `id` of the picked result. The card with an equal `id` gets the `is-selected` class and
    * `aria-current="true"`. An absent value marks no card.
    */
   selectedId?: string | number;
@@ -57,7 +56,7 @@ export interface ResultCardsProps {
    * When absent, the details button is the only action of a card.
    */
   onHighlight?: (result: DecisionResult) => void;
-  /** Visible text of the pick button. It shows only with `onHighlight`. Defaults to `Show on map`. */
+  /** Labels the pick button. It shows only with `onHighlight`. Defaults to `Show on map`. */
   highlightLabel?: string;
 }
 
@@ -75,12 +74,13 @@ export interface ResultCardsProps {
  * 7. Render the buttons: two with `onHighlight`, one without it.
  *
  * @example
- * // Inputs: results Alpha (id 'a', with facts), Beta (id 7) and Gamma (id 'c'), `selectedId` 7.
+ * // Inputs: results Alpha (id 'a', with facts), Beta (id 7) and Gamma (id 'c').
+ * // `selectedId` is 7.
  * // With `onHighlight`, Beta renders as `result-card is-selected result-card--clickable` with
  * // `aria-current="true"`. Alpha and Gamma carry `result-card result-card--clickable`.
  * // A click on the Alpha card calls onHighlight(Alpha). The "Show on map" button of Alpha calls
- * // onHighlight(Alpha) and the "View details" button calls onSelect(Alpha). Each click
- * // stops at its button, so each button fires one callback.
+ * // onHighlight(Alpha). The "View details" button calls onSelect(Alpha). Each click stops at
+ * // its button, so each button fires one callback.
  * // Without `onHighlight`, each card has one "View details" button and the card itself has no click handler.
  * <ResultCards
  *   heading="Free options"
@@ -114,7 +114,7 @@ export function ResultCards({
       </h2>
       <div className="result-list">
         {results.map((result) => {
-          // Step 4: the one test that step 5 reads twice. Strict equality means a number never matches its string.
+          // Step 4: the one test that step 5 reads twice. Strict equality matches a number only to a number.
           const isSelected = selectedId !== undefined && result.id === selectedId;
           return (
             // Step 5: the card. The class adds `is-selected` for the picked card and `result-card--clickable`
@@ -147,7 +147,7 @@ export function ResultCards({
                 <div className="result-card__actions">
                   <button
                     className="decision-button decision-button--secondary result-card__action"
-                    // Step 7: the click stops at the button, so the card handler of step 5 does not fire a second time.
+                    // Step 7: stop the click at the button, so the card handler of step 5 stays idle.
                     onClick={(event) => {
                       event.stopPropagation();
                       onHighlight(result);
