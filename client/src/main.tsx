@@ -5,16 +5,16 @@ import { routeTree } from './routeTree.gen';
 import './index.css';
 
 /**
- * Starts the client: it rewrites an old hash link, builds the router, and renders the app.
+ * Starts the client: it rewrites a hash link, builds the router, and renders the app.
  *
  * @remarks
  * The module runs these steps in order:
  *
  * 1. Base path. `BASEPATH` is the path under which GitHub Pages serves the site, which matches the
  *    `base` option of `vite.config.ts`. Route paths in the app leave it out, and the router adds it.
- * 2. Hash link. Links shared earlier carry a hash path such as `/#/search?zip=02131`. When the hash
+ * 2. Hash link. A shared link can carry a hash path such as `/#/search?zip=02131`. When the hash
  *    starts with `#/`, `replaceState` sets the URL to `BASEPATH` plus the hash without its `#`.
- *    The link then opens the page it names. The old path and query are replaced.
+ *    The link then opens the page it names. The existing path and query are replaced.
  * 3. Router. `createRouter` takes the generated route tree, browser history, and `BASEPATH`.
  * 4. Types. The `Register` declaration gives `Link` and `useNavigate` the route paths of this router.
  * 5. Render. `RouterProvider` renders inside `StrictMode` into the element with the id `root`.
