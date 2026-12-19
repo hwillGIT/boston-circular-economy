@@ -1,5 +1,5 @@
 /**
- * Activity log calls.
+ * Calls the activity log routes.
  *
  * `getActivities` and `getImpactStats` read from the API. `logActivity` sends
  * `POST` and `deleteActivity` sends `DELETE`. `computeImpactStats` is local and
@@ -12,7 +12,7 @@ import type { Activity, ImpactStats } from '../types';
 import { API_BASE, fetchJSON } from './client';
 
 /**
- * The input type of `logActivity`: an `Activity` without `id`, `co2_saved` and `credits`.
+ * Types the input of `logActivity`: an `Activity` without `id`, `co2_saved` and `credits`.
  *
  * @example
  * // A valid input:
@@ -107,7 +107,7 @@ export async function logActivity(activity: NewActivityInput): Promise<Activity>
  * 2. Request. `fetchJSON` on that URL with `method: 'DELETE'`.
  * 3. Result. The response body is discarded.
  *
- * @param id - The activity id, a number or a string.
+ * @param id - A number or a string.
  * @returns A promise of `undefined`. The response body is discarded, so a status of 204 and a
  *   status from 200 to 299 with JSON of any shape both give `undefined`.
  * @throws A promise rejection, by cause.
