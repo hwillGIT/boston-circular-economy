@@ -40,7 +40,7 @@ export interface Registration {
  * as `JSON.stringify` writes them.
  *
  * @example
- * const input: CreateRegistrationInput = { location_id: 12, name: 'Denise', contact: '617-555-0100' };
+ * const input: CreateRegistrationInput = { location_id: 12, name: 'Visitor', contact: '617-555-0100' };
  */
 export interface CreateRegistrationInput {
   location_id: number;
@@ -94,13 +94,13 @@ export interface CreateRegistrationInput {
  *   settle in the order of the responses.
  *
  * @example
- * // Mock fetch answers 201 with {"data":{"id":7,"location_id":12,"name":"Denise","contact":"617-555-0100","created_at":"2026-12-01T10:00:00Z"}}.
+ * // Mock fetch answers 201 with {"data":{"id":7,"location_id":12,"name":"Visitor","contact":"617-555-0100","created_at":"2026-12-01T10:00:00Z"}}.
  * // The stand-in localStorage returns the token 'tok-1'.
- * await createRegistration({ location_id: 12, name: 'Denise', contact: '617-555-0100' });
- * // { id: 7, location_id: 12, name: 'Denise', contact: '617-555-0100', created_at: '2026-12-01T10:00:00Z' }
+ * await createRegistration({ location_id: 12, name: 'Visitor', contact: '617-555-0100' });
+ * // { id: 7, location_id: 12, name: 'Visitor', contact: '617-555-0100', created_at: '2026-12-01T10:00:00Z' }
  * // The mock fetch received:
  * // ['/api/v1/registrations', { method: 'POST',
- * //   body: '{"location_id":12,"name":"Denise","contact":"617-555-0100"}',
+ * //   body: '{"location_id":12,"name":"Visitor","contact":"617-555-0100"}',
  * //   headers: { 'Content-Type': 'application/json', Authorization: 'Bearer tok-1' } }]
  * // Mock fetch answers 404 with {"detail":"Not Found"}: rejects with ApiError, status 404,
  * // code 'UNKNOWN'.
@@ -157,10 +157,10 @@ export async function createRegistration(input: CreateRegistrationInput): Promis
  *   in the order of the responses.
  *
  * @example
- * // Mock fetch answers 200 with {"data":[{"id":7,"location_id":12,"name":"Denise","contact":"617-555-0100","created_at":"2026-12-01T10:00:00Z"}]}.
+ * // Mock fetch answers 200 with {"data":[{"id":7,"location_id":12,"name":"Visitor","contact":"617-555-0100","created_at":"2026-12-01T10:00:00Z"}]}.
  * // The stand-in localStorage returns the token 'tok-1'.
  * await listRegistrations(12);
- * // [{ id: 7, location_id: 12, name: 'Denise', contact: '617-555-0100', created_at: '2026-12-01T10:00:00Z' }]
+ * // [{ id: 7, location_id: 12, name: 'Visitor', contact: '617-555-0100', created_at: '2026-12-01T10:00:00Z' }]
  * // The mock fetch received:
  * // ['/api/v1/registrations?location_id=12',
  * //   { headers: { 'Content-Type': 'application/json', Authorization: 'Bearer tok-1' } }]
