@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
 /**
- * The journey: the visitor's answers in the decision steps, stored in
+ * Stores the journey, the visitor's answers in the decision steps, in
  * `sessionStorage` under the key `boston-repair-journey`.
  */
 
@@ -9,13 +9,14 @@ export type DecisionGoal = 'repair' | 'reuse' | 'circular' | 'recycle';
 export type DecisionPriority = 'money' | 'time';
 export type TravelMode = 'walk' | 'transit' | 'bike' | 'drive';
 /**
- * The condition of the item and what the visitor wants to do with it.
+ * Holds the condition of the item. `ItemIntent` holds what the visitor wants
+ * to do with it.
  */
 export type ItemCondition = 'working' | 'broken';
 export type ItemIntent = 'keep' | 'pass-on';
 /**
- * How the visitor wants a repair done: at a free repair event or at a paid
- * shop.
+ * Selects the repair route: `event` is a free repair event, and `shop` is a
+ * paid shop.
  */
 export type RepairMode = 'event' | 'shop';
 
@@ -40,9 +41,9 @@ export interface RepairItem {
 
 export interface JourneyState {
   goal?: DecisionGoal;
-  /** The condition of the item. The URL sets it. */
+  /** The URL sets it. */
   condition?: ItemCondition;
-  /** What the visitor wants to do with the item. The URL sets it. */
+  /** Holds what the visitor wants to do with the item. The URL sets it. */
   intent?: ItemIntent;
   repairMode?: RepairMode;
   items: RepairItem[];
@@ -115,7 +116,7 @@ function sanitizeState(value: unknown): JourneyState {
  *   `{ items: [], locationInput: '' }`:
  *   1. There is no `window`.
  *   2. The store cannot be read.
- *   3. Nothing is stored.
+ *   3. The key is absent from the store.
  *   4. The stored text is not valid JSON.
  *   5. The stored JSON is not an object, such as `null`, a number, or text.
  *
@@ -163,11 +164,15 @@ export function getJourneyState(): JourneyState {
  *   {@link getJourneyState}.
  * @throws What `sessionStorage.setItem` throws, such as a quota error. Throws
  *   `ReferenceError` when there is no `window`.
- * @remarks The steps run in this order: read the stored journey with
- *   {@link getJourneyState}, merge `patch` over it, check every field, save the
- *   result with `setItem`, fire `boston-repair-journey-change`, and return the
- *   saved journey. `patch` stays unchanged. Every call runs all the steps,
- *   including `{}`.
+ * @remarks The steps run in this order:
+ *   1. Read the stored journey with {@link getJourneyState}.
+ *   2. Merge `patch` over it.
+ *   3. Check every field.
+ *   4. Save the result with `setItem`.
+ *   5. Fire `boston-repair-journey-change`.
+ *   6. Return the saved journey.
+ *
+ *   `patch` stays unchanged. Every call runs all the steps, including `{}`.
  *
  *   Failure residue: when `setItem` throws, the stored journey keeps its
  *   earlier value and the call ends before the event.
@@ -233,10 +238,10 @@ function getSnapshot(): JourneyState {
 }
 
 /**
- * React hook that returns the stored journey and re-renders the component when
- * the journey changes.
+ * Returns the stored journey and re-renders the component when the journey
+ * changes.
  *
- * @returns The journey, as {@link getJourneyState} returns it. During a server
+ * @returns What {@link getJourneyState} returns. During a server
  *   render it returns the empty journey, whatever the storage holds.
  * @remarks The event `boston-repair-journey-change` and the window `storage`
  *   event each make it read storage again. It returns the same object while the
