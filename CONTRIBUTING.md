@@ -103,7 +103,7 @@ Do these steps in order. Read the output of each check. An exit code alone is no
 
 1. Compare each signature in the doc with the code.
 2. Run `npm test`. Record each substitute that a test uses, such as a stub or a fake.
-3. Run each example with fictional data in a temporary directory. Keep that scratch work out of the commit.
+3. Run each example with fictional data in a temporary directory. Keep that scratch work out of the repository.
 4. Compare the code before and after the change with comments removed. The two must be identical.
 5. Run `npx tsc -b` and `npm run lint -w client` in `client/`. Compare the lint output with the output before your change. Run `npm test` first, because a stale `routeTree.gen.ts` makes `tsc -b` report errors in `pages/search.tsx`.
 6. Run `git diff --check`.

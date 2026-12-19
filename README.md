@@ -45,7 +45,7 @@ The client is a repair and reuse decision tool for Boston residents. It has thes
 | Explore | `/explore` | Shows all providers as a list and a map. |
 | Follow-up | `/confirmation`, `/repair-form`, `/feedback`, `/faq` | Takes a registration for a provider, then shows a confirmation and a repair note form. Takes feedback on a listing or on the tool. Answers common questions. |
 
-The server on this branch serves `GET /api/v1/search`, `GET /api/v1/ping`, and `POST /api/v1/feedback`. The feedback route answers 501 to a valid body.
+The server serves `GET /api/v1/search`, `GET /api/v1/ping`, and `POST /api/v1/feedback`. The feedback route answers 501 to a valid body.
 The client pages above call other routes, such as `/api/v1/locations`.
 [Architecture](docs/architecture.md) and [Data and API](docs/data-and-api.md) give the details.
 
@@ -66,7 +66,7 @@ Run each command from the repository root unless the line says otherwise.
 | Fetch source data | `uv run scrape-to-local` |
 | Merge source data | `uv run merge-process-to-local` |
 
-Two commands fail on this branch. `npm run build -w client` stops on two type errors in `pages/search.tsx`, because the committed `client/src/routeTree.gen.ts` is stale. `npm test` and `npm run dev` regenerate that file, and the build then succeeds. `npm run lint -w client` reports errors in existing files.
+Two commands fail. `npm run build -w client` stops on two type errors in `pages/search.tsx`, because the committed `client/src/routeTree.gen.ts` is stale. `npm test` and `npm run dev` regenerate that file, and the build then succeeds. `npm run lint -w client` reports errors in existing files.
 
 Tests marked `network` are skipped by default. `uv run pytest -m network` runs them against live services.
 The client dev server forwards `/api` requests to `http://127.0.0.1:8000`.
