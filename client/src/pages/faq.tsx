@@ -1,9 +1,17 @@
+/**
+ * Renders the Questions page at `/faq`.
+ *
+ * The page content is four question and answer pairs, held in the `QUESTIONS` array below. Each
+ * pair renders as an accordion row that starts closed.
+ */
 import { useState } from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import './Faq.css';
 
+/** Registers the route for `/faq`. Its component is {@link Faq}. */
 export const Route = createFileRoute('/faq')({ component: Faq });
 
+/** Holds the page content: question and answer text in display order. */
 const QUESTIONS: Array<{ question: string; answer: string }> = [
   {
     question: 'Is it free?',
@@ -27,30 +35,14 @@ const QUESTIONS: Array<{ question: string; answer: string }> = [
 ];
 
 /**
- * FAQ page (decision 76): the questions and answers moved off the landing
- * page. The four questions are the canonical set (page-redesigns.md §1):
- * cost, account, what if repair fails, and why the ZIP code is asked.
- * The page is titled "Questions" — "FAQ" is not a word the visitor reads.
+ * Renders the page: a back link to `/`, the heading `Questions`, and the list of rows.
  *
- * Each row is a button that opens its answer (S12.1). The page used
- * native <details>/<summary> before, and the question labels did not
- * paint on first load in the live browser — the rows showed only the
- * disclosure triangles until a disclosure was clicked, although the
- * labels were in the DOM and the computed colour was dark on white.
- * The defect did not reproduce in this VM's Chromium under any
- * condition tried (light and dark mode, 390 and 1280 px, 200% zoom,
- * fonts blocked, fonts delayed, no system Montserrat), so no single
- * cause in the page's own CSS or fonts could be named from the
- * evidence. The one piece of rendering the labels depended on that
- * nothing else on the page uses is the browser's own
- * <summary> disclosure — its marker and its text layout are drawn
- * by each engine's disclosure code, not by the page — so the rows
- * no longer depend on it: the label is plain text in a button, and
- * the triangle is drawn by the page's own CSS. Closed by default,
- * opening independently, keyboard operable (Tab reaches the button,
- * Enter or Space opens it), with aria-expanded and aria-controls so
- * a screen reader hears the state. The live re-check after the push
- * is the confirmation that the labels paint there.
+ * @remarks
+ * 1. The component reads `QUESTIONS` in array order.
+ * 2. Each entry becomes one {@link FaqRow}, keyed by its question text and given its array index.
+ *
+ * A row is a `button`. The label is plain text inside it, and the page CSS draws the triangle
+ * (`faq-page__triangle`).
  */
 function Faq() {
   return (
@@ -68,6 +60,19 @@ function Faq() {
   );
 }
 
+/**
+ * Renders one accordion row: the question button and the answer panel that the button opens.
+ *
+ * @param props.item - The question text for the button and the answer text for the panel.
+ * @param props.index - The row position. It builds the panel id `faq-answer-<index>`.
+ * @remarks
+ * 1. State `open` starts `false`, so the panel renders with the `hidden` attribute.
+ * 2. A click on the button flips `open`.
+ * 3. The button sets `aria-expanded` to `open` and `aria-controls` to the panel id, so a screen
+ *    reader announces the state.
+ *
+ * Each row holds its own `open` state, so rows open and close independently.
+ */
 function FaqRow({
   item,
   index,

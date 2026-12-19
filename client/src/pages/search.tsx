@@ -1,3 +1,11 @@
+/**
+ * Renders the provider search page with a list view and a map view, for the route id `/search`.
+ *
+ * The URL carries four params: ZIP code, radius, item category, and service type. The page lists
+ * the matching providers, grouped by cost, with a legend filter. A `LIST` and `MAP` switch shows
+ * the list alone, or beside the map on a desktop width and below it on a narrow width. The list
+ * and the map share one selected provider, identified by `locationId`.
+ */
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -21,16 +29,43 @@ import ViewSwitch, { type ResultsView } from '../components/ViewSwitch';
 import { COST_GROUP_WORDS, MARKER_COLORS, MARKER_LABELS } from '../lib/types';
 import { getLocations } from '../lib/api';
 
+/**
+ * Declares the route for `/search`.
+ *
+ * `validateSearch` runs {@link parseSearchParams}, which keeps raw values so that the page can
+ * name each bad param. The page component is {@link SearchPage}.
+ */
 export const Route = createFileRoute('/search')({
   validateSearch: (search) => parseSearchParams(search),
   component: SearchPage,
 });
 
-/** The /search page shows the first 10 matching providers. */
+/** Counts the providers shown on first paint, and the providers that each `Show more` adds. */
 const FIRST_PAGE_SIZE = 10;
 
+/** Names the legend choice: every provider, or one cost group. */
 type CostFilter = 'all' | CostGroup;
 
+/**
+ * Renders the search results in list view or map view, or the notice for invalid params,
+ * loading, an error, or no match.
+ *
+ * @remarks
+ * 1. {@link checkSearchParams} validates the search params on read, and again whenever their
+ *    serialized form changes.
+ * 2. For valid params, an effect resets the shown count to 10. It then calls `getLocations` with
+ *    `service-type`, `category`, `zipcode`, `radius`, and `limit: 100`.
+ * 3. A response sets `total` from `meta.total` and `options` from {@link adaptSearchOptions}.
+ *    A rejection sets `error`. A message that matches `not covered by the listings` gets a
+ *    ZIP-specific sentence. Any other rejection gets the generic load sentence.
+ * 4. `filteredOptions` is `options` narrowed by the cost filter. `shown` is the first
+ *    `shownCount` rows of `filteredOptions`, and `grouped` splits `shown` by `costGroup`.
+ * 5. A provider pick, from a card or from a marker, sets `selectedLocationId`. A pick that leaves
+ *    `filteredOptions` clears itself.
+ *
+ * The cleanup flag `cancelled` drops the result of a request that finished after the params
+ * changed.
+ */
 function SearchPage() {
   const navigate = useNavigate();
   const search = Route.useSearch();
@@ -42,33 +77,27 @@ function SearchPage() {
   const [shownCount, setShownCount] = useState(FIRST_PAGE_SIZE);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  // S13.1: the LIST / MAP switch (S4.9, decision 47), the same wiring
-  // as /results — LIST is the default, MAP shows the map with the
-  // same list beside it (desktop) or above it (mobile).
+  // The LIST and MAP switch. `list` is the starting view. `map` shows the map with the same list
+  // beside it on a desktop width and below it on a narrow width.
   const [view, setView] = useState<ResultsView>('list');
-  // S4.4: the picked provider, shared by the list and the map. The
-  // list and the map both read the one filtered set, in one order;
-  // the pick is a location id, so the two sides match by id, not by
-  // row.
+  // The picked provider, shared by the list and the map. Both read one filtered set in one
+  // order, and the pick is a `locationId`, so the two sides match by id.
   const [selectedLocationId, setSelectedLocationId] = useState<number | null>(null);
-  // The legend (S4.7) filters the map and the list to one cost group,
-  // with counts from the full set — the same rule as /results and
-  // /explore, so the legend, the markers, and the list always agree.
+  // The legend filters the map and the list to one cost group.
   const [costFilter, setCostFilter] = useState<CostFilter>('all');
-  // S9.1 — Desktop (wider than 768px): at desktop width MAP view is
-  // list left, map right, with no sheet. The breakpoint lives here
-  // and in decision.css (`@media (width >= 769px)`); the two must
-  // match.
+  // A desktop width is 769px and above. Map view then shows the list on the left and the map on
+  // the right. The breakpoint is written here and in `decision.css` as `@media (width >= 769px)`.
   const [isDesktop, setIsDesktop] = useState(
     () =>
       typeof window !== 'undefined' &&
       window.matchMedia('(min-width: 769px)').matches,
   );
   const mapAreaRef = useRef<HTMLDivElement>(null);
-  // The map area fills the viewport below the header, the utility bar,
-  // and the switch — its height is measured, not guessed.
+  // The map area on a narrow width fills the viewport below the header, the notices, and the
+  // switch. The measured pixel height is stored here.
   const [mapAreaHeight, setMapAreaHeight] = useState<number | null>(null);
 
+  // Follows the desktop breakpoint: the listener updates `isDesktop` on each change.
   useEffect(() => {
     const query = window.matchMedia('(min-width: 769px)');
     const onChange = () => setIsDesktop(query.matches);
@@ -82,13 +111,11 @@ function SearchPage() {
       return;
     }
     const params: ValidSearchParams = check.params;
-    // One call with all four params — the server filters by service-type,
-    // category, and distance from the ZIP centre (S1.2), so no per-activity
-    // calls and no client-side dedupe are needed any more.
+    // One request carries all four params and the row limit.
     let cancelled = false;
     setLoading(true);
     setError('');
-    // A new search starts back at the first page (S1.3).
+    // A new search starts at the first page.
     setShownCount(FIRST_PAGE_SIZE);
     getLocations({
       'service-type': params.serviceType,
@@ -104,8 +131,7 @@ function SearchPage() {
       })
       .catch((err: unknown) => {
         if (cancelled) return;
-        // A well-formed ZIP the listings do not cover is a server 400;
-        // say so in plain words instead of the generic load failure.
+        // The coverage message gets its own sentence.
         const message = err instanceof Error ? err.message : '';
         if (/not covered by the listings/.test(message)) {
           setError(
@@ -123,11 +149,11 @@ function SearchPage() {
     };
   }, [check]);
 
-  // Measure the map area in MAP view on mobile: viewport height less
-  // everything above it. Layout effect, so the map mounts at its final
-  // height and the map never sees a half-measured container. At
-  // desktop width the split map column sizes itself from CSS, so no
-  // measurement runs there.
+  // Measures the map area in map view on a narrow width. Its height is the viewport height
+  // minus the top offset of the area, with a floor of 320px. A layout effect measures before
+  // paint, so the map mounts at its final height. The measurement repeats after 300 ms and on
+  // each window resize.
+  // On a desktop width the split column takes its size from CSS, and the height resets to `null`.
   useLayoutEffect(() => {
     if (view !== 'map' || isDesktop) {
       setMapAreaHeight(null);
@@ -146,9 +172,8 @@ function SearchPage() {
     };
   }, [view, isDesktop]);
 
-  // The cost filter narrows the one fetched set; the groups, the
-  // markers, and SHOW MORE all slice what is left. A new filter
-  // starts the list back at the first 10.
+  // The cost filter narrows the fetched set. The groups, the markers, and `Show more` slice
+  // what remains.
   const filteredOptions = useMemo(
     () => options.filter((option) => costFilter === 'all' || option.costGroup === costFilter),
     [costFilter, options],
@@ -157,18 +182,20 @@ function SearchPage() {
     (option) => option.locationId === selectedLocationId,
   );
 
-  // S4.4: a pick that leaves the list (cost filter changed) is cleared,
-  // so no marker or card stays highlighted for a provider that is gone.
+  // A pick that leaves the filtered list is cleared, so a marker or card highlights only a
+  // provider that is in the list.
   useEffect(() => {
     if (selectedLocationId !== null && !selectedOption) {
       setSelectedLocationId(null);
     }
   }, [selectedLocationId, selectedOption]);
 
+  // A card selection opens the provider page `/options/<option id>`.
   const viewOption = (option: RepairOption) => {
     void navigate({ to: '/options/$optionId', params: { optionId: option.id } });
   };
 
+  // View 1: invalid params list each problem and offer links out of the page.
   if (!check.valid) {
     return (
       <DecisionLayout
@@ -211,14 +238,13 @@ function SearchPage() {
   }
 
   const params = check.params;
+  // A new cost filter returns the list to the first 10 rows.
   const applyCostFilter = (filter: CostFilter) => {
     setCostFilter(filter);
     setShownCount(FIRST_PAGE_SIZE);
   };
-  // SHOW MORE (S1.3): first paint shows at most 10; each tap loads the
-  // next 10 from the already-fetched set (client-side slicing — the API
-  // returns the whole filtered set, capped at 100). Appending below keeps
-  // the reader's place; nothing scrolls back to the top.
+  // The list is a slice of the filtered set. Each `Show more` tap adds 10 rows below the rows
+  // already shown, up to the 100 rows that the request returns at most.
   const shown = filteredOptions.slice(0, shownCount);
   const allShown = shown.length >= filteredOptions.length;
   const grouped = {
@@ -226,26 +252,27 @@ function SearchPage() {
     paid: shown.filter((option) => option.costGroup === 'paid'),
     unknown: shown.filter((option) => option.costGroup === 'unknown'),
   };
-  // Legend counts (S4.7) come from the full set, before the cost
-  // filter, so every entry shows the providers it would show — the
-  // same rule as /results and /explore. The displayed groups above
-  // stay filtered.
+  // The legend counts come from the full set, before the cost filter, so each entry counts the
+  // providers that selecting it shows. The groups above are filtered.
   const groupedAll = {
     free: options.filter((option) => option.costGroup === 'free'),
     paid: options.filter((option) => option.costGroup === 'paid'),
     unknown: options.filter((option) => option.costGroup === 'unknown'),
   };
+  // The notice total: the server total with no filter, or the filtered row count.
   const displayTotal = costFilter === 'all' ? total : filteredOptions.length;
+  // The intro sentence: ZIP, radius with its unit, and the category or `all item types`.
   const searchContext = `Near ZIP ${params.zipcode}, within ${params.radius} ${
     params.radius === 1 ? 'mile' : 'miles'
   }${params.category ? `, for ${params.category}` : ', for all item types'}.`;
 
-  // S4.4: pick a provider from either side. In LIST view "Show on map"
-  // opens MAP view, because the marker lives on the map; in MAP view
-  // the map is already beside (desktop) or above (mobile) the list,
-  // so the pick only highlights. A marker pick for a provider past
-  // SHOW MORE expands the list to include its row first, then scrolls
-  // to that row and focuses it.
+  // Picks a provider from the list or from the map, then runs the steps for that source.
+  // 1. Store the pick as `selectedLocationId`.
+  // 2. A list pick in list view switches to map view, where the marker is. A list pick in map
+  //    view only highlights.
+  // 3. A map pick finds the row in `filteredOptions`. A row past `shownCount` raises the count to
+  //    the next multiple of 10 that includes it.
+  // 4. After 60 ms the page scrolls to the row with `data-result-id` and focuses it.
   const selectOption = (option: RepairOption, source: 'list' | 'map') => {
     setSelectedLocationId(option.locationId);
     if (source === 'list') {
@@ -267,14 +294,9 @@ function SearchPage() {
     }
   };
 
-  // The one marker set: the same providers the list shows, in the same
-  // order, in the same slice (the shown rows, not the whole filtered
-  // set — the same-slice rule), the same colours by cost group (S4.7),
-  // so a marker never disagrees with the card beside it. Unknown cost
-  // is grey "Cost to confirm", never blue. The map itself clusters
-  // natively (radius 50, max zoom 14); the list is rendered beside
-  // the map, never inside it, so the list still shows every provider
-  // when the map fails to load.
+  // The marker set is the `shown` slice, in list order. A free provider is `community`, a paid
+  // provider is `professional`, and an unknown cost is `unknown`. The marker `service` text is
+  // the option type and the cost words, with `cost to confirm` as the fallback.
   const mapLocations = shown.map((option) => ({
     id: option.locationId,
     lat: option.coordinates.lat,
@@ -290,15 +312,14 @@ function SearchPage() {
     address: option.address,
   }));
 
+  // A marker click selects the matching option as a map pick.
   const handleMarkerClick = (locationId: number) => {
     const option = filteredOptions.find((candidate) => candidate.locationId === locationId);
     if (option) selectOption(option, 'map');
   };
 
-  // Cluster activation at the maximum zoom (plan §3.2, S11.2): the
-  // cluster cannot expand further, so focus moves to the first list
-  // entry in that cluster — selecting it from the map, which scrolls
-  // to its row and focuses it.
+  // A cluster at the maximum zoom is fully expanded, so activation selects the first provider
+  // of the cluster as a map pick. That pick scrolls to its row and focuses it.
   const handleClusterFocusFirst = (locationIds: number[]) => {
     const option = filteredOptions.find(
       (candidate) => candidate.locationId === locationIds[0],
@@ -306,6 +327,8 @@ function SearchPage() {
     if (option) selectOption(option, 'map');
   };
 
+  // Legend entries: one per cost group with at least one provider in the full set, with the
+  // marker colour, the marker label, and the count.
   const legendCategories = (
     [
       ['free', 'community'],
@@ -325,10 +348,10 @@ function SearchPage() {
     })
     .filter((entry): entry is NonNullable<typeof entry> => entry !== null);
 
+  // Maps one cost group to the card list. A `reuse` search appends one sentence about what the
+  // place does, after the accepted-items facts.
   const cardResults = (group: RepairOption[]) =>
     group.map((option) => {
-      // S5.1: on a reuse search each card says what the place does, in
-      // plain words, after the accepted-items line.
       const activitySentence =
         params.serviceType === 'reuse' ? reuseActivitySentence(option.activities) : undefined;
       const facts = optionFacts(option).map((label) => ({ label }));
@@ -342,16 +365,13 @@ function SearchPage() {
       };
     });
 
-  // The list itself, one rendering used in both views: the same
-  // response, the same order, the same FREE / PAID grouping — in LIST
-  // view in the page flow, in MAP view beside the map (desktop) or
-  // below it (mobile). The legend and SHOW MORE travel with it, so
-  // the map view holds the same list, not a second copy of the data.
+  // The list body is one element that both views render: the category note, the reuse
+  // coverage, the legend, the cost groups, and `Show more`. Map view places it beside or below
+  // the map.
   const listBody = (
     <div id="search-results-list" tabIndex={-1}>
-      {/* S5.4: with no category the search is unfiltered — the page
-        says so here, and every card carries the unconfirmed note, so
-        no provider is presented as a match for the item. */}
+      {/* A search with no `category` param lists every provider that matches the other params.
+        The note asks the visitor to call each place to confirm it takes the item. */}
       {params.category === undefined && (
         <p className="acceptance-warning" role="note">
           <strong>No item category was given:</strong> these results are not filtered by what
@@ -360,14 +380,12 @@ function SearchPage() {
         </p>
       )}
 
-      {/* S5.1: on a reuse search the eight reuse ways come first, with
-        honest counts — including the empty state below, where every
-        way reads as no providers. */}
+      {/* A `reuse` search starts with the coverage list of reuse ways and the provider count for
+        each way. */}
       {params.serviceType === 'reuse' && <ReuseCoverage options={options} />}
 
-      {/* Legend (S4.7): the same filter as the cost groups below —
-        clicking an entry filters the map and the list to that cost
-        group, with counts from the full set. */}
+      {/* The legend entry for a cost group filters the map and the list to that group. Selecting
+        the active entry again returns to `all`. */}
       <MapLegend
         categories={legendCategories}
         activeKey={costFilter === 'all' ? null : costFilter}
@@ -444,9 +462,8 @@ function SearchPage() {
   );
 
   const hasResults = !loading && !error && shown.length > 0;
-  // The switch stays even when the cost filter empties the list, so
-  // the visitor can always get back to LIST view; the list branches
-  // below stay gated on hasResults.
+  // The switch shows whenever the fetch produced options, so a cost filter that empties the
+  // list still leaves the switch in place. The list views below depend on `hasResults`.
   const showSwitch = !loading && !error && options.length > 0;
 
   return (
@@ -537,10 +554,8 @@ function SearchPage() {
 
       {view === 'map' && hasResults && isDesktop && (
         <div className="results-desktop-split">
-          {/* S11.4, plan §7: the map precedes the list in Tab order,
-            as on /results — the list keeps its place on the left by
-            grid `order` (decision.css), so only the DOM order changed,
-            not the visual layout. */}
+          {/* The map comes first in the DOM, so the map precedes the list in Tab order. The grid
+            `order` rule in `decision.css` places the list on the left. */}
           <div className="results-desktop-split__map">
             <MapView
               className="results-mapview__canvas"
@@ -557,9 +572,8 @@ function SearchPage() {
 
       {view === 'map' && hasResults && !isDesktop && (
         <div className="results-mapview">
-          {/* Skip link (S4.6): the map holds the markers before the
-            list in Tab order, so a keyboard user meets this first —
-            one Tab, Enter, and focus is on the results list. */}
+          {/* The skip link comes first in Tab order. Enter moves scroll and focus to the results
+            list. */}
           <a
             className="skip-to-list-link"
             href="#search-results-list"

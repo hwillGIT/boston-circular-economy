@@ -1,11 +1,29 @@
+/**
+ * Renders the landing page at `/`.
+ *
+ * The page offers one start action for the decision journey, two information links, and three
+ * service principles.
+ */
 import { useState } from 'react';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { resetJourneyState } from '../decision';
 import BottomSheet from '../components/BottomSheet';
 import './JourneyLanding.css';
 
+/** Registers the route for `/`. Its component is {@link Landing}. */
 export const Route = createFileRoute('/')({ component: Landing });
 
+/**
+ * Renders the landing page and starts the decision journey.
+ *
+ * @remarks
+ * 1. The state `howItWorksOpen` starts `false`.
+ * 2. The hero button runs `startJourney`: it calls `resetJourneyState()` to clear the stored
+ *    journey, then navigates to `/decision/goal`.
+ * 3. The `How it works` button sets `howItWorksOpen` to `true`, which mounts the `BottomSheet`.
+ *    The sheet's close handler sets it back to `false`.
+ * 4. The `Questions` link navigates to `/faq`.
+ */
 function Landing() {
   const navigate = useNavigate();
   const [howItWorksOpen, setHowItWorksOpen] = useState(false);
@@ -39,10 +57,8 @@ function Landing() {
         </aside>
       </section>
 
-      {/* Decision 76: "How it works" and the FAQ are links, nothing about
-          either is printed on the landing — not the sections, not a closed
-          row, not a summary line. How it works opens a bottom sheet (panel
-          pick); the FAQ is its own page at /faq. */}
+      {/* Information links: "How it works" opens the bottom sheet below, and "Questions" opens
+          the FAQ page at /faq. */}
       <nav className="journey-info-links" aria-label="About this tool">
         <button
           type="button"
