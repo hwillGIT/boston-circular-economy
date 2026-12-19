@@ -1,6 +1,6 @@
 /**
- * The reuse-ways section of a results page. It lists all eight reuse activities, so the visitor sees
- * each way that the page looked for and how many places offer it.
+ * Renders the reuse-ways section of a results page. It lists all eight reuse activities, so the
+ * visitor sees each way that the page looked for and how many places offer it.
  */
 
 import { countOptionsByActivity, type RepairOption } from './optionAdapter';

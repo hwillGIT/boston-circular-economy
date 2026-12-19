@@ -1,6 +1,6 @@
 /**
- * The goal step ("What would you like to do?"): step 1 of the five steps in
- * `DECISION_STEPS`. The visitor chooses one of four goals: repair, reuse,
+ * Renders the goal step ("What would you like to do?"), step 1 of the five
+ * steps in `DECISION_STEPS`. The visitor chooses one of four goals: repair, reuse,
  * circular or recycle. The step writes the choice to the journey and to the
  * URL search parameters.
  */
@@ -15,22 +15,22 @@ import { updateJourneyState, useJourneyState, type DecisionGoal } from './journe
 import { DECISION_STEPS } from './steps';
 
 /**
- * The two navigation targets of {@link GoalStep}. The step renders the same
+ * Holds the two navigation targets of {@link GoalStep}. The step renders the same
  * component in the five-step flow and in the `/decide` alias route. The route
  * pair differs between them.
  */
 export interface GoalStepRoutes {
   /**
-   * Path of the route that renders the step. A choice navigates to this path with `replace`, so
+   * Names the route that renders the step. A choice navigates to this path with `replace`, so
    * the URL carries the chosen goal and the current history entry is replaced.
    */
   self: '/decision/goal' | '/decide';
-  /** Path that Continue opens once a goal is chosen. */
+  /** Names the path that Continue opens once a goal is chosen. */
   next: '/decision/items' | '/decide/service-type';
 }
 
 /**
- * The four goal cards, in display order. Each `id` is a `DecisionGoal` value, which is the value the
+ * Lists the four goal cards, in display order. Each `id` is a `DecisionGoal` value, which is the value the
  * journey stores. The `hint` marks the repair card.
  */
 const GOALS = [
