@@ -11,7 +11,7 @@ from etl.dtos import QueryArgs
 
 @dataclass(frozen=True)
 class Organization:
-    """How to find one organization in OpenStreetMap.
+    """Describes how to find one organization in OpenStreetMap.
 
     A place matches through an identity tag of the organization and through
     `scope`, which keeps unrelated places with similar names out of the result.

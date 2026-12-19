@@ -1,4 +1,4 @@
-"""Clothing OpenStreetMap queries, found by what a place is (its tags).
+"""Defines the clothing OpenStreetMap queries, found by what a place is (its tags).
 
 Each entry is one QueryArgs: the tag filters of one Overpass query and the
 services that every place found by those filters offers.

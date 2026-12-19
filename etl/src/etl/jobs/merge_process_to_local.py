@@ -1,4 +1,4 @@
-"""Job that merges the stored source snapshots into the final output locations.
+"""Merges the stored source snapshots into the final output locations.
 
 The job reads the snapshots that scrape_to_local wrote. It writes the output
 Locations and their LocationProvenance rows to the local data store.

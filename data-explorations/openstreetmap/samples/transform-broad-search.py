@@ -49,7 +49,7 @@ MATERIAL_KEYWORDS = {
 
 
 def infer_activities(tags: dict) -> list[str]:
-    """Derive circular_activities from OSM tags.
+    """Derive circular_activities from OpenStreetMap (OSM) tags.
 
     Args:
         tags: The `tags` of one OSM element.

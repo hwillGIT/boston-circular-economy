@@ -1,4 +1,4 @@
-"""Querier of OpenStreetMap through the Overpass API.
+"""Queries OpenStreetMap through the Overpass API.
 
 fetch() runs three steps. It builds one Overpass query from the tag filters.
 It posts the query with retries and reads the `elements` of the response. It
@@ -26,7 +26,7 @@ RETRYABLE = {429, 502, 503, 504}
 DEFAULT_BBOX = (42.2, -71.2, 42.5, -70.9)
 
 class OverpassError(RuntimeError):
-    """Raised for an Overpass response with a status other than 200.
+    """Signals an Overpass response with a status other than 200.
 
     The message holds the status and the first 500 characters of the body.
 
@@ -39,7 +39,7 @@ class OverpassError(RuntimeError):
         self.status_code = status_code
 
 class OpenStreetMapQuerier(BaseQuerier):
-    """Querier that returns the OpenStreetMap elements matching tag filters."""
+    """Returns the OpenStreetMap elements matching tag filters."""
 
     def __init__(self, tag_filters: list[str], bbox=DEFAULT_BBOX, timeout_s: int = 60):
         """Set the filters, the search area, and the time limit of the query.
@@ -77,7 +77,8 @@ class OpenStreetMapQuerier(BaseQuerier):
         return self._to_raw_locations(elements)
 
     def _build_query(self) -> str:
-        """Build the Overpass QL text that unions all tag filters inside the bbox.
+        """Build the Overpass Query Language (QL) text that unions all tag filters
+        inside the bbox.
 
         The query asks for JSON output and the center point of each way.
 
@@ -98,7 +99,7 @@ class OpenStreetMapQuerier(BaseQuerier):
 
         Args:
             query: The Overpass QL text.
-            attempts: The most posts to make. Defaults to 3.
+            attempts: Caps the number of posts. Defaults to 3.
 
         Raises:
             OverpassError: The reply has a status other than 200 and outside

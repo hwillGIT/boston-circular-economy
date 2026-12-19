@@ -1,4 +1,4 @@
-"""Normalizer of OpenStreetMap records."""
+"""Normalizes OpenStreetMap records."""
 
 from contracts.domain import NormalizedLocation
 
@@ -7,7 +7,7 @@ from etl.dtos import RawLocation
 
 
 class OpenStreetMapNormalizer(BaseNormalizer):
-    """Normalizer for the OpenStreetMap source."""
+    """Normalizes the records of the OpenStreetMap source."""
 
     def normalize(self, raw_locations: list[RawLocation]) -> list[NormalizedLocation]:
         """Accept the raw OpenStreetMap locations of a query.
@@ -16,6 +16,6 @@ class OpenStreetMapNormalizer(BaseNormalizer):
             raw_locations: The records that OpenStreetMapQuerier fetched.
 
         Returns:
-            None, because the method body is `pass`.
+            `None`, the result of the `pass` body.
         """
         pass

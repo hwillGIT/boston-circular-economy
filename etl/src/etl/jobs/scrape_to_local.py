@@ -1,4 +1,4 @@
-"""Job that scrapes each data source and writes the results to the local data store.
+"""Scrapes each data source and writes the results to the local data store.
 
 For each query of a source, the job runs the pipeline of querier,
 normalizer, snapshot write, and service claim write.

@@ -1,4 +1,4 @@
-"""Service claims: what each queried location offers."""
+"""Records service claims: what each queried location offers."""
 
 from contracts.domain import NormalizedLocation, Service, ServiceClaim
 

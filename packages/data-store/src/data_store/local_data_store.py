@@ -1,13 +1,11 @@
-"""Data store that keeps each collection as an indented JSON file.
+"""Keeps each data store collection as an indented JSON file.
 
 Layout under the data directory:
 
-| File | Top-level key | Holds |
-|---|---|---|
-| `snapshots/<source>_snapshot.json` | `locations` | NormalizedLocations of one source |
-| `snapshots/service_claims.json` | `service_claims` | ServiceClaims of all sources |
-| `output/locations.json` | `locations` | merged output Locations |
-| `output/location_provenance.json` | `locations` | LocationProvenance rows |
+- `snapshots/<source>_snapshot.json`, key `locations`: NormalizedLocations of one source.
+- `snapshots/service_claims.json`, key `service_claims`: ServiceClaims of all sources.
+- `output/locations.json`, key `locations`: merged output Locations.
+- `output/location_provenance.json`, key `locations`: LocationProvenance rows.
 
 Snapshot and claim writes merge into the stored file, and output writes replace
 it. Every write opens the file for writing and dumps the whole payload in one
@@ -34,7 +32,8 @@ service_claims_key = "service_claims"
 
 
 class LocalDataStore(BaseDataStore):
-    """Store the ETL collections as JSON files under one data directory.
+    """Store the extract, transform, load (ETL) collections as JSON files under
+    one data directory.
 
     Directories are created at the first write. A read validates each stored
     item with its pydantic model.
@@ -240,7 +239,7 @@ class LocalDataStore(BaseDataStore):
         """Replace the stored provenance rows with the given list.
 
         Args:
-            output_location_provenance: The LocationProvenance rows. The stored
+            output_location_provenance: Replaces the stored rows. The stored
                 file holds exactly this list afterwards.
         """
         file_path = self.output_dir / "location_provenance.json"

@@ -1,4 +1,4 @@
-"""Interface of a source querier: the first step of the pipeline."""
+"""Defines the source querier, the first step of the pipeline."""
 
 from abc import ABC, abstractmethod
 
@@ -6,7 +6,7 @@ from etl.dtos import RawLocation
 
 
 class BaseQuerier(ABC):
-    """Interface that retrieves the raw locations of one data source."""
+    """Retrieves the raw locations of one data source."""
 
     @abstractmethod
     def fetch(self) -> list[RawLocation]:

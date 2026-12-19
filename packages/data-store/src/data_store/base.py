@@ -1,4 +1,4 @@
-"""Storage interface for the ETL collections.
+"""Defines the storage interface for the extract, transform, load (ETL) collections.
 
 A data store persists four collections. They are the NormalizedLocations of
 each source, the ServiceClaims of all sources, the merged output Locations, and
@@ -18,7 +18,7 @@ from contracts.domain import (
 
 
 class BaseDataStore(ABC):
-    """Interface of a storage backend for the four ETL collections."""
+    """Stores the four ETL collections, as the interface of a backend."""
 
     @abstractmethod
     def write_source_snapshot(

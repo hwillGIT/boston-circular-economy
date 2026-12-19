@@ -1,4 +1,4 @@
-"""Data transfer types of the location pipeline.
+"""Defines the data transfer types of the location pipeline.
 
 The three pipeline boundaries are:
   - RawLocation: querier to normalizer
@@ -26,7 +26,7 @@ from pydantic import BaseModel
 
 
 class RawLocation(BaseModel):
-    """One location as a querier fetched it, before normalization.
+    """Holds one location as a querier fetched it, before normalization.
 
     Attributes:
         data_source: The source that returned the record.
@@ -41,7 +41,7 @@ class RawLocation(BaseModel):
     payload: dict
 
 class QueryArgs(TypedDict):
-    """One query: how to run the querier and what its results offer.
+    """Describes one query: how to run the querier and what its results offer.
 
     Attributes:
         querier: The keyword arguments of the querier constructor. They stay a

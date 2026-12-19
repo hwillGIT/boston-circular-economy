@@ -1,4 +1,4 @@
-"""Domain models of the location pipeline.
+"""Defines the domain models of the location pipeline.
 
 A source record becomes a NormalizedLocation. Merging the source records of one
 business produces a Location and the LocationProvenance that links it back to
@@ -18,7 +18,7 @@ from pydantic import BaseModel
 
 
 class Address(BaseModel):
-    """Postal address of a location. Each part is optional and defaults to None."""
+    """Holds the postal address of a location. Each part is optional and defaults to None."""
 
     street: str | None = None
     city: str | None = None
@@ -27,7 +27,7 @@ class Address(BaseModel):
 
 
 class Activity(str, Enum):
-    """What a visitor can do at a location, from the visitor's perspective."""
+    """Names what a visitor can do at a location, from the visitor's perspective."""
 
     REPAIR_FREE = "repair_free"  # repair your items here for free (e.g. repair cafes)
     REPAIR_PAID = "repair_paid"  # repair your items here for a fee
@@ -41,7 +41,7 @@ class Activity(str, Enum):
     LENDING = "lending"  # lend your items out through this location
 
 class Contact(BaseModel):
-    """Contact details of a location. Each field is optional text and defaults to None."""
+    """Holds the contact details of a location. Each field is optional text and defaults to None."""
 
     phone: str | None = None
     email: str | None = None
@@ -50,14 +50,14 @@ class Contact(BaseModel):
 
 
 class DataSource(str, Enum):
-    """The data sources that supply local service providers."""
+    """Names the data sources that supply local service providers."""
 
     GOOGLE_PLACES = "google_places"
     OPENSTREETMAP = "openstreetmap"
 
 
 class ItemCategory(str, Enum):
-    """The kind of item that an Activity applies to."""
+    """Names the kind of item that an Activity applies to."""
 
     SHOES = "shoes"
     ELECTRONICS = "electronics"
@@ -67,14 +67,14 @@ class ItemCategory(str, Enum):
     TOOLS = "tools"
 
 class Service(BaseModel):
-    """One service that a location offers: an Activity applied to an ItemCategory."""
+    """Describes one service that a location offers: an Activity applied to an ItemCategory."""
 
     activity: Activity
     item_category: ItemCategory
 
 
 class Availability(BaseModel):
-    """When a location is available.
+    """States when a location is available.
 
     Attributes:
         opening_hours: Hours as text, in the form that the source reports them.
@@ -85,7 +85,7 @@ class Availability(BaseModel):
     is_persistent: bool = True
 
 class NormalizedLocation(BaseModel):
-    """The record of one location in one data source, produced by a normalizer.
+    """Records one location in one data source, as a normalizer produces it.
 
     Attributes:
         data_source_id: The identifier of the location within its data source.
@@ -106,7 +106,7 @@ class NormalizedLocation(BaseModel):
 
 
 class Location(BaseModel):
-    """The merged location that the data store persists and the whole application shares.
+    """Holds the merged location that the data store persists and the whole application shares.
 
     Attributes:
         id: The application-wide unique identifier of the location.
@@ -124,18 +124,18 @@ class Location(BaseModel):
     last_verified: str | None = None
 
 class LocationProvenance(BaseModel):
-    """Row that links an output Location to the source records it merges.
+    """Links an output Location to the source records it merges.
 
     Attributes:
-        location_id: The `id` of the output Location.
-        source_to_id: The `data_source_id` of the source record, keyed by its data source.
+        location_id: Points to the output Location by its `id`.
+        source_to_id: Maps each data source to the `data_source_id` of its source record.
     """
 
     location_id: str
     source_to_id: dict[DataSource, str]
 
 class ServiceClaim(BaseModel):
-    """The claim that one source record offers one service.
+    """Claims that one source record offers one service.
 
     Locations and claims are stored separately because the query that found a
     location supplies its services. All four fields together identify a claim.

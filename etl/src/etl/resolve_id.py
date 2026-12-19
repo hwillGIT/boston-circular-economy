@@ -1,4 +1,4 @@
-"""Stable location ids across ETL runs.
+"""Keeps location ids stable across ETL runs.
 
 Each merge run assigns new ids to the merged locations. The provenance of a
 location is its map from data source to `data_source_id`. The same map
@@ -21,8 +21,8 @@ def resolve_location_ids(
     The first matching row supplies the id.
 
     Args:
-        merged_location: The merged Locations of this run. A matched location
-            changes in place.
+        merged_location: Comes from this run. A matched location changes in
+            place.
         merged_location_provenance: The provenance rows of this run, one per
             location at the same position. A matched row changes in place.
         previous_location_provenance: The rows stored by earlier runs. An empty

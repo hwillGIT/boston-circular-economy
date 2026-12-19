@@ -1,4 +1,4 @@
-"""Google Places query definitions.
+"""Defines the Google Places queries.
 
 Example:
     >>> GOOGLE_PLACES_QUERY_ARGS
