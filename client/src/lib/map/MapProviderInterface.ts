@@ -1,5 +1,5 @@
 /**
- * The contract between the map facade and a map engine.
+ * Defines the contract between the map facade and a map engine.
  *
  * `MapProvider` lists the calls that an engine implements. `MarkerLocation`
  * and `MapOptions` are the data that those calls take. Each call below
@@ -7,42 +7,42 @@
  */
 import type { TileStatus } from './tileStatus';
 
-/** One provider on the map. */
+/** Describes one provider on the map. */
 export interface MarkerLocation {
   /** Identifies the marker. Click callbacks report it. */
   id: number;
-  /** Latitude in degrees. */
+  /** Gives the latitude in degrees. */
   lat: number;
-  /** Longitude in degrees. */
+  /** Gives the longitude in degrees. */
   lng: number;
-  /** The cost type, which selects the colour of the marker in the `colorMap` of `addMarkers`. */
+  /** Selects the colour of the marker in the `colorMap` of `addMarkers`, as the cost type. */
   type: string;
-  /** The provider name, which opens the marker announcement. */
+  /** Opens the marker announcement with the provider name. */
   name: string;
-  /** Plain-words text for the marker announcement. */
+  /** Adds plain-words service text to the marker announcement. */
   service?: string;
-  /** Street address in plain words, for the marker's aria-label
+  /** Ends the marker's aria-label with the street address in plain words
    * (name, service in plain words, address). */
   address?: string;
 }
 
-/** Settings for `MapProvider.init`. The provider supplies the default of an absent field. */
+/** Configures `MapProvider.init`. The provider supplies the default of an absent field. */
 export interface MapOptions {
-  /** The start view centre as `[lat, lng]`. */
+  /** Centres the start view, as `[lat, lng]`. */
   center?: [number, number];
-  /** The start zoom. */
+  /** Sets the start zoom. */
   zoom?: number;
-  /** The lowest zoom that the map allows. */
+  /** Sets the lowest zoom that the map allows. */
   minZoom?: number;
-  /** The highest zoom that the map allows. */
+  /** Sets the highest zoom that the map allows. */
   maxZoom?: number;
-  /** Accessible name for the map region, announced once when the map
-   * receives focus. */
+  /** Names the map region for assistive technology, announced once when
+   * the map receives focus. */
   ariaLabel?: string;
 }
 
 /**
- * The calls of a map engine.
+ * Lists the calls of a map engine.
  *
  * @remarks
  * Each registration call (`onMarkerClick`, `onClusterFocusFirst`,

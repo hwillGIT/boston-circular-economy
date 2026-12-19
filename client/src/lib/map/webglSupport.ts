@@ -1,18 +1,18 @@
 /**
- * WebGL detection for the map: a probe before the engine loads, and a
- * test that classifies an error as a WebGL failure.
+ * Detects WebGL for the map: a probe before the engine loads, and a test
+ * that classifies an error as a WebGL failure.
  *
  * MapLibre v6 requires WebGL2. WebGL1 support is gone, and the `Map`
  * constructor throws a `GPUInitializationError` when no WebGL2 context
  * can be created. The probe therefore counts only a WebGL2 context as
- * available. The probe runs before the engine loads, so a browser with no
- * WebGL never loads it.
+ * available. The probe runs before the engine loads, so only a browser
+ * with WebGL loads the engine.
  */
 
-/** The message of the error that `MapLibreProvider.init` throws when the probe fails. */
+/** Holds the message of the error that `MapLibreProvider.init` throws when the probe fails. */
 export const WEBGL_UNAVAILABLE_MESSAGE = 'WebGL is not available in this browser.';
 
-/** The smallest canvas shape that the probe reads. The parameter of
+/** Sets the smallest canvas shape that the probe reads. The parameter of
  * `isWebGLAvailable` takes a stand-in canvas of this shape. */
 export type WebGLCanvasLike = {
   getContext: (kind: string) => unknown;

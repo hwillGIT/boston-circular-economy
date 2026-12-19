@@ -1,5 +1,5 @@
 /**
- * Conversion of marker locations to the GeoJSON that the provider source holds.
+ * Converts marker locations to the GeoJSON that the provider source holds.
  *
  * `MarkerLocation` holds `lat` and `lng`. GeoJSON orders a position as
  * longitude, then latitude. `toLngLat` makes that swap. A wrong order
@@ -44,21 +44,21 @@ export function hasUsableCoordinates(lat: number, lng: number): boolean {
   return Number.isFinite(lat) && Number.isFinite(lng) && !(lat === 0 && lng === 0);
 }
 
-/** The properties of one provider feature. */
+/** Carries the marker data of one provider feature. */
 export interface ProviderFeatureProperties {
   /** Identifies the marker. */
   id: number;
-  /** Plain-words text for the marker announcement. */
+  /** Opens the marker announcement in plain words. */
   name: string;
-  /** Plain-words text for the marker announcement. `undefined` when the location has none. */
+  /** Adds plain-words address text to the marker announcement. `undefined` when the location has none. */
   address?: string;
-  /** Plain-words text for the marker announcement. `undefined` when the location has none. */
+  /** Adds plain-words service text to the marker announcement. `undefined` when the location has none. */
   service?: string;
-  /** The cost type, which picks the colour of the marker. */
+  /** Picks the colour of the marker, as the cost type. */
   type: string;
 }
 
-/** A GeoJSON collection of `Point` features that carry `ProviderFeatureProperties`. */
+/** Collects GeoJSON `Point` features that carry `ProviderFeatureProperties`. */
 export type ProviderFeatureCollection = FeatureCollection<
   Point,
   ProviderFeatureProperties

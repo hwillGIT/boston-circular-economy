@@ -1,5 +1,5 @@
 /**
- * Camera-motion duration: the choice between an animated move and a jump.
+ * Chooses the camera-motion duration: an animated move or a jump.
  *
  * A move jumps (duration 0) when the user prefers reduced motion or the
  * map style has not loaded. An animated move advances on render frames.

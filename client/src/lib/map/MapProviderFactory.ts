@@ -1,5 +1,5 @@
 /**
- * Factory for map providers: a table from provider name to constructor.
+ * Builds map providers from a table of provider name to constructor.
  *
  * `createProvider` builds the instance for a name and checks its methods.
  * `getAvailableProviders` lists the names in the table. `maplibre` is the

@@ -1,5 +1,5 @@
 /**
- * Tile style, attribution, and zoom ceiling of the map.
+ * Sets the tile style, attribution, and zoom ceiling of the map.
  *
  * The style is OpenFreeMap `positron`, at
  * `https://tiles.openfreemap.org/styles/positron`. OpenFreeMap serves it
@@ -22,13 +22,13 @@
  */
 import type { TransformStyleFunction } from 'maplibre-gl';
 
-/** The OpenFreeMap `positron` style document, which the map fetches. */
+/** Points to the OpenFreeMap `positron` style document, which the map fetches. */
 export const MAP_STYLE_URL = 'https://tiles.openfreemap.org/styles/positron';
 
-/** The plain-text form of `MAP_ATTRIBUTION_HTML`. */
+/** Gives `MAP_ATTRIBUTION_HTML` in plain text. */
 export const MAP_ATTRIBUTION_TEXT = 'OpenFreeMap © OpenMapTiles — Data from OpenStreetMap';
 
-/** The attribution that the map renders: the TileJSON linked wording
+/** Holds the attribution that the map renders: the TileJSON linked wording
  * with an em dash before "Data from". The links are the TileJSON links
  * to OpenFreeMap, © OpenMapTiles, and the OpenStreetMap copyright page. */
 export const MAP_ATTRIBUTION_HTML =
@@ -80,7 +80,7 @@ export const correctMapAttribution: TransformStyleFunction = (
 };
 
 /**
- * The highest zoom that the map allows, which is 16.
+ * Caps the map zoom at 16.
  *
  * The TileJSON `maxzoom` is 14, and a request for a zoom 15 tile returns
  * status 200 with an empty body. Above 14, MapLibre overzooms the zoom 14

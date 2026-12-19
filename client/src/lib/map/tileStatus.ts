@@ -1,5 +1,5 @@
 /**
- * Tile-load outcome of the map, and the decision that derives it.
+ * Derives the tile-load outcome of the map.
  *
  * MapLibre reports the background in events. `load` fires when the style is ready. `data` with
  * `sourceDataType` `content` fires when a vector tile arrives. `error`
@@ -8,15 +8,15 @@
  * failure open.
  *
  * The counts decide: one arrived tile gives the map a background, even
- * when other tiles failed. No arrived tile and at least one error means
- * the background is missing.
+ * when other tiles failed. Zero arrived tiles with at least one error
+ * means the background is missing.
  *
  * A style that fails outright settles in the same way. The provider
  * reports `settled` once the style-error grace period has passed with no
  * style, because no tile arrives without a style.
  */
 
-/** The outcome of the tile load: a tile arrived, no tile arrived and one errored, or neither. */
+/** Names the outcome of the tile load: a tile arrived, only errors arrived, or neither. */
 export type TileStatus = 'ready' | 'failed' | 'pending';
 
 /**

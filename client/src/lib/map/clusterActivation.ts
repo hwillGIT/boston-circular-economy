@@ -1,5 +1,5 @@
 /**
- * Cluster activation decisions, as pure functions of plain numbers.
+ * Decides cluster activation, as pure functions of plain numbers.
  *
  * Activating a cluster button zooms to the expansion zoom of the cluster,
  * centred on it. When zooming cannot split the cluster, activation moves
@@ -7,7 +7,7 @@
  * shows and the label that a screen reader announces.
  */
 
-/** The outcome of a cluster activation: zoom to a level, or focus the first list entry. */
+/** Names the outcome of a cluster activation: zoom to a level, or focus the first list entry. */
 export type ClusterActivation =
   | { action: 'zoom'; zoom: number }
   | { action: 'focus-first' };
@@ -57,10 +57,10 @@ export function resolveClusterActivation(args: {
 }
 
 /**
- * Finds the first member of a cluster in list order.
+ * Picks the cluster member that the list shows first.
  *
- * @param memberIds - The ids of the cluster members, in any order. A
- *   repeated id counts once. The array stays unchanged.
+ * @param memberIds - Takes any order. A repeated id counts once. The
+ *   array stays unchanged.
  * @param orderedIds - The ids in the order the list shows them. The
  *   array stays unchanged.
  * @returns The first id of `orderedIds` that is also in `memberIds`.
