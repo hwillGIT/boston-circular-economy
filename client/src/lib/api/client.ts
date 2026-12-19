@@ -1,9 +1,9 @@
 /**
- * Network call wrapper.
+ * Wraps the network calls of the client.
  */
 
 /**
- * The URL prefix that the callers put before a path.
+ * Holds the URL prefix that the callers put before a path.
  *
  * Value: `import.meta.env.VITE_API_URL`, or `'/api/v1'` when that value is
  * missing, `undefined` or `''`. A value of one space is used as it is. The
@@ -16,7 +16,7 @@
 export const API_BASE = import.meta.env.VITE_API_URL || '/api/v1';
 
 /**
- * The name of the response header that `fetchJSON` reads the request id from.
+ * Names the response header that `fetchJSON` reads the request id from.
  *
  * The lookup is case-insensitive, so a header `x-request-id` is found as well.
  *
@@ -26,7 +26,7 @@ export const API_BASE = import.meta.env.VITE_API_URL || '/api/v1';
 export const REQUEST_ID_HEADER = 'X-Request-Id';
 
 /**
- * The shape of a list response that the client expects.
+ * Describes the shape of a list response that the client expects.
  *
  * - `data`: the rows of one response.
  *
@@ -42,7 +42,7 @@ export interface PaginatedResponse<T> {
 }
 
 /**
- * The error that `fetchJSON` throws for a response with a status outside 200 to 299.
+ * Carries a response with a status outside 200 to 299, thrown by `fetchJSON`.
  *
  * Fields: `status` is the HTTP status. `code` is the error code, or
  * `'UNKNOWN'`. `requestId` is the request id, or `null`. `message` is the text
@@ -88,7 +88,7 @@ export function requestIdOf(err: unknown): string | null {
   return err instanceof ApiError ? err.requestId : null;
 }
 
-/** The error body that `fetchJSON` looks for. */
+/** Describes the error body that `fetchJSON` looks for. */
 interface ApiErrorBody {
   error?: {
     code?: string;
