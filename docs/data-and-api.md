@@ -19,7 +19,7 @@ The server defines three routes. The client calls 9 more paths. Only the first t
 | `createRegistration`, `listRegistrations` in [`lib/api/registrations.ts`](../client/src/lib/api/registrations.ts) | `POST /registrations`, `GET /registrations` | None | No |
 | `getActivities`, `logActivity`, `deleteActivity`, `getImpactStats` in [`lib/api/activities.ts`](../client/src/lib/api/activities.ts) | `GET /activities`, `POST /activities`, `DELETE /activities/{id}`, `GET /activities/stats` | None | No |
 
-The paths in the lower rows start with `VITE_API_URL`, or `/api/v1` when that variable is unset. The server also defines `GET /api/v1/ping`, and no client code calls it. `computeImpactStats` is local. Only `ActivityLogForm` calls an `activities.ts` function: `logActivity`.
+The paths in the lower rows start with `VITE_API_URL`, or `/api/v1` when that variable is unset. The server also defines `GET /api/v1/ping`. `computeImpactStats` is local.
 
 [Architecture](architecture.md) explains the two layers.
 
@@ -55,7 +55,7 @@ Most pages show a fixed sentence and not the thrown message. Three places use th
 | --- | --- |
 | Any `GET` call | Nothing is written. The page shows its error state, and the journey in `sessionStorage` stays. |
 | `createRegistration` | The form shows an error and enables the button again. The page does not move to `/confirmation`. |
-| `logActivity` in `ActivityLogForm` | The form shows the error. `recordActivity` runs after the call succeeds, so a failed call leaves the streak in `localStorage` as it was. If `recordActivity` throws, the form shows that error although `logActivity` had succeeded. [`activities.ts`](../client/src/lib/api/activities.ts) states what the form cannot tell after a failed response. |
+| `logActivity` in `ActivityLogForm` | The form shows the error. `recordActivity` runs after the call succeeds, so a failed call leaves the streak in `localStorage` as it was. If `recordActivity` throws, the form shows that error although `logActivity` had succeeded. [`activities.ts`](../client/src/lib/api/activities.ts) states what remains unknown to the form after a failed response. |
 | `GET /api/v1/search` | The server writes nothing. |
 | ETL (extract, transform, load) jobs | See [Data pipeline](data-pipeline.md). |
 
