@@ -1,5 +1,5 @@
 /**
- * Query definition for `GET /api/v1/search`.
+ * Defines the query for `GET /api/v1/search`.
  *
  * `searchQueryOptions` reads the endpoint through `api` and `unwrap` of `api/client.ts`. The
  * `SearchResult` type comes from `schema.d.ts`, which `npm run gen:api` generates from the server
@@ -11,7 +11,7 @@ import { api, unwrap } from './client'
 import type { components } from './schema'
 
 /**
- * One location in the `results` array of the `SearchResponse` of `GET /api/v1/search`.
+ * Describes one location in the `results` array of the `SearchResponse` of `GET /api/v1/search`.
  *
  * Fields: `id` (an opaque string), `name`, `lat`, `lon`, `address`, `services`, `contact`,
  * `availability`, and `last_verified` (optional, a string or `null`).
@@ -19,11 +19,12 @@ import type { components } from './schema'
 export type SearchResult = components['schemas']['SearchResult']
 
 /**
- * TanStack Query options that load every location of `GET /api/v1/search`.
+ * Loads every location of `GET /api/v1/search`, as TanStack Query options.
  *
  * - `queryKey`: `['search']`.
  * - `staleTime`: 600 000 ms (10 minutes), which overrides the 60 000 ms default of `queryClient`.
- *   The server reads the ETL output on each request, so the data changes when the ETL runs.
+ *   The server reads the output of the extract, transform, load (ETL) pipeline on each request,
+ *   so the data changes when the ETL runs.
  * - `queryFn`: sends `GET /api/v1/search` with no parameters, and the response lists every location.
  *
  * `queryFn` steps:

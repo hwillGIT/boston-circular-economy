@@ -1,5 +1,5 @@
 /**
- * The TanStack Query `QueryClient` with the default options for the queries of `api/`.
+ * Exports the TanStack Query `QueryClient` with the default options for the queries of `api/`.
  *
  * Both defaults apply to a query that sets no value of its own. `searchQueryOptions` sets its own
  * `staleTime`, and the resolved value for that query is 600 000 ms.
@@ -9,7 +9,7 @@ import { QueryClient } from '@tanstack/react-query'
 import { ApiError } from './client'
 
 /**
- * The shared `QueryClient`.
+ * Sets the defaults below for every query of the client.
  *
  * - `staleTime`: 60 000 ms. Fetched data stays fresh for 60 seconds.
  * - `retry`: a function. `retry(failureCount, error)` is true when `failureCount` is below 1 and

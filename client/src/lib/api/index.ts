@@ -1,11 +1,11 @@
 /**
- * The public surface of the `fetch` layer in `lib/api/`.
+ * Re-exports the public surface of the `fetch` layer in `lib/api/`.
  *
  * @remarks
  * Each `export *` re-exports one sibling module, in this order:
  *
  * 1. `client`: `API_BASE`, `REQUEST_ID_HEADER`, `PaginatedResponse`, `ApiError`, `requestIdOf`,
- *    `fetchJSON` and `healthCheck`. The four modules below import `API_BASE` and `fetchJSON` from it.
+ *    `fetchJSON` and `healthCheck`.
  * 2. `locations`: `LocationFilters`, `getLocations`, `getAllLocations`, `getLocation`,
  *    `getNearbyLocations` and `geocodeZip`.
  * 3. `feedback`: `FeedbackKind`, `CreateFeedbackInput`, `FeedbackRecord` and `submitFeedback`.

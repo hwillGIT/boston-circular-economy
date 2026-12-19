@@ -1,5 +1,5 @@
 /**
- * Typed HTTP client for the FastAPI server, and the error that a failed response becomes.
+ * Exports the typed HTTP client for the FastAPI server, and the error that a failed response becomes.
  *
  * The module runs in this order:
  *
@@ -14,7 +14,7 @@ import createClient from 'openapi-fetch'
 import type { paths } from './schema'
 
 /**
- * The `openapi-fetch` client for the paths of `schema.d.ts`.
+ * Calls the paths of `schema.d.ts` through `openapi-fetch`.
  *
  * Base URL: the Vite variable `import.meta.env.VITE_API_BASE_URL`, or `''` when that value is
  * `undefined`. The module reads it once, when it loads. One trailing `/` is removed from the base.
@@ -35,7 +35,7 @@ export const api = createClient<paths>({
 })
 
 /**
- * The rejection that `unwrap` throws for a response with a status outside 200 to 299.
+ * Signals a response with a status outside 200 to 299, as the rejection that `unwrap` throws.
  *
  * - `status`: the HTTP status of the response.
  * - `body`: the parsed JSON of the response, or the response text when the text is not JSON.
