@@ -1,5 +1,5 @@
 /**
- * Weekly activity streak.
+ * Tracks the weekly activity streak.
  *
  * Counts the consecutive weeks in which the visitor logged an activity. The
  * record is one JSON value in `localStorage` under `bce_eco_streak`. A week is
@@ -11,14 +11,14 @@
  */
 
 /**
- * The stored streak record.
+ * Holds the stored streak record.
  */
 export interface StreakData {
   currentStreak: number;
   longestStreak: number;
-  /** A week string from `getCurrentWeek`, or `''` when no activity is recorded. */
+  /** Holds a week string from `getCurrentWeek`, or `''` before any activity. */
   lastActiveWeek: string;
-  /** Week strings in the order they were recorded, oldest first. */
+  /** Lists week strings in the order they were recorded, oldest first. */
   weeklyHistory: string[];
 }
 
@@ -142,7 +142,7 @@ export function getStreakData(): StreakData {
  *   1. {@link getStreakData} reads the stored record.
  *   2. {@link getCurrentWeek} gives the current week.
  *   3. When `lastActiveWeek` is already the current week, the call returns the
- *      stored record as read and leaves the store as it was, whatever its other
+ *      stored record as read. The store stays as it was, whatever its other
  *      fields hold.
  *   4. The streak continues or resets, by the rules above.
  *   5. `currentStreak` becomes its old value plus 1 when the streak continues,
@@ -165,10 +165,10 @@ export function getStreakData(): StreakData {
  *   missing count gives `NaN`. In the reset case `currentStreak` is the number
  *   1.
  *
- *   Count throw: a count throws a `TypeError` when JavaScript cannot turn it
- *   into a primitive value, as for an object with a non-function `toString` key
- *   or an array that holds one. An object without that key converts to text:
- *   `{}` adds as `'[object Object]1'` and reads as `NaN`. `currentStreak`
+ *   Count throw: a count that JavaScript cannot turn into a primitive value
+ *   throws a `TypeError`. Examples: an object with a non-function `toString`
+ *   key, or an array that holds one. An object without that key converts to
+ *   text: `{}` adds as `'[object Object]1'` and reads as `NaN`. `currentStreak`
  *   throws in the continue case, where the call reads it, and `longestStreak`
  *   throws in both cases.
  *
