@@ -55,7 +55,7 @@ Most pages show a fixed sentence and not the thrown message. Three places use th
 | --- | --- |
 | Any `GET` call | Nothing is written. The page shows its error state, and the journey in `sessionStorage` stays. |
 | `createRegistration` | The form shows an error and enables the button again. The page does not move to `/confirmation`. |
-| `logActivity` in `ActivityLogForm` | The form shows the error. `recordActivity` runs only after the call succeeds, so the streak in `localStorage` does not change. If `recordActivity` throws, the form shows that error although `logActivity` had succeeded. See [`streaks.ts`](../client/src/lib/streaks.ts). |
+| `logActivity` in `ActivityLogForm` | The form shows the error. `recordActivity` runs after the call succeeds, so a failed call leaves the streak in `localStorage` as it was. If `recordActivity` throws, the form shows that error although `logActivity` had succeeded. |
 | `GET /api/v1/search` | The server writes nothing. |
 | ETL (extract, transform, load) jobs | See [Data pipeline](data-pipeline.md). |
 
