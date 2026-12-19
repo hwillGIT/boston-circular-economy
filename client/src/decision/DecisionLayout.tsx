@@ -1,25 +1,91 @@
+/**
+ * The page shell of the decision flow.
+ *
+ * It renders a utility bar with a back button, an optional step-progress bar,
+ * and a `main` region that holds the page content. On mount it scrolls the
+ * window and moves focus to the page heading. A route change then starts at
+ * the heading or at a saved scroll position.
+ */
+
 import { useEffect, useRef, type ReactNode } from 'react';
 import './decision.css';
 
 
+/** One step of the flow. */
 export interface DecisionStep {
+  /** The key of the step, such as `'goal'` or `'items'`. */
   id: string;
+  /** The name that the progress text shows, such as `'Goal'`. */
   label: string;
 }
 
 
+/**
+ * The props of {@link DecisionLayout}.
+ *
+ * The progress bar shows when `currentStep` is set and `steps` holds at least
+ * one step. Its text reads `Step N of M`, with `: label` added when
+ * `steps[N - 1]` exists. Its width is N of M as a percentage, from 0 to 100.
+ * `aria-valuenow` holds N as given, so `0` and a number above M show as given.
+ */
 export interface DecisionLayoutProps {
+  /** The page content, rendered inside `main`. */
   children: ReactNode;
+  /** The number of the current step, counted from 1. */
   currentStep?: number;
+  /** The steps in order. Their count is M in `Step N of M`. */
   steps?: DecisionStep[];
+  /** The click handler of the back button. The button is disabled without it. */
   onBack?: () => void;
+  /** The text of the back button. Defaults to `'Back'`. */
   backLabel?: string;
+  /** Class names that follow `decision-main` on the `main` element, such as `decision-main--wide`. */
   mainClassName?: string;
-  /** Session-storage key holding a scroll Y to restore on mount (back-to-results, S10.1). */
+  /**
+   * A `sessionStorage` key that holds a scroll Y, as text. The layout reads
+   * the key once, at mount, scrolls the window to that Y, and removes the
+   * key. A page writes the key before it navigates away, so the return lands
+   * at the same place. `results.tsx` writes `results-scroll-y` this way.
+   */
   restoreScrollKey?: string;
 }
 
 
+/**
+ * Renders the shell of one decision page.
+ *
+ * @param props - See {@link DecisionLayoutProps}.
+ * @returns The `decision-shell` element: the utility bar, the progress bar
+ *   when its props are set, and `main` around `children`.
+ * @remarks The mount runs these steps in order, once. The mount reads
+ *   `restoreScrollKey` once, so a later change of the prop reaches none of
+ *   them.
+ *   1. Read the saved Y. When `restoreScrollKey` is set, the layout reads the
+ *      key from `sessionStorage` and then removes it. A value that `Number`
+ *      reads as a finite number, including `0` for `''` and a negative number,
+ *      is the scroll Y. A key that is absent or reads as `NaN` gives the top.
+ *      A throw from `getItem` or `removeItem` gives the top, and a throw from
+ *      `removeItem` leaves the key in storage.
+ *   2. Define `enterPage`. It scrolls the window to the saved Y, or to the top.
+ *      It then gives the first `h1` of `main` `tabIndex` -1 and focus, without
+ *      a scroll.
+ *   3. Schedule `enterPage` after two animation frames, and again 120 ms later.
+ *   4. Observe `main`. `enterPage` runs when a node is added to or removed
+ *      from `main`, until an `h1` has focus.
+ *
+ *   An unmount cancels the frames, the timer, and the observer.
+ *
+ * @example
+ * <DecisionLayout currentStep={2} steps={DECISION_STEPS}>
+ *   <h1>Items</h1>
+ * </DecisionLayout>
+ * // The progress text is 'Step 2 of 5: Items', the bar is 40% wide, and
+ * // aria-valuenow is 2. The h1 has tabIndex -1 and focus after two frames.
+ * // With the key 'results-scroll-y' holding '500' and the prop
+ * // restoreScrollKey="results-scroll-y", the window scrolls to
+ * // { left: 0, top: 500, behavior: 'auto' } at the second frame and again at
+ * // 120 ms, and the key is removed.
+ */
 export function DecisionLayout({
   children,
   currentStep,
@@ -40,11 +106,10 @@ export function DecisionLayout({
     let focusFrame = 0;
     let stabilizationTimer = 0;
     let headingObserver: MutationObserver | undefined;
-    // Back-to-results (S10.1): read the saved scroll Y once at mount,
-    // then clear the key — the 120ms stabilization re-run still sees
-    // the value in this closure, and a later fresh visit starts at
-    // the top. Clearing on unmount would be wrong: the unmount is
-    // the trip to the detail page, before the return reads the key.
+    // Mount step 1: read the saved scroll Y once, then clear the key. The
+    // 120 ms run of step 3 reads the value from this closure, and a later
+    // fresh visit starts at the top. The key stays in storage through the
+    // unmount, which is the trip to the detail page, so the return finds it.
     let savedY: number | null = null;
     if (restoreScrollKey) {
       try {
@@ -56,6 +121,10 @@ export function DecisionLayout({
         savedY = null;
       }
     }
+    // Mount step 2: define the entry action. It scrolls to the saved Y of
+    // step 1, then focuses the first `h1` without a scroll, so the focus call
+    // keeps the position that `scrollTo` set. Focus on the heading stops the
+    // observer of step 4.
     const enterPage = () => {
       window.scrollTo({ left: 0, top: savedY ?? 0, behavior: 'auto' });
       const heading = mainRef.current?.querySelector<HTMLHeadingElement>('h1');
@@ -64,6 +133,8 @@ export function DecisionLayout({
       heading.focus({ preventScroll: true });
       headingObserver?.disconnect();
     };
+    // Mount step 3: run the entry action after two animation frames, and once
+    // more 120 ms later.
     const routeFrame = window.requestAnimationFrame(() => {
       focusFrame = window.requestAnimationFrame(() => {
         enterPage();
@@ -72,12 +143,15 @@ export function DecisionLayout({
     });
 
 
+    // Mount step 4: run the entry action again when a node is added to or
+    // removed from `main`, so a heading that renders after mount gets focus.
     if (mainRef.current) {
       headingObserver = new MutationObserver(enterPage);
       headingObserver.observe(mainRef.current, { childList: true, subtree: true });
     }
 
 
+    // Unmount: cancel what steps 3 and 4 started.
     return () => {
       window.cancelAnimationFrame(routeFrame);
       window.cancelAnimationFrame(focusFrame);
