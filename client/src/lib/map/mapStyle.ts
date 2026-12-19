@@ -1,70 +1,72 @@
-/** The one tile-style URL and attribution for the map (S11.1, Epic
- * E11). Swapping tile sources changes this file only.
+/**
+ * Sets the tile style, attribution, and zoom ceiling of the map.
  *
- * Style: OpenFreeMap positron
- * (`https://tiles.openfreemap.org/styles/positron`), settled by the
- * S11.0 spike (`files/redesign/MAPLIBRE-TILE-SPIKE.md`): no key, no
- * account, no billing, commercial use allowed, terms verified against
- * OpenFreeMap's own pages Nov 24, 2026. Liberty
- * (`https://tiles.openfreemap.org/styles/liberty`) is the verified
- * alternate, one line away. Positron is the quieter background, so
+ * The style is OpenFreeMap `positron`, at
+ * `https://tiles.openfreemap.org/styles/positron`. OpenFreeMap serves it
+ * without a key or an account. Positron is a quiet background, so the
  * provider markers stand out on it.
  *
- * Pin only the stable style URL, never a dated tile path: the style
- * JSON resolves the current TileJSON and tile version itself (the
- * TileJSON points at a versioned path such as
- * `planet/20261122_124456_pt/{z}/{x}/{y}.pbf`, which changes with
- * each data build). Never a key here, ever (ADR-001: no key in the
- * client bundle).
+ * The URL names the stable style. The style JSON resolves the current
+ * TileJSON, and the TileJSON points at a tile path with a build date,
+ * `planet/<date>_<time>_pt/{z}/{x}/{y}.pbf`. The date changes with each
+ * data build.
  *
- * Attribution comes from the style's TileJSON and is rendered
- * automatically by MapLibre — the provider must not set attribution
- * to `false` and the gates check it is present and not clipped.
- * The TileJSON's own wording (live, sha d60d9c01…) reads
- * "OpenFreeMap © OpenMapTiles Data from OpenStreetMap" — no em
- * dash between "© OpenMapTiles" and "Data from" — so the rendered
- * attribution is missing it too (S12.2). The map therefore does
- * not take the TileJSON wording as-is: `correctMapAttribution`
- * below sets the `openmaptiles` source's attribution to
- * MAP_ATTRIBUTION_HTML, which keeps the TileJSON's links and adds
- * the dash. MapLibre's own loader gives a style-level attribution
- * priority over the TileJSON's (`loadTileJson` extends the TileJSON
- * with the style's source options), so the corrected wording is
- * what renders. The plain-text wording, for the record:
- * "OpenFreeMap © OpenMapTiles — Data from OpenStreetMap". */
+ * MapLibre renders the attribution from the TileJSON. The TileJSON wording
+ * is "OpenFreeMap © OpenMapTiles Data from OpenStreetMap", which omits
+ * the dash between "© OpenMapTiles" and "Data from".
+ * `correctMapAttribution` sets the `openmaptiles` source attribution to
+ * `MAP_ATTRIBUTION_HTML`, which keeps the TileJSON links and adds the
+ * dash. MapLibre extends the TileJSON with the style source options in
+ * `loadTileJson`, so the attribution of the style source is the one that
+ * renders.
+ */
 import type { TransformStyleFunction } from 'maplibre-gl';
 
+/** Points to the OpenFreeMap `positron` style document, which the map fetches. */
 export const MAP_STYLE_URL = 'https://tiles.openfreemap.org/styles/positron';
 
-/** Plain-text attribution wording from the live TileJSON, for tests
- * and for any surface that states the attribution in words. The map
- * itself renders the linked form from the TileJSON. */
+/** Gives `MAP_ATTRIBUTION_HTML` in plain text. */
 export const MAP_ATTRIBUTION_TEXT = 'OpenFreeMap © OpenMapTiles — Data from OpenStreetMap';
 
-/** The attribution the map actually renders (S12.2): the TileJSON's
- * linked wording with the em dash the TileJSON itself omits. The
- * links are the TileJSON's own — OpenFreeMap, © OpenMapTiles, and
- * the OpenStreetMap copyright page — so the ODbL attribution keeps
- * its links; only the dash is added. */
+/** Holds the attribution that the map renders: the TileJSON linked wording
+ * with an em dash before "Data from". The links are the TileJSON links
+ * to OpenFreeMap, © OpenMapTiles, and the OpenStreetMap copyright page. */
 export const MAP_ATTRIBUTION_HTML =
   '<a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> ' +
   '<a href="https://www.openmaptiles.org/" target="_blank">&copy; OpenMapTiles</a> — Data from ' +
   '<a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>';
 
-/** Style transform (S12.2): give the `openmaptiles` source the
- * corrected attribution before the style commits, so the map
- * renders the dash the TileJSON omits. Passed as the Map
- * constructor's `transformStyle` — it runs on the fetched style
- * document, before commit, on the first load and on every later
- * setStyle. A style with no `openmaptiles` source passes through
- * unchanged, so a future tile source that carries its own correct
- * attribution is never touched. */
+/**
+ * Sets the corrected attribution on the `openmaptiles` source of a style.
+ *
+ * Passed as the `transformStyle` option of the map. It runs on the fetched
+ * style document before the style commits, on the first load and on each
+ * later `setStyle`.
+ *
+ * @param _previous - The style that the map holds before the change.
+ * @param next - The fetched style document. The object stays unchanged.
+ * @returns A new style whose `openmaptiles` source has the attribution
+ *   `MAP_ATTRIBUTION_HTML`. Every other source and field is carried over.
+ *   A style with no `openmaptiles` source comes back as `next` itself, so
+ *   a source that has its own attribution keeps it.
+ *
+ * @example
+ * const style = { version: 8, sources: { openmaptiles: { type: 'vector', attribution: 'old' } }, layers: [] };
+ * correctMapAttribution(undefined, style).sources.openmaptiles.attribution === MAP_ATTRIBUTION_HTML; // true
+ * style.sources.openmaptiles.attribution; // 'old'
+ * const bare = { version: 8, sources: { x: { type: 'raster' } }, layers: [] };
+ * correctMapAttribution(undefined, bare) === bare; // true
+ */
 export const correctMapAttribution: TransformStyleFunction = (
   _previous,
   next,
 ) => {
+  // Step 1: find the source that carries the OpenMapTiles attribution.
   const source = next.sources['openmaptiles'];
+  // Step 2: a style without it needs no change, and `next` returns.
   if (!source) return next;
+  // Step 3: copy the style and the sources, and replace the attribution
+  // of the one source.
   return {
     ...next,
     sources: {
@@ -77,15 +79,14 @@ export const correctMapAttribution: TransformStyleFunction = (
   };
 };
 
-/** The TileJSON maxzoom is 14 (S11.0 spike): no tiles are served
- * above 14 — z15+ tile requests return 200 with 0 bytes. The map
- * itself may still zoom past 14, to 16: above 14 MapLibre overzooms
- * the z14 vectors, re-rendering the same geometry at larger scale,
- * and labels and lines stay sharp because they are drawn from vector
- * data, not stretched pixels. That overzoom is what the plan's
- * cluster rule needs (clustering stops at zoom 15, every provider
- * its own button) and what MapView's fly-to-16 for a picked provider
- * needs — capping the map at 14 would break both. Provisional
- * (S11.2), revisable: the spike established overzoom is normal
- * MapLibre behaviour with vector tiles. */
+/**
+ * Caps the map zoom at 16.
+ *
+ * The TileJSON `maxzoom` is 14, and a request for a zoom 15 tile returns
+ * status 200 with an empty body. Above 14, MapLibre overzooms the zoom 14
+ * vector tiles. It redraws the same geometry at a larger scale, and labels
+ * and lines stay sharp. Providers merge into clusters up to zoom 14
+ * (`CLUSTER_MAX_ZOOM` of the provider), so zoom 15 and 16 give each
+ * provider its own button. Both levels depend on the overzoom.
+ */
 export const MAP_MAX_ZOOM = 16;
