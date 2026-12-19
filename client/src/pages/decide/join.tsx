@@ -4,30 +4,23 @@ import { DecisionLayout } from '../../decision';
 import { getLocations } from '../../lib/api/locations';
 
 /**
- * #87 alias route: `/decide/join` lists the ways to take part
- * (S5.3) — volunteer, host, offer a skill — and leads somewhere
- * real for each one, not a dead end.
+ * Route `/decide/join`. Lists four ways to take part. The ways are volunteer, host a repair event,
+ * offer a skill, and donate an item.
  *
- * Join data check (iteration 26, Nov 20, 2026): the preview data
- * holds no join data at all. The services table lists five
- * activities only (donation_drop 55, donation_pick 31, resale_buy
- * 58, renting 3, repair_paid 151) — no volunteer, host, or skill
- * activity, no events table, zero registrations, and no location
- * name mentions volunteer, clinic, Fixit, host, skill, or repair
- * cafe. The Figma Fixit Clinic is design content only (S6.1, the
- * events source, is still to do), so no clinic is presented here
- * as a real event. The page therefore states the gap in plain
- * words for the three ways with no data, and gives the nearest
- * real action for each: browse the providers near you and contact
- * one to ask. The one way the data does support — donating an
- * item — is listed with a live count from the locations API and
- * links to the reuse path, which shows donation options.
+ * @remarks
+ * Steps in the order the page runs them:
  *
- * The count is fetched live (limit 1, meta.total only) so the
- * number stays true if the data changes; if the fetch fails the
- * row still reads true without a number and the links still work.
- * There is no goal in the journey here and this page starts no
- * flow of its own. No account is needed for any link on it.
+ * 1. `JoinPage` starts with `donationCount` as `null`.
+ * 2. After the first render, an effect requests one location with the activity `donation_drop`.
+ *    `limit: 1` keeps the response small, because the page reads only `meta.total`.
+ * 3. A successful response stores `meta.total` in `donationCount`. A failed response keeps it `null`.
+ * 4. The donate row reads `The app lists N donation drop-off points.` when `donationCount` is a
+ *    number. Otherwise it reads `Donation drop-off points are listed in the app.`.
+ * 5. The donate row links to `/decide/reuse` with `goal=reuse`. The volunteer, host, and skill rows
+ *    state that the app lists no such offers and name the nearest step: contact a provider.
+ * 6. The page links to `/decide` and to `/explore`. Back navigates to `/decide`.
+ *
+ * The count comes from the locations API on each mount, so the sentence follows the data.
  */
 export const Route = createFileRoute('/decide/join')({
   component: JoinPage,
@@ -37,6 +30,8 @@ function JoinPage() {
   const navigate = useNavigate();
   const [donationCount, setDonationCount] = useState<number | null>(null);
 
+  // Steps 2 and 3. `live` turns false in the cleanup, so a response that arrives after the
+  // page unmounts leaves the state unchanged.
   useEffect(() => {
     let live = true;
     void getLocations({ limit: 1, activity: 'donation_drop' })
@@ -44,14 +39,14 @@ function JoinPage() {
         if (live) setDonationCount(meta.total);
       })
       .catch(() => {
-        // The count is a nicety, not the page: a failed fetch leaves
-        // the row without a number and the links still work.
+        // Step 3: `donationCount` stays `null`, so step 4 reads the row without a number.
       });
     return () => {
       live = false;
     };
   }, []);
 
+  // Steps 4 to 6: render the intro, the four rows, and the two action links.
   return (
     <DecisionLayout onBack={() => void navigate({ to: '/decide' })}>
       <p className="decision-kicker">Take part</p>

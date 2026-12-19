@@ -7,32 +7,26 @@ import {
 } from '../../decision';
 
 /**
- * #87 alias route: `/decide/reuse` starts the reuse journey — the
- * decide flow with the goal pre-set to reuse. It renders the items
- * step (the item question), the same shared component as
- * `/decision/items` and `/decide/service-type`, with the goal already
- * set, so a shared link opens with the reuse goal in place.
+ * Route `/decide/reuse`. Opens the decide flow with the goal set to `reuse` and renders the items step.
  *
- * The page defines the goal: `beforeLoad` hydrates from the URL and
- * then sets the goal to reuse whatever the stored journey or the link
- * said, so a bare `/decide/reuse` link, a link carrying another goal,
- * and a visitor with a stored repair journey all start reuse. The
- * items step syncs the goal into the URL on the first item change, so
- * the link a visitor copies from here names the goal.
+ * @remarks
+ * Steps in the order the route runs them:
  *
- * Continue leads to the recommendation step (`/decision/recommendation`,
- * which has no alias) and on through preferences and travel — the
- * five-step flow, minus the goal question this page has already
- * answered. The alias flow's repair page is not used here: it asks
- * "How do you want to repair it?", a repair-only question. The reuse
- * journey itself (results variants, reuse-specific steps) is S5.1 —
- * this story only opens its door. Back returns to `/decide`; Back from
- * the recommendation step returns to `/decision/items`, not here, which
- * is the cost of continuing down the five-step flow.
+ * 1. `validateSearch` parses the URL query with `parseDecisionSearchParams`.
+ * 2. `beforeLoad` merges the valid query values into the stored journey with `hydrateJourneyFromSearch`.
+ * 3. `beforeLoad` sets the goal to `reuse`. The set replaces a goal from the link or from the stored
+ *    journey, so every visit to this path starts a reuse journey.
+ * 4. `ReusePage` renders `ItemsStep`, the same component as `/decision/items`, with a lead-in paragraph.
+ * 5. On an item type change, an add, or a remove, `ItemsStep` writes the journey to the URL with a
+ *    replace navigation. The copied link then carries `goal=reuse`.
+ * 6. Continue navigates to `/decision/recommendation`, and the five-step flow follows through
+ *    preferences and travel. The goal question is already answered.
+ * 7. Back navigates to `/decide`. Back from the recommendation step navigates to `/decision/items`.
  */
 export const Route = createFileRoute('/decide/reuse')({
   validateSearch: (search) => parseDecisionSearchParams(search),
   beforeLoad: ({ search }) => {
+    // Steps 2 and 3: hydrate first, then set the goal, so the set wins over the hydrated value.
     hydrateJourneyFromSearch(search);
     updateJourneyState({ goal: 'reuse' });
   },
@@ -40,6 +34,8 @@ export const Route = createFileRoute('/decide/reuse')({
 });
 
 function ReusePage() {
+  // Step 4: `guardGoalTo` and `guardCarriesSearch` send a journey without a goal to `/decide`
+  // with its search parameters. Step 3 stores the goal before this render.
   return (
     <ItemsStep
       routes={{

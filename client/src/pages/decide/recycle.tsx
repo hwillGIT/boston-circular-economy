@@ -7,36 +7,29 @@ import {
 } from '../../decision';
 
 /**
- * #87 alias route: `/decide/recycle` starts the recycle journey — the
- * decide flow with the goal pre-set to recycle. It renders the items
- * step (the item question), the same shared component as
- * `/decision/items` and `/decide/service-type`, with the goal already
- * set, so a shared link opens with the recycle goal in place.
+ * Route `/decide/recycle`. Opens the decide flow with the goal set to `recycle` and renders the items step.
  *
- * The page defines the goal: `beforeLoad` hydrates from the URL and
- * then sets the goal to recycle whatever the stored journey or the link
- * said, so a bare `/decide/recycle` link, a link carrying another goal,
- * and a visitor with a stored repair journey all start recycle. The
- * items step syncs the goal into the URL on the first item change, so
- * the link a visitor copies from here names the goal.
+ * @remarks
+ * Steps in the order the route runs them:
  *
- * Continue leads to the recommendation step (`/decision/recommendation`,
- * which has no alias) and on through preferences and travel — the
- * five-step flow, minus the goal question this page has already
- * answered. The alias flow's repair page is not used here: it asks
- * "How do you want to repair it?", a repair-only question. Travel
- * sends a recycle journey to `/results`, not `/search`, because the
- * #75 contract has no recycle service-type (the S1.1 rule, unchanged).
- * S5.2 built the recycle results side: the preview data holds no
- * recycling providers, so `/results` states the gap in plain words
- * and offers repair or reuse for the same items. Back returns to
- * `/decide`; Back from the recommendation step returns to
- * `/decision/items`, not here, which is the cost of continuing down
- * the five-step flow.
+ * 1. `validateSearch` parses the URL query with `parseDecisionSearchParams`.
+ * 2. `beforeLoad` merges the valid query values into the stored journey with `hydrateJourneyFromSearch`.
+ * 3. `beforeLoad` sets the goal to `recycle`. The set replaces a goal from the link or from the stored
+ *    journey, so every visit to this path starts a recycle journey.
+ * 4. `RecyclePage` renders `ItemsStep`, the same component as `/decision/items`, with a lead-in paragraph.
+ * 5. On an item type change, an add, or a remove, `ItemsStep` writes the journey to the URL with a
+ *    replace navigation. The copied link then carries `goal=recycle`.
+ * 6. Continue navigates to `/decision/recommendation`, and the flow follows through preferences and
+ *    travel.
+ * 7. Travel navigates a recycle journey to `/results`. The `/search` contract has no recycle
+ *    service type, so `travel.tsx` routes the goal `recycle` to `/results` for every location input.
+ * 8. `/results` renders `RecycleCoverage` for the goal `recycle`.
+ * 9. Back navigates to `/decide`. Back from the recommendation step navigates to `/decision/items`.
  */
 export const Route = createFileRoute('/decide/recycle')({
   validateSearch: (search) => parseDecisionSearchParams(search),
   beforeLoad: ({ search }) => {
+    // Steps 2 and 3: hydrate first, then set the goal, so the set wins over the hydrated value.
     hydrateJourneyFromSearch(search);
     updateJourneyState({ goal: 'recycle' });
   },
@@ -44,6 +37,8 @@ export const Route = createFileRoute('/decide/recycle')({
 });
 
 function RecyclePage() {
+  // Step 4: `guardGoalTo` and `guardCarriesSearch` send a journey without a goal to `/decide`
+  // with its search parameters. Step 3 stores the goal before this render.
   return (
     <ItemsStep
       routes={{
