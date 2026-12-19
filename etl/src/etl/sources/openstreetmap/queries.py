@@ -6,7 +6,11 @@
 
     Each entry is one query, so one Overpass request.
     A place can match more than one query.
-"""
+
+    Example:
+        >>> len(OPENSTREETMAP_QUERY_ARGS)
+        7
+    """
 from etl.dtos import QueryArgs
 
 from etl.sources.openstreetmap.item_queries import ITEM_QUERY_ARGS
