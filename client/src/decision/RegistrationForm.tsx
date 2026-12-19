@@ -23,11 +23,11 @@ import './decision.css';
  *
  * @example
  * isPlausibleContact('+1 617 555 0100'); // true
- * isPlausibleContact('denise@example.org'); // true
+ * isPlausibleContact('visitor@example.org'); // true
  * isPlausibleContact('abc1234567'); // true
  * isPlausibleContact('a@b..'); // true
  * isPlausibleContact('call me'); // false
- * isPlausibleContact('denise@example.'); // false
+ * isPlausibleContact('visitor@example.'); // false
  * isPlausibleContact('@x.y'); // false
  * isPlausibleContact('123456'); // false
  */
@@ -71,9 +71,9 @@ export interface RegistrationErrors {
  * @remarks The form sends the request only when the result is `{}`.
  *
  * @example
- * validateRegistrationInput('Denise', '617-555-0100'); // {}
+ * validateRegistrationInput('Visitor', '617-555-0100'); // {}
  * validateRegistrationInput('  ', '617-555-0100'); // { name: 'Enter your name.' }
- * validateRegistrationInput('Denise', 'call me');
+ * validateRegistrationInput('Visitor', 'call me');
  * // { contact: 'Enter a phone number or an email address.' }
  * validateRegistrationInput('', '');
  * // { name: 'Enter your name.', contact: 'Enter a phone number or an email address.' }
