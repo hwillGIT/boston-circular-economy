@@ -1,31 +1,100 @@
+/**
+ * Renders a titled list of result cards for one group of options. Each card shows the name of an
+ * option with an optional type, summary and facts, and offers a button that opens the option.
+ *
+ * `selectedId` marks the picked card. `onHighlight` adds list and map sync: a click on the card and a
+ * second button each pick an option without leaving the page.
+ */
+
 import './decision.css';
 
+/** Holds one fact line of a result card, shown as a list item. */
 export interface ResultFact {
+  /** Fills the list item. */
   label: string;
 }
 
+/** Holds the data of one result card. The page builds it from its own option type. */
 export interface DecisionResult {
+  /**
+   * Identifies the result. It is the React key, the `data-result-id` of the card, and the value that
+   * `selectedId` is compared with. The comparison is strict, so `7` and `'7'` are different ids.
+   */
   id: string | number;
+  /** Titles the card, in the `h3`. The card always renders it. It is also the hidden text of each button. */
   name: string;
+  /** Sets the label above the title. It renders when truthy. */
   type?: string;
+  /** Sets the paragraph under the title. It renders when truthy. */
   summary?: string;
+  /** Lists items under the summary, in array order. The list renders when the array has one item or more. */
   facts?: ResultFact[];
 }
 
 export interface ResultCardsProps {
+  /** Lists the cards, rendered in array order. An empty array renders the heading and an empty list. */
   results: DecisionResult[];
+  /** Names the section, as the text of its `h2`. Defaults to `Options`. */
   heading?: string;
+  /**
+   * Sets the `id` of the `h2`, which the section names through `aria-labelledby`. Defaults to
+   * `decision-results-heading`. Two lists on one page need two different values.
+   */
   headingId?: string;
+  /** Fires with the result when a visitor clicks the details button. */
   onSelect: (result: DecisionResult) => void;
+  /** Labels the details button. Defaults to `View details`. */
   selectLabel?: string;
-  // S4.4: list–map sync. `selectedId` marks the picked card; `onHighlight`
-  // picks a card without leaving the page (card click or "Show on map").
-  // Pages that do not pass it keep the old behaviour: cards only navigate.
+  /**
+   * Holds the `id` of the picked result. The card with an equal `id` gets the `is-selected` class and
+   * `aria-current="true"`. An absent value marks no card.
+   */
   selectedId?: string | number;
+  /**
+   * Switches on list and map sync. When present, a click on a card fires it with the result, and each
+   * card gets a second button, `highlightLabel`, that fires it too. Both keep the visitor on the page.
+   * When absent, the details button is the only action of a card.
+   */
   onHighlight?: (result: DecisionResult) => void;
+  /** Labels the pick button. It shows only with `onHighlight`. Defaults to `Show on map`. */
   highlightLabel?: string;
 }
 
+/**
+ * Renders the section, the heading, and one card for each result.
+ *
+ * @remarks
+ * The body runs in these steps:
+ * 1. Fill each prop default.
+ * 2. Render the `section` and the `h2` that names it.
+ * 3. Render one `article` for each result, in array order.
+ * 4. For each card, test `selectedId` against the result, which sets the class and `aria-current` of step 5.
+ * 5. Set the attributes of the `article`, and attach the click handler when `onHighlight` exists.
+ * 6. Render the type, title, summary and facts.
+ * 7. Render the buttons: two with `onHighlight`, one without it.
+ *
+ * @example
+ * // Inputs: results Alpha (id 'a', with facts), Beta (id 7) and Gamma (id 'c').
+ * // `selectedId` is 7.
+ * // With `onHighlight`, Beta renders as `result-card is-selected result-card--clickable` with
+ * // `aria-current="true"`. Alpha and Gamma carry `result-card result-card--clickable`.
+ * // A click on the Alpha card calls onHighlight(Alpha). The "Show on map" button of Alpha calls
+ * // onHighlight(Alpha). The "View details" button calls onSelect(Alpha). Each click stops at
+ * // its button, so each button fires one callback.
+ * // Without `onHighlight`, each card has one "View details" button and the card itself has no click handler.
+ * <ResultCards
+ *   heading="Free options"
+ *   headingId="free-options-heading"
+ *   results={[
+ *     { id: 'a', name: 'Alpha Repair', type: 'Repair shop', summary: '1 Main St', facts: [{ label: 'Free' }] },
+ *     { id: 7, name: 'Beta' },
+ *     { id: 'c', name: 'Gamma' },
+ *   ]}
+ *   selectedId={7}
+ *   onHighlight={(result) => setPicked(result.id)}
+ *   onSelect={(result) => openOption(result.id)}
+ * />
+ */
 export function ResultCards({
   results,
   heading = 'Options',
@@ -36,6 +105,8 @@ export function ResultCards({
   onHighlight,
   highlightLabel = 'Show on map',
 }: ResultCardsProps) {
+  // Steps 2 and 3: the section names itself through the `h2` of step 2, and the `div` holds the
+  // cards of step 3.
   return (
     <section aria-labelledby={headingId}>
       <h2 className="decision-section-heading" id={headingId}>
@@ -43,14 +114,16 @@ export function ResultCards({
       </h2>
       <div className="result-list">
         {results.map((result) => {
+          // Step 4: the one test that step 5 reads twice. Strict equality matches a number only to a number.
           const isSelected = selectedId !== undefined && result.id === selectedId;
           return (
+            // Step 5: the card. The class adds `is-selected` for the picked card and `result-card--clickable`
+            // when a click on the card fires `onHighlight`, which the `onClick` below attaches.
             <article
               className={`result-card${isSelected ? ' is-selected' : ''}${onHighlight ? ' result-card--clickable' : ''}`}
               data-result-id={result.id}
-              // Script-focusable only (tabIndex -1): a marker pick or
-              // a cluster at maximum zoom moves focus to this row
-              // (plan §7), without adding 100 rows to the Tab order.
+              // A page finds the card by `data-result-id` and calls `focus()` after a map marker pick.
+              // The value -1 allows that script focus and keeps the card out of the Tab order.
               tabIndex={-1}
               aria-current={isSelected ? true : undefined}
               key={result.id}
@@ -74,6 +147,7 @@ export function ResultCards({
                 <div className="result-card__actions">
                   <button
                     className="decision-button decision-button--secondary result-card__action"
+                    // Step 7: stop the click at the button, so the card handler of step 5 stays idle.
                     onClick={(event) => {
                       event.stopPropagation();
                       onHighlight(result);
@@ -96,6 +170,7 @@ export function ResultCards({
                   </button>
                 </div>
               ) : (
+                // Without `onHighlight` the card has no click handler, so this button calls `onSelect` directly.
                 <button
                   className="decision-button decision-button--secondary result-card__action"
                   onClick={() => onSelect(result)}
