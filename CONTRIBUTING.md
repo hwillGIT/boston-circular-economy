@@ -87,7 +87,7 @@ Please also communicate conversations you had with other organizations relevant 
 
 Document software decisions in implementation details, code-discussion summaries, GitHub PRs, or tickets. Document product resources and research in the [Google Drive](https://drive.google.com/drive/folders/0AOq9AjRQulY0Uk9PVA).
 
-Contracts live in the code, as TSDoc on the function or component, and are reviewed there. A separate per-file doc holds only a fact that spans files. Such a doc is supplemental and sits outside the review count.
+Contracts live in the code, as TSDoc on the function or component, and are reviewed there. A separate per-file doc holds only a fact that spans files.
 
 ## Prototyping
 
