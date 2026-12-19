@@ -15,39 +15,38 @@ import {
 import { DECISION_STEPS } from './steps';
 
 /**
- * The routes of the items step. One step serves the five-step flow and the alias routes, so each
- * route is a prop.
+ * One step serves the five-step flow and the alias routes, so each route is a prop.
  */
 export interface ItemsStepRoutes {
-  /** The path of the page that renders the step. Item edits replace this URL with the journey params. */
+  /** Names the page that renders the step. Item edits replace this URL with the journey params. */
   self: '/decision/items' | '/decide/service-type' | '/decide/reuse' | '/decide/recycle';
-  /** The path that Continue opens, with the journey params. */
+  /** Names the path that Continue opens, with the journey params. */
   next: '/decision/recommendation' | '/decide/repair';
-  /** The path that the back link opens, with the journey params. */
+  /** Names the path that the back link opens, with the journey params. */
   back: '/decision/goal' | '/decide';
-  /** The path that a visitor with no goal is sent to. */
+  /** Sends a visitor with no goal to this path. */
   guardGoalTo: '/decision/goal' | '/decide';
   /** `true` sends the journey params to `guardGoalTo`. `false` sends a bare redirect. */
   guardCarriesSearch: boolean;
 }
 
 /**
- * The condition and intent fields of the alias page. The page owns both values and passes them down
- * with their change handlers, so the step only renders them.
+ * Carries the condition and intent fields of the alias page. The page owns both values and passes
+ * them down with their change handlers, so the step only renders them.
  */
 export interface ServiceTypeFields {
-  /** The chosen condition. No card is selected when absent. */
+  /** Selects the card of this condition. Absent leaves every card unselected. */
   condition?: ItemCondition;
-  /** The chosen intent. No card is selected when absent. */
+  /** Selects the card of this intent. Absent leaves every card unselected. */
   intent?: ItemIntent;
-  /** Called with the condition of the card the visitor picks. */
+  /** Receives the condition of the card the visitor picks. */
   onConditionChange: (value: ItemCondition) => void;
-  /** Called with the intent of the card the visitor picks. */
+  /** Receives the intent of the card the visitor picks. */
   onIntentChange: (value: ItemIntent) => void;
 }
 
 /**
- * The props of `ItemsStep`, and what the step renders in each state.
+ * Configures `ItemsStep`, and states what the step renders in each state.
  *
  * Rendered states:
  * - Idle: the title, one editor for each item, an add button, and a sticky Continue button.
@@ -56,28 +55,28 @@ export interface ServiceTypeFields {
  * - After a Continue with a missing item type: an alert summary, and `aria-invalid` on each select that is empty.
  */
 export interface ItemsStepProps {
-  /** The routes of this page. */
+  /** Names the routes of this page. */
   routes: ItemsStepRoutes;
-  /** The condition and intent fields. The step renders the fields only when the prop is present. */
+  /** Supplies the condition and intent fields. The step renders the fields only when the prop is present. */
   serviceTypeFields?: ServiceTypeFields;
-  /** One line that names the journey the page starts, shown above the item question. */
+  /** Names the journey the page starts, in one line above the item question. */
   leadIn?: string;
 }
 
-/** The condition choices of the alias page. Each `id` is an `ItemCondition`. */
+/** Lists the condition choices of the alias page. Each `id` is an `ItemCondition`. */
 const CONDITIONS = [
   { id: 'working', label: 'Still works', description: 'The item works, or mostly works.' },
   { id: 'broken', label: 'Broken or not working', description: 'The item does not work.' },
 ];
 
-/** The intent choices of the alias page. Each `id` is an `ItemIntent`. */
+/** Lists the intent choices of the alias page. Each `id` is an `ItemIntent`. */
 const INTENTS = [
   { id: 'keep', label: 'Keep using it', description: 'You want to keep the item in use.' },
   { id: 'pass-on', label: 'Pass it on', description: 'You want the item to go to someone else.' },
 ];
 
 /**
- * The item types of the select. `itemCategory` maps each type to a category, and `Other item` maps
+ * Lists the item types of the select. `itemCategory` maps each type to a category, and `Other item` maps
  * to none.
  */
 const ITEM_TYPES = [

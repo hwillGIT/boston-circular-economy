@@ -2,19 +2,19 @@ import { useEffect, type ReactNode } from 'react';
 import './StickyActionBar.css';
 
 /**
- * The props of `StickyActionBar`, and what the bar renders in each state.
+ * Configures `StickyActionBar`, and states what the bar renders in each state.
  *
  * Rendered states:
  * - Live action: a fixed region at the bottom of the viewport that holds `children`.
  * - Disabled action: the same region with a status line above `children`, which shows `disabledReason`.
  */
 export interface StickyActionBarProps {
-  /** The one primary action, a button or a link. It fills the width of the bar. */
+  /** Holds the one primary action, a button or a link. It fills the width of the bar. */
   children: ReactNode;
-  /** The accessible name of the bar region, such as `Continue`. */
+  /** Names the bar region for assistive technology, such as `Continue`. */
   ariaLabel?: string;
   /**
-   * The reason the action is disabled, in plain words. The status line shows it while the value is a
+   * States why the action is disabled, in plain words. The status line shows it while the value is a
    * non-empty string, and `undefined` or `''` renders no line.
    */
   disabledReason?: string;
@@ -49,7 +49,7 @@ export function StickyActionBar({ children, ariaLabel, disabledReason }: StickyA
     };
   }, []);
 
-  // Step 2.
+  // Step 2: render the region, the status line, and the inner row.
   return (
     <div className="sticky-action-bar" role="region" aria-label={ariaLabel}>
       {disabledReason !== undefined && disabledReason !== '' && (

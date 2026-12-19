@@ -30,7 +30,7 @@ import { updateJourneyState, useJourneyState } from './journeyState';
  * such options give the notes, counted rows, and no buttons.
  */
 export function RecycleCoverage({ options }: { options: RepairOption[] }) {
-  // Step 1.
+  // Step 1: read the journey and the router `navigate` function.
   const journey = useJourneyState();
   const navigate = useNavigate();
   // Step 2: the rows feed the list of step 5.

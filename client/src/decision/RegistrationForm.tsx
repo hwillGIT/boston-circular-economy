@@ -1,5 +1,5 @@
 /**
- * The registration request form for one provider, and the two checks that gate it.
+ * Renders the registration request form for one provider, and the two checks that gate it.
  *
  * The form turns a visitor name and contact into one registration on the server. It then opens the
  * confirmation page for that registration. The provider confirms a registration by phone, so the
@@ -45,17 +45,17 @@ export function isPlausibleContact(value: string): boolean {
     if (domain.includes('.') && domain.indexOf('.') > 0 && domain.indexOf('.') < domain.length - 1)
       return true;
   }
-  // Step 4: neither test passed.
+  // Step 4: both tests failed.
   return false;
 }
 
 /**
- * The field messages of the registration form. A key exists only for a field that failed.
+ * Holds the field messages of the registration form. A key exists only for a field that failed.
  */
 export interface RegistrationErrors {
-  /** The message for the name field. */
+  /** Explains a failed name field. */
   name?: string;
-  /** The message for the contact field. */
+  /** Explains a failed contact field. */
   contact?: string;
 }
 
@@ -92,7 +92,7 @@ export function validateRegistrationInput(name: string, contact: string): Regist
 }
 
 /**
- * The props of `RegistrationForm`, and what the form renders in each state.
+ * Configures `RegistrationForm`, and states what the form renders in each state.
  *
  * Rendered states:
  * - Idle: a heading, an intro sentence that names the provider, a name field, a contact field, and an
@@ -103,9 +103,10 @@ export function validateRegistrationInput(name: string, contact: string): Regist
  * - Recorded: the browser moves to the confirmation page, which shows the registration.
  */
 export interface RegistrationFormProps {
-  /** The provider id. It is sent as `location_id` and put in the confirmation URL as `location`. */
+  /** Identifies the provider. It is sent as `location_id` and put in the confirmation URL as
+   * `location`. */
   locationId: number;
-  /** The provider name, shown in the intro sentence. */
+  /** Names the provider in the intro sentence. */
   providerName: string;
 }
 
@@ -148,15 +149,15 @@ export function RegistrationForm({ locationId, providerName }: RegistrationFormP
   const [submitError, setSubmitError] = useState('');
 
   async function handleSubmit(event: FormEvent) {
-    // Step 1.
+    // Step 1: stop the browser form submit.
     event.preventDefault();
     // Step 2: the result feeds the render and the check in step 3.
     const fieldErrors = validateRegistrationInput(name, contact);
     setErrors(fieldErrors);
     setSubmitError('');
-    // Step 3.
+    // Step 3: return when any field message exists.
     if (Object.keys(fieldErrors).length > 0) return;
-    // Step 4.
+    // Step 4: set the sending flag.
     setSubmitting(true);
     try {
       // Step 5: the request carries the trimmed values.
@@ -171,12 +172,12 @@ export function RegistrationForm({ locationId, providerName }: RegistrationFormP
         search: { registration: registration.id, location: locationId },
       });
     } catch {
-      // Step 7.
+      // Step 7: show one fixed sentence.
       setSubmitError(
         'Your request could not be recorded. Check your connection and try again.',
       );
     } finally {
-      // Step 8.
+      // Step 8: clear the sending flag.
       setSubmitting(false);
     }
   }

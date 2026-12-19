@@ -13,43 +13,43 @@ import {
 import { DECISION_STEPS } from './steps';
 
 /**
- * The routes of the preferences step. One step serves the five-step flow and the repair alias, so
- * each route is a prop.
+ * One step serves the five-step flow and the repair alias, so each route is a prop.
  */
 export interface PreferencesStepRoutes {
-  /** The path of the page that renders the step. A priority choice replaces this URL with the journey params. */
+  /** Names the page that renders the step. A priority choice replaces this URL with the journey params. */
   self: '/decision/preferences' | '/decide/repair';
-  /** The path that Continue opens, with the journey params. */
+  /** Names the path that Continue opens, with the journey params. */
   next: '/decision/travel';
-  /** The path that the back link opens. The alias skips the recommendation step. */
+  /** Names the path that the back link opens. The alias skips the recommendation step. */
   back: '/decision/recommendation' | '/decide/service-type';
-  /** The path that a visitor with no goal is sent to. */
+  /** Sends a visitor with no goal to this path. */
   guardGoalTo: '/decision/goal' | '/decide';
-  /** The path that a visitor with a goal and no items is sent to. */
+  /** Sends a visitor with a goal and no items to this path. */
   guardItemsTo: '/decision/items' | '/decide/service-type';
 }
 
 /**
- * The three repair questions of the alias page. The page owns all three values, including the
- * priority, and passes them down with their change handlers. The step only renders them.
+ * Carries the three repair questions of the alias page. The page owns all three values,
+ * including the priority, and passes them down with their change handlers. The step only
+ * renders them.
  */
 export interface RepairFields {
-  /** The chosen repair mode. No card is selected when absent. */
+  /** Selects the card of this repair mode. Absent leaves every card unselected. */
   repairMode?: RepairMode;
-  /** Called with the repair mode of the card the visitor picks. */
+  /** Receives the repair mode of the card the visitor picks. */
   onRepairModeChange: (value: RepairMode) => void;
-  /** The chosen priority. It replaces the local priority of the step. */
+  /** Replaces the local priority of the step. */
   priority?: DecisionPriority;
-  /** Called with the priority of the card the visitor picks. */
+  /** Receives the priority of the card the visitor picks. */
   onPriorityChange: (value: DecisionPriority) => void;
-  /** The chosen distance in miles. The select shows `Choose a distance` when absent. */
+  /** Sets the chosen distance in miles. The select shows `Choose a distance` when absent. */
   willingDistance?: number;
-  /** Called with a distance from `WILLING_DISTANCES`. An unselected option calls nothing. */
+  /** Receives a distance from `WILLING_DISTANCES`. Only a selected option calls it. */
   onWillingDistanceChange: (value: number) => void;
 }
 
 /**
- * The props of `PreferencesStep`, and what the step renders in each state.
+ * Configures `PreferencesStep`, and states what the step renders in each state.
  *
  * Rendered states:
  * - Five-step flow: the title, the priority choice, and a sticky Continue button.
@@ -58,13 +58,13 @@ export interface RepairFields {
  * - After a Continue with no priority: an alert summary.
  */
 export interface PreferencesStepProps {
-  /** The routes of this page. */
+  /** Names the routes of this page. */
   routes: PreferencesStepRoutes;
-  /** The three repair questions. The step renders them only when the prop is present. */
+  /** Supplies the three repair questions. The step renders them only when the prop is present. */
   repairFields?: RepairFields;
 }
 
-/** The priority choices. Each `id` is a `DecisionPriority`. */
+/** Lists the priority choices. Each `id` is a `DecisionPriority`. */
 const PRIORITIES = [
   {
     id: 'money',
@@ -78,7 +78,7 @@ const PRIORITIES = [
   },
 ];
 
-/** The repair mode choices: a free repair event and a repair shop. Each `id` is a `RepairMode`. */
+/** Lists the repair mode choices: a free repair event and a repair shop. Each `id` is a `RepairMode`. */
 const REPAIR_MODES = [
   {
     id: 'event',
@@ -115,7 +115,7 @@ const REPAIR_MODES = [
 export function PreferencesStep({ routes, repairFields }: PreferencesStepProps) {
   const navigate = useNavigate();
   const journey = useJourneyState();
-  // Step 1.
+  // Step 1: read the journey. The local priority starts as the stored priority.
   const [priority, setPriority] = useState<DecisionPriority | undefined>(journey.priority);
   const [showError, setShowError] = useState(false);
 
@@ -138,7 +138,7 @@ export function PreferencesStep({ routes, repairFields }: PreferencesStepProps) 
       });
   }, [journey.goal, journey.items.length, navigate, routes.guardGoalTo, routes.guardItemsTo, journey]);
 
-  // Step 4.
+  // Step 4: a priority choice clears the error summary.
   const handlePriorityChange = (value: DecisionPriority) => {
     setShowError(false);
     if (repairFields) {
@@ -154,7 +154,7 @@ export function PreferencesStep({ routes, repairFields }: PreferencesStepProps) 
     });
   };
 
-  // Step 5.
+  // Step 5: Continue stops on an absent priority, or saves the journey and moves on.
   const continueJourney = () => {
     if (!effectivePriority) {
       setShowError(true);
