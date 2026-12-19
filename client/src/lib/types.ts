@@ -45,7 +45,7 @@ export interface MergedLocation {
   distance_miles?: number;
 }
 
-/** Aliases `MergedLocation` under the earlier name of the API record. */
+/** Aliases `MergedLocation`, the type of the API record. */
 export type LocationRaw = MergedLocation;
 
 /** Describes one service of a place: an activity on an item category. */
