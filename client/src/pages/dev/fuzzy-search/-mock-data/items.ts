@@ -1,3 +1,11 @@
+/**
+ * Lists the 102 item names that the fuzzy search page matches against.
+ *
+ * @remarks
+ * The names are distinct, lowercase strings. 34 of them hold a space, such as `yoga mat`. They
+ * run through household goods, clothing, kitchen tools, electronics, furniture, hand tools, and
+ * hobby supplies, in no sorted order.
+ */
 export const ITEMS = [
   'shoes',
   'clothes',
