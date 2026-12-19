@@ -1,3 +1,17 @@
+/**
+ * Re-exports the public surface of the decision journey.
+ *
+ * @remarks
+ * Each re-export group forwards one part of the journey, in this order:
+ *
+ * 1. Shared layout: `ChoiceCards`, `DecisionLayout`, and `StickyActionBar` with their prop types.
+ * 2. Journey steps: `GoalStep`, `ItemsStep`, and `PreferencesStep` with their route and field types.
+ * 3. Result and detail views: `DecisionEmptyState`, `OptionDetail`, `RegistrationForm` with
+ *    `RegistrationErrors`, `ResultCards`, `RecycleCoverage`, and `ReuseCoverage`.
+ * 4. Journey data and rules, each forwarded whole from its module: `journeyState`,
+ *    `journeySearchParams`, `optionAdapter`, `resultRequestPlan`, `resultSummary`, and `searchParams`.
+ */
+
 export { ChoiceCards } from './ChoiceCards';
 export type { ChoiceCardItem, ChoiceCardsProps } from './ChoiceCards';
 export { DecisionLayout } from './DecisionLayout';

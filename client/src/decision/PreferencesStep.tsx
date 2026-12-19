@@ -13,58 +13,58 @@ import {
 import { DECISION_STEPS } from './steps';
 
 /**
- * The preferences step ("What matters most right now?"), shared by the
- * five-step flow (`/decision/preferences`) and the #76 alias route
- * (`/decide/repair`). On the alias route this page asks all three of
- * #86's repair questions (see S2.3 below); Continue leads to the
- * travel step, which re-asks travel mode and location and then sends
- * the journey to `/search` or `/results` as a function of the answers.
- *
- * S2.3 (#86) revised the alias mapping: the repair page asks all three
- * of #86's fields, not only priority. The other two map onto answers
- * the flow already has — "How far do you want to go?" is the travel
- * step's willing distance, already in journey state and the URL — and
- * one is new: "How do you want to repair it?" has no home in the
- * five-step flow, so it is a new journey field (`repairMode`). The
- * alias route renders all three via the optional `repairFields` prop;
- * the five-step flow passes no such prop, so `/decision/preferences`
- * is unchanged. The state for all three fields is controlled by the
- * top-level `/decide/repair` page component (#86), which owns the
- * values — including priority, which this step otherwise owns itself
- * — and passes them down with their change handlers; this step only
- * renders them. The fields are optional: Continue needs only a
- * priority, so an older shared link without the new params still flows
- * (S1.4's degrade-gracefully rule), and the repair mode does not change
- * routing or results yet — see the S2.3 entry.
- *
- * The alias flow skips the recommendation step (it asks no question; it
- * presents the recommendation), so `back` on the alias points at the
- * items alias (`/decide/service-type`) rather than the recommendation
- * step, and the guards point at the alias entry points.
+ * One step serves the five-step flow and the repair alias, so each route is a prop.
  */
 export interface PreferencesStepRoutes {
+  /** Names the page that renders the step. A priority choice replaces this URL with the journey params. */
   self: '/decision/preferences' | '/decide/repair';
+  /** Names the path that Continue opens, with the journey params. */
   next: '/decision/travel';
+  /** Names the path that the back link opens. The alias skips the recommendation step. */
   back: '/decision/recommendation' | '/decide/service-type';
+  /** Sends a visitor with no goal to this path. */
   guardGoalTo: '/decision/goal' | '/decide';
+  /** Sends a visitor with a goal and no items to this path. */
   guardItemsTo: '/decision/items' | '/decide/service-type';
 }
 
-/** The #86 repair fields, controlled by the top-level page. */
+/**
+ * Carries the three repair questions of the alias page. The page owns all three values,
+ * including the priority, and passes them down with their change handlers. The step only
+ * renders them.
+ */
 export interface RepairFields {
+  /** Selects the card of this repair mode. Absent leaves every card unselected. */
   repairMode?: RepairMode;
+  /** Receives the repair mode of the card the visitor picks. */
   onRepairModeChange: (value: RepairMode) => void;
+  /** Replaces the local priority of the step. */
   priority?: DecisionPriority;
+  /** Receives the priority of the card the visitor picks. */
   onPriorityChange: (value: DecisionPriority) => void;
+  /** Sets the chosen distance in miles. The select shows `Choose a distance` when absent. */
   willingDistance?: number;
+  /** Receives a distance from `WILLING_DISTANCES`. Only a selected option calls it. */
   onWillingDistanceChange: (value: number) => void;
 }
 
+/**
+ * Configures `PreferencesStep`, and states what the step renders in each state.
+ *
+ * Rendered states:
+ * - Five-step flow: the title, the priority choice, and a sticky Continue button.
+ * - With `repairFields`: the repair mode choice above the priority choice, and the distance select
+ *   below it.
+ * - After a Continue with no priority: an alert summary.
+ */
 export interface PreferencesStepProps {
+  /** Names the routes of this page. */
   routes: PreferencesStepRoutes;
+  /** Supplies the three repair questions. The step renders them only when the prop is present. */
   repairFields?: RepairFields;
 }
 
+/** Lists the priority choices. Each `id` is a `DecisionPriority`. */
 const PRIORITIES = [
   {
     id: 'money',
@@ -78,14 +78,7 @@ const PRIORITIES = [
   },
 ];
 
-/**
- * The #86 repair-mode options. Labels and option wording are
- * provisional — #86 and the Figma inventory name the field ("repair
- * mode") but not their exact wording, and the Figma file is not
- * readable from here. The two options are the provider kinds the app
- * actually lists: a free repair event (Fixit Clinic) and a paid repair
- * shop.
- */
+/** Lists the repair mode choices: a free repair event and a repair shop. Each `id` is a `RepairMode`. */
 const REPAIR_MODES = [
   {
     id: 'event',
@@ -99,16 +92,37 @@ const REPAIR_MODES = [
   },
 ];
 
+/**
+ * Asks what matters most, saves the priority to the journey, and opens the travel step.
+ *
+ * @remarks
+ * The component runs these steps:
+ *
+ * 1. Read the journey. The local priority starts as the stored priority.
+ * 2. Pick the effective priority: `repairFields.priority` when the prop is present, otherwise the
+ *    local priority.
+ * 3. The guard effect replaces the URL with `routes.guardGoalTo` when no goal exists. With a goal and
+ *    no items, it uses `routes.guardItemsTo`. Both carry the journey params.
+ * 4. A priority choice clears the error summary. With `repairFields` it calls `onPriorityChange`.
+ *    Otherwise it sets the local priority, saves it, and replaces the URL with the journey params.
+ * 5. Continue stops with the error summary when the effective priority is absent. Otherwise it saves
+ *    the priority and opens `routes.next` with the saved journey as params.
+ * 6. The back link opens `routes.back` with the stored journey as params.
+ *
+ * With `repairFields`, the repair mode and the distance reach the journey through the page handlers.
+ * Step 5 saves only the priority.
+ */
 export function PreferencesStep({ routes, repairFields }: PreferencesStepProps) {
   const navigate = useNavigate();
   const journey = useJourneyState();
+  // Step 1: read the journey. The local priority starts as the stored priority.
   const [priority, setPriority] = useState<DecisionPriority | undefined>(journey.priority);
   const [showError, setShowError] = useState(false);
 
-  // On the alias route the page component owns priority (see
-  // RepairFields); on the five-step route this step owns it itself.
+  // Step 2: the page owns the priority under the alias, so its value wins and the local one is unused.
   const effectivePriority = repairFields ? repairFields.priority : priority;
 
+  // Step 3: the goal check comes before the items check, so one redirect fires for each effect run.
   useEffect(() => {
     if (!journey.goal)
       void navigate({
@@ -124,6 +138,7 @@ export function PreferencesStep({ routes, repairFields }: PreferencesStepProps) 
       });
   }, [journey.goal, journey.items.length, navigate, routes.guardGoalTo, routes.guardItemsTo, journey]);
 
+  // Step 4: a priority choice clears the error summary.
   const handlePriorityChange = (value: DecisionPriority) => {
     setShowError(false);
     if (repairFields) {
@@ -139,6 +154,7 @@ export function PreferencesStep({ routes, repairFields }: PreferencesStepProps) 
     });
   };
 
+  // Step 5: Continue stops on an absent priority, or saves the journey and moves on.
   const continueJourney = () => {
     if (!effectivePriority) {
       setShowError(true);
@@ -148,6 +164,8 @@ export function PreferencesStep({ routes, repairFields }: PreferencesStepProps) 
     void navigate({ to: routes.next, search: searchParamsFromJourney(next) });
   };
 
+  // Step 6 sits in `onBack`. The layout wraps the title, the repair mode choice, the priority
+  // choice, the distance select, and the Continue bar. The two repair parts need `repairFields`.
   return (
     <DecisionLayout
       currentStep={4}
@@ -213,8 +231,7 @@ export function PreferencesStep({ routes, repairFields }: PreferencesStepProps) 
           </label>
         </div>
       )}
-      {/* S10.4: the primary action lives in the sticky action bar (§11),
-          not at the foot of the content. Moved, not copied. */}
+      {/* The sticky bar holds Continue, the one primary action. */}
       <StickyActionBar ariaLabel="Continue">
         <button className="decision-button" type="button" onClick={continueJourney}>
           Continue
