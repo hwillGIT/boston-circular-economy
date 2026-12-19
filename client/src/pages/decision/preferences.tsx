@@ -6,8 +6,8 @@ import {
 } from '../../decision';
 
 /**
- * Route `/decision/preferences`, step 4 of the five-step decision flow. It asks for the visitor's
- * priority and opens `/decision/travel`.
+ * Serves route `/decision/preferences`, step 4 of the five-step decision flow. It asks for the
+ * visitor's priority and opens `/decision/travel`.
  *
  * @remarks
  * The route runs in these steps:

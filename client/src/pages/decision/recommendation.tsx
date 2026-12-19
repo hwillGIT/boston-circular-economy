@@ -12,8 +12,8 @@ import {
 import { DECISION_STEPS } from '../../decision/steps';
 
 /**
- * Route `/decision/recommendation`, step 3 of the five-step decision flow. It shows the text for the
- * chosen goal and opens `/decision/preferences`.
+ * Serves route `/decision/recommendation`, step 3 of the five-step decision flow. It shows the text
+ * for the chosen goal and opens `/decision/preferences`.
  *
  * @remarks
  * The route runs in these steps:

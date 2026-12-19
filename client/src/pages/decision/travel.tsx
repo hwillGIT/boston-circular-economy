@@ -17,8 +17,8 @@ import {
 import { DECISION_STEPS } from '../../decision/steps';
 
 /**
- * Route `/decision/travel`, step 5 of the five-step decision flow. It collects the travel mode, the
- * location, and the willing distance, and then opens the search results.
+ * Serves route `/decision/travel`, step 5 of the five-step decision flow. It collects the travel
+ * mode, the location, and the willing distance, and then opens the search results.
  *
  * @remarks
  * The route runs in these steps:
@@ -111,8 +111,8 @@ function TravelPage() {
     if (journey.goal !== 'recycle' && /^\d{5}$/.test(zipcode)) {
       // The `repair` goal gives `repair`. The `reuse` and `circular` goals give `reuse`.
       const serviceType = journey.goal === 'repair' ? 'repair' : 'reuse';
-      // The category is the first item type that maps to a valid category. `/search` receives no
-      // `category` when no item type maps to one.
+      // The category is the first item type that maps to a valid category. `/search` receives
+      // `category` only when an item type maps to one.
       const category = journey.items
         .map((item) => itemCategory(item.type))
         .find((value): value is string => value !== null && isItemCategory(value));

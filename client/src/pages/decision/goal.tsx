@@ -6,8 +6,8 @@ import {
 } from '../../decision';
 
 /**
- * Route `/decision/goal`, step 1 of the five-step decision flow. It asks the goal question and opens
- * `/decision/items`.
+ * Serves route `/decision/goal`, step 1 of the five-step decision flow. It asks the goal question
+ * and opens `/decision/items`.
  *
  * @remarks
  * The route runs in these steps:
