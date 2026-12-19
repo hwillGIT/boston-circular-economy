@@ -1,5 +1,5 @@
 /**
- * Selectable cards for one decision question. Each choice renders as a `label` card inside a
+ * Renders selectable cards for one decision question. Each choice renders as a `label` card inside a
  * `fieldset`: a radio input when one choice is allowed, a checkbox input when several are.
  *
  * `decision.css` makes each native input 1 pixel and transparent through `.choice-card > input`.
@@ -11,19 +11,19 @@
 import { useId } from 'react';
 import './decision.css';
 
-/** One card of a {@link ChoiceCards} list. */
+/** Describes one card of a {@link ChoiceCards} list. */
 export interface ChoiceCardItem {
   /** Identifies the choice. It is the input `value`, the React key, and the entry that `value` and `onChange` carry. */
   id: string;
-  /** Title of the card, in the title span. */
+  /** Titles the card, in the title span. */
   label: string;
   /**
-   * Sentence under the title, in body text. It renders when truthy.
+   * Explains the choice in one sentence under the title, in body text. It renders when truthy.
    * `GoalStep` and the travel step give each choice one sentence that explains it.
    */
   description?: string;
   /**
-   * Short note under the description, in smaller muted text. It renders when truthy.
+   * Adds a short note under the description, in smaller muted text. It renders when truthy.
    * A hint marks a choice, as `GoalStep` marks the recommended goal. A description explains a choice.
    */
   hint?: string;
@@ -31,12 +31,11 @@ export interface ChoiceCardItem {
   disabled?: boolean;
 }
 
-/** Props of {@link ChoiceCards}. */
 export interface ChoiceCardsProps {
-  /** The cards, rendered in array order. */
+  /** Lists the cards, rendered in array order. */
   choices: ChoiceCardItem[];
   /**
-   * The selected `id`, or a list of selected `id` values. The component reads it as a list.
+   * Holds the selected `id`, or a list of selected `id` values. The component reads it as a list.
    * An array stays, a non-empty string becomes a one-item list, and an absent or empty value becomes an empty list.
    * The `checked` state of each input follows this prop, so the shown selection is the one the parent passes back.
    */
@@ -53,7 +52,7 @@ export interface ChoiceCardsProps {
    * Defaults to `single`.
    */
   selectionMode?: 'single' | 'multiple';
-  /** Text of the visually hidden `legend`, which names the `fieldset`. */
+  /** Names the `fieldset`, as the text of its visually hidden `legend`. */
   ariaLabel: string;
 }
 
@@ -121,8 +120,8 @@ export function ChoiceCards({
     <fieldset className="choice-list">
       <legend className="visually-hidden">{ariaLabel}</legend>
       {choices.map((choice) => {
-        // Step 5a: the card state, from the list of step 1. The state sets the selected class below
-        // and the `checked` attribute of the input, so the card follows the prop.
+        // Step 5a: derive the card state from the list of step 1. The state sets the selected
+        // class below and the `checked` attribute of the input. The card follows the prop.
         const selected = selectedValues.includes(choice.id);
         return (
           <label
