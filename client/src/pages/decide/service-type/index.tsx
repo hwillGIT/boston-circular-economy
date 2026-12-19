@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 
 /**
- * Route `/decide/service-type/`. Renders a radio group with two service types, `repair` and `reuse`.
+ * Serves route `/decide/service-type/`. Renders a radio group with two service types, `repair`
+ * and `reuse`.
  *
  * @remarks
  * Steps in the order the page runs them:
@@ -12,14 +13,14 @@ import { createFileRoute } from '@tanstack/react-router'
  * 3. A change on a radio calls `onChange` with the value of that entry, and `ServiceTypePage` stores it.
  * 4. The radio whose value equals `serviceType` renders checked.
  *
- * The selection lives in the component state of `ServiceTypePage`. The page writes nothing to the
- * stored journey or to the URL and navigates nowhere.
+ * The selection lives in the component state of `ServiceTypePage` alone. The stored journey, the
+ * URL and the route stay as they were.
  */
 export const Route = createFileRoute('/decide/service-type/')({
   component: ServiceTypePage,
 })
 
-/** The two selectable service types. Each entry gives the radio value, its title, and its description. */
+/** Lists the two service types. Each entry gives the radio value, its title, and its description. */
 const SERVICE_TYPES = [
   {
     value: 'repair',
@@ -33,7 +34,7 @@ const SERVICE_TYPES = [
   },
 ] as const
 
-/** The union of the `value` fields in `SERVICE_TYPES`: `'repair' | 'reuse'`. */
+/** Unions the `value` fields in `SERVICE_TYPES`: `'repair' | 'reuse'`. */
 type ServiceType = (typeof SERVICE_TYPES)[number]['value']
 
 function ServiceTypePage() {
@@ -49,8 +50,6 @@ function ServiceTypePage() {
 }
 
 /**
- * Props of `YouChoose`.
- *
  * `value` is the selected service type, or `null` while none is selected. `onChange` receives the
  * value of a radio when the visitor selects it.
  */
@@ -59,7 +58,7 @@ type YouChooseProps = {
   onChange: (value: ServiceType) => void
 }
 
-/** Fieldset of radios, one for each entry of `SERVICE_TYPES` (steps 2 to 4). */
+/** Renders a fieldset of radios, one for each entry of `SERVICE_TYPES` (steps 2 to 4). */
 function YouChoose({ value, onChange }: YouChooseProps) {
   return (
     <section aria-labelledby="you-choose-heading">

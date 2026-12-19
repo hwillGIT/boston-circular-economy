@@ -7,7 +7,7 @@ import {
 } from '../../decision';
 
 /**
- * Route `/decide/reuse`. Opens the decide flow with the goal set to `reuse` and renders the items step.
+ * Serves route `/decide/reuse`. Opens the decide flow with the goal set to `reuse` and renders the items step.
  *
  * @remarks
  * Steps in the order the route runs them:

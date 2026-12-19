@@ -12,8 +12,8 @@ import {
 } from '../../decision';
 
 /**
- * Route `/decide/repair`. Renders `PreferencesStep` with the three repair questions: repair mode,
- * priority, and willing distance.
+ * Serves route `/decide/repair`. Renders `PreferencesStep` with the three repair questions: repair
+ * mode, priority, and willing distance.
  *
  * @remarks
  * Steps in the order the route runs them:
@@ -45,8 +45,8 @@ export const Route = createFileRoute('/decide/repair')({
 function RepairPage() {
   const navigate = useNavigate();
   const journey = useJourneyState();
-  // Step 3: `beforeLoad` hydrated the journey before this render, so each state value starts
-  // from the answer in the shared link when the link carries one.
+  // Step 3: start each state value from the journey, which `beforeLoad` hydrated before this
+  // render. A shared link that carries an answer sets that value.
   const [repairMode, setRepairMode] = useState<RepairMode | undefined>(journey.repairMode);
   const [priority, setPriority] = useState<DecisionPriority | undefined>(journey.priority);
   const [willingDistance, setWillingDistance] = useState<number | undefined>(

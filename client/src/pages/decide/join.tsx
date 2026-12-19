@@ -4,8 +4,8 @@ import { DecisionLayout } from '../../decision';
 import { getLocations } from '../../lib/api/locations';
 
 /**
- * Route `/decide/join`. Lists four ways to take part. The ways are volunteer, host a repair event,
- * offer a skill, and donate an item.
+ * Renders route `/decide/join`, which lists four ways to take part. The ways are volunteer, host a
+ * repair event, offer a skill, and donate an item.
  *
  * @remarks
  * Steps in the order the page runs them:
