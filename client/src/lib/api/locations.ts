@@ -171,7 +171,7 @@ export async function getLocations(
 }
 
 /**
- * Gets every location in one call, and returns the rows without `meta`.
+ * Gets every location in one call, and returns the rows.
  *
  * Request: `getLocations({ all: true })`, which sends `GET ${API_BASE}/locations?all=true`.
  *
@@ -270,8 +270,7 @@ export async function getLocation(id: number): Promise<Location> {
  * @param radiusM - The search radius, the `radius_m` query value, in meters. Defaults to 2000. An
  *   explicit `undefined` gives the default.
  * @returns A promise of `{ data, meta }`. `data` is a new array of new `Location` objects, one for
- *   each row. `getLocations` states the rules of `normalizeLocation`. `distanceMiles` of a row is
- *   its `distance_miles`, and it is `undefined` when the row has none. `meta` is `raw.meta` as it
+ *   each row. `getLocations` states the rules of `normalizeLocation`. `meta` is `raw.meta` as it
  *   is, with any extra properties, and the property is `undefined` when the response has none.
  *   `data: []` gives `data: []`.
  * @throws A promise rejection, by cause.
