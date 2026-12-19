@@ -1,16 +1,33 @@
+/**
+ * Implements `MapProvider` with MapLibre.
+ *
+ * The provider owns one `maplibre-gl` map and the HTML buttons drawn on
+ * it. The `MapProvider` interface is imperative, so the provider calls
+ * `maplibre-gl` directly. All providers live in one clustered GeoJSON
+ * source. Two invisible circle layers make the source produce tiles, and
+ * the buttons are rebuilt from the features those layers render.
+ *
+ * @remarks
+ * A button takes keyboard focus, activates with Enter and Space, and
+ * carries an `aria-label`. Tab order runs through the zoom control, the
+ * attribution toggle, the canvas, and then the markers in list order.
+ * A cluster sorts by its first member in the list.
+ *
+ * Before the style loads no source exists, so each mappable provider
+ * gets its own button. The `load` event switches the map to clustered
+ * buttons.
+ */
 import 'maplibre-gl/dist/maplibre-gl.css';
 import * as maplibregl from 'maplibre-gl';
 import { setWorkerUrl } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 
-// MapLibre v6 is ESM-only and has no default export, so the provider
-// uses a namespace import (S11.6). The worker is a real module file
-// in v6, not an inlined blob: under Vite it must go through the
-// worker pipeline (`?worker&url`, not plain `?url` — plain `?url`
-// emits the worker shim verbatim without its sibling
-// `maplibre-gl-shared.mjs`, and the worker then dies on its first
-// import with no vector tiles loading). This runs once at module
-// load, before any Map is constructed.
+// MapLibre v6 is ESM-only with no default export, so the provider uses
+// a namespace import. The worker is a module file with a sibling,
+// `maplibre-gl-shared.mjs`. The `?worker&url` suffix sends it through the
+// Vite worker pipeline, which emits the sibling too. Plain `?url` emits
+// the worker alone, and vector tiles then fail to load. `setWorkerUrl`
+// runs once at module load, before any map exists.
 setWorkerUrl(workerUrl);
 import type { MapProvider, MapOptions, MarkerLocation } from './MapProviderInterface';
 import { MAP_STYLE_URL, MAP_MAX_ZOOM, correctMapAttribution } from './mapStyle';
@@ -29,58 +46,36 @@ import {
 import { cameraDurationMs } from './cameraMotion';
 import { isWebGLAvailable, WEBGL_UNAVAILABLE_MESSAGE } from './webglSupport';
 
-// MapLibre provider (S11.1, Epic E11), behind the same
-// MapProviderInterface the previous provider used — no page-code rewrite: MapView
-// and the pages keep working through MapFacade.
-//
-// The provider uses maplibre-gl directly, not react-map-gl: the
-// interface is imperative (init / destroy / addMarkers / flyTo), and
-// react-map-gl is a React-component API that cannot implement it
-// without a wrapper component. react-map-gl was removed from the
-// dependencies in S11.2: clustering and button markers are built on
-// the imperative provider (a GeoJSON source with native clustering
-// plus maplibre-gl Marker buttons), so the wrapper would be an
-// unused dependency.
-//
-// Markers are HTML <button> elements (plan §3.1): a button takes
-// keyboard focus, activates with Enter/Space natively, and carries an
-// aria-label a screen reader reads. A canvas symbol layer can do none
-// of those. Native clustering is S11.2: the providers live in one
-// GeoJSON source with `cluster: true`, and the buttons on the map are
-// rendered from the source's clustered features at the current zoom —
-// one button per provider at street zoom, one button per cluster
-// (with the count as text) at city zoom.
-//
-// Tile stall line (S4.8): how long the map may produce no tile at
-// all — loaded or errored — before the map says it failed. Thirty
-// seconds, as the previous provider had: long enough for a slow
-// produce a tile, short enough that a hung map does not spin without
-// words. Provisional (S4.8).
+/** Bounds the wait, in milliseconds, for the tile status to leave
+ * `pending`. A decided status clears the timer. At the end of the wait the
+ * status becomes `failed`, so a hung map reports instead of loading
+ * without end. */
 const TILE_STALL_MS = 30000;
 
-// Grace after the first error before the style loads (S4.8): when the
-// style document itself cannot be fetched, no tile can ever arrive —
-// the sources live in the style — so a style that is still unloaded
-// five seconds after its first error is a failed background, not a
-// slow one. The timer is cleared if the style does load, so a slow
-// style that recovers never reports failed. Provisional (S4.8).
+/** Sets the wait, in milliseconds, after the first error while the
+ * style is unloaded. The sources live in the style, so no tile can
+ * arrive without it, and a style still unloaded after the wait counts as
+ * failed. A style
+ * that loads in time cancels the timer. */
 const STYLE_ERROR_GRACE_MS = 5000;
 
-// Boston centre, [lat, lng] order — the interface takes [lat, lng]
-// so init converts to MapLibre's [lng, lat].
+/** Centres the map on Boston, in `[lat, lng]` order like
+ * `MapOptions.center`. `init` swaps it to the `[lng, lat]` order of
+ * MapLibre. */
 const DEFAULT_CENTER: [number, number] = [42.3601, -71.0589];
 
-// The one GeoJSON source for providers (plan §3.2): native
-// clustering, `clusterRadius: 50` (MapLibre's default — providers a
-// street apart collapse into one readable count at city zoom) and
-// `clusterMaxZoom: 14` (at street zoom, 15 and above, clustering
-// stops and every provider is its own button).
+/** Identifies the one GeoJSON source of providers and its two layers,
+ * and sets its clustering. Providers within `CLUSTER_RADIUS` pixels (the MapLibre
+ * default) merge into one count up to zoom `CLUSTER_MAX_ZOOM`. From zoom
+ * 15 up every provider is its own feature. */
 const PROVIDER_SOURCE_ID = 'providers';
 const PROVIDER_CLUSTERS_LAYER_ID = 'providers-clusters';
 const PROVIDER_SINGLES_LAYER_ID = 'providers-singles';
 const CLUSTER_RADIUS = 50;
 const CLUSTER_MAX_ZOOM = 14;
 
+/** Describes one button to render: a provider, or a cluster with its
+ * member count. `sortKey` is the list position that orders the buttons. */
 type RenderItem =
   | { kind: 'single'; location: MarkerLocation; sortKey: number }
   | {
@@ -91,26 +86,34 @@ type RenderItem =
       sortKey: number;
     };
 
+/**
+ * `MapProvider` over `maplibre-gl`. One instance owns at most one map.
+ *
+ * @remarks
+ * Render model: `locations` and `colorMap` hold what the map shows.
+ * `refreshMarkers` rebuilds the buttons from the rendered features after
+ * `idle`, `moveend`, a `sourcedata` event of the provider source, and
+ * each data change. Two guards limit rebuilds. `lastRenderSignature`
+ * skips a rebuild when the visible set is the same, and `refreshSeq`
+ * drops a rebuild that awaited cluster leaves while new data arrived.
+ *
+ * `destroy` leaves the instance ready for another `init`. The registered
+ * callbacks stay on the instance.
+ */
 export class MapLibreProvider implements MapProvider {
   private map: maplibregl.Map | null = null;
   private markers: Map<number, maplibregl.Marker> = new Map();
-  // The cluster buttons on screen. A Set, not a map keyed by
-  // cluster id: a cluster id is only unique inside one tile level
-  // (a z8 cluster and a z9 cluster can share an id), and during a
-  // zoom both levels are rendered at once — keying by id let the
-  // second button overwrite the first in the map, orphaning its
-  // element in the DOM where no later rebuild could remove it
-  // (one stale "2 providers" button survived every rebuild). The
-  // set holds every button on screen, so a rebuild removes all of
-  // them.
+  // The cluster buttons on screen. A Set holds them because a cluster id
+  // is unique only inside one zoom level, and two levels render at once
+  // during a zoom. A map keyed by id lets the second button overwrite the
+  // first, which orphans the first element in the DOM.
   private clusterMarkers: Set<maplibregl.Marker> = new Set();
   private routeSourceId = 'route';
   private routeLayerId = 'route-line';
   private pendingRoute: Array<[number, number]> | null = null;
-  // Tile-load state (S4.8, Issue #74). The counts decide ready vs
-  // failed (see tileStatus.ts). A tile that arrives after a failure
-  // clears it — a pan onto working tiles is a working map, not a
-  // failed one.
+  // Count tile loads and errors. `decideTileStatus` turns the counts
+  // into `ready` or `failed`. A tile that arrives after a failure turns
+  // the status to `ready` again.
   private tileLoaded = 0;
   private tileErrored = 0;
   private tileStatus: TileStatus = 'pending';
@@ -130,27 +133,55 @@ export class MapLibreProvider implements MapProvider {
     zoom: number;
   }) => void;
   private highlightedMarkerId: number | null = null;
-  // The providers the map shows, in list order, and the colours for
-  // them (S11.2). The source data and the buttons are both built from
-  // this one array, so the map cannot disagree with the list about
-  // the set or the order.
+  // The providers on the map in list order, and their colours. Source
+  // data and buttons both derive from this array, so the map holds the
+  // same set in the same order as the list.
   private locations: MarkerLocation[] = [];
   private locationsById: Map<number, MarkerLocation> = new Map();
   private colorMap: Record<string, string> = {};
-  // The last set handed to addMarkers, as text: the pages rebuild
-  // their locations array on every render, so a call with the same
-  // providers in the same order is a no-op, not a source re-set —
-  // re-setting the source on every render would re-tile the worker
-  // for nothing.
+  // The last set given to `addMarkers`, as JSON. The same JSON with the
+  // same `colorMap` object returns early, which avoids re-tiling the
+  // source for an unchanged set.
   private locationsSignature = '';
-  // Marker renders are guarded by a signature of what is on the map:
-  // a move that changes nothing visible rebuilds nothing, so a
-  // keyboard user tabbing through markers never loses focus to a
-  // rebuild. A sequence number invalidates a render that is still
-  // awaiting cluster leaves when the data or the view changes.
+  // What is on the map: ids for singles, id and count for clusters, or a
+  // `fallback:` id list. A render with the same signature rebuilds
+  // nothing, so keyboard focus stays on its button. `refreshSeq` grows
+  // with each data change, and a render that awaited cluster leaves
+  // across a change is dropped.
   private lastRenderSignature = '';
   private refreshSeq = 0;
 
+  /**
+   * Creates the map in the container and registers its listeners.
+   *
+   * @param containerId - The `id` of an element in the document.
+   * @param options - `center` is `[lat, lng]` and defaults to Boston.
+   *   `zoom` defaults to 13, and a `zoom` of 0 also gives 13. `minZoom`
+   *   passes through. `maxZoom` defaults to `MAP_MAX_ZOOM`, and a `maxZoom`
+   *   of 0 stays 0. `ariaLabel` defaults to a label that points to the list.
+   * @throws Error when no element has the id.
+   * @throws Error with `WEBGL_UNAVAILABLE_MESSAGE` when the probe finds no
+   *   WebGL2 context. Errors of the map constructor reach the caller too.
+   * @remarks
+   * Steps:
+   * 1. A call on an instance that has a map returns.
+   * 2. The container lookup, then the WebGL probe, run before the engine
+   *    starts. Either throw ends `init` before the map exists.
+   * 3. The map is built with the style URL and `correctMapAttribution`
+   *    as `transformStyle`. The attribution control keeps its default.
+   * 4. The container gets `role="region"` and the label.
+   * 5. A navigation control without a compass goes bottom left, and its
+   *    container moves ahead of the canvas container for tab order.
+   * 6. Tile counts and flags reset. Listeners register for `load`,
+   *    `data`, `error`, and `idle`.
+   * 7. The stall timer starts. After `TILE_STALL_MS` in `pending`, the
+   *    status becomes `failed` and the tile callback runs.
+   * 8. Listeners register for `moveend` and `sourcedata`.
+   *
+   * @example
+   * provider.init('map', { zoom: 0, minZoom: 3, maxZoom: 0, center: [10, 20] });
+   * // Map options: center [20, 10], zoom 13, minZoom 3, maxZoom 0
+   */
   init(containerId: string, options?: MapOptions): void {
     if (this.map) return;
 
@@ -162,35 +193,27 @@ export class MapLibreProvider implements MapProvider {
     const center = options?.center || DEFAULT_CENTER;
     const zoom = options?.zoom || 13;
 
-    // WebGL availability (S11.3, plan §7): the probe runs before
-    // the engine is loaded, so a browser with no WebGL at all never
-    // loads it. MapView catches the throw and shows the WebGL words
-    // with the list intact (plan §7) — a failed map never takes the
-    // list down. The Map constructor itself also throws without
-    // WebGL; MapView classifies that throw the same way.
+    // Step 2: probe WebGL before the engine loads. The map constructor
+    // also throws without WebGL.
     if (!isWebGLAvailable()) {
       throw new Error(WEBGL_UNAVAILABLE_MESSAGE);
     }
     this.map = new maplibregl.Map({
       container,
       style: MAP_STYLE_URL,
-      // The TileJSON's attribution omits the em dash (S12.2), so the
-      // style is corrected before it commits — the rendered
-      // attribution reads "OpenFreeMap © OpenMapTiles — Data from
-      // OpenStreetMap" with the TileJSON's links kept.
+      // Step 3: the TileJSON attribution lacks the em dash, so the style
+      // is corrected before it commits. The links stay.
       transformStyle: correctMapAttribution,
       center: [center[1], center[0]],
       zoom,
       minZoom: options?.minZoom,
       maxZoom: options?.maxZoom ?? MAP_MAX_ZOOM,
-      // No attributionControl option: the default is on, and it must
-      // stay on — attribution from the style TileJSON is rendered
-      // automatically and the gates check it is present.
+      // The attribution control keeps its default (on) and renders the
+      // attribution of the style TileJSON.
     });
 
-    // The map region announces its purpose once (S4.6, Issue #74):
-    // one accessible name on the container, the element Tab reaches.
-    // The list beside the map holds the same providers in text.
+    // Step 4: one accessible name on the container, the element Tab
+    // reaches.
     container.setAttribute('role', 'region');
     container.setAttribute(
       'aria-label',
@@ -199,15 +222,11 @@ export class MapLibreProvider implements MapProvider {
 
     this.map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-left');
 
-    // Tab order (plan §7, S11.4): controls, then markers in list
-    // order. MapLibre puts the control container after the canvas
-    // container in the DOM, so a keyboard user would meet every
-    // marker before the zoom control — move it ahead of the canvas
-    // container. The controls are absolutely positioned within the
-    // map container, so nothing moves on screen; the map keeps the
-    // element references, so adding and removing controls still
-    // works. After the move, Tab runs: zoom controls, attribution
-    // toggle, canvas (arrow-key pan), then the markers.
+    // Step 5: MapLibre puts the control container after the canvas
+    // container, so Tab would meet every marker before the zoom control.
+    // Moving the control container ahead of the canvas container fixes the
+    // order: zoom controls, attribution toggle, canvas, markers. The
+    // controls are absolutely positioned, so the screen layout stays.
     const mapContainer = this.map.getContainer();
     const controlContainer = mapContainer.querySelector('.maplibregl-control-container');
     const canvasContainer = mapContainer.querySelector('.maplibregl-canvas-container');
@@ -215,12 +234,10 @@ export class MapLibreProvider implements MapProvider {
       mapContainer.insertBefore(controlContainer, canvasContainer);
     }
 
-    // Tile-load outcome (S4.8). `load` is the style ready; `data`
-    // with sourceDataType `content` is one vector tile arrived;
-    // `error` is one tile (or glyph, or sprite) failed; `idle` is the
-    // tiles in view settled. `areTilesLoaded()` is the backstop for
-    // the loaded count: if the map says its tiles are loaded, at
-    // least one arrived, whatever the event counts saw.
+    // Step 6: four events feed the tile-load outcome. `load` marks the
+    // style ready, `data` with `content` one tile arrived, `error` one
+    // tile, glyph, or sprite failed, and `idle` the tiles in view settled.
+    // `areTilesLoaded()` backs up the loaded count.
     this.tileLoaded = 0;
     this.tileErrored = 0;
     this.tileStatus = 'pending';
@@ -231,9 +248,8 @@ export class MapLibreProvider implements MapProvider {
       this.styleLoaded = true;
       this.clearStyleErrorTimer();
       this.reportTileStatus();
-      // The style is what a source needs: only now can the provider
-      // source exist, so only now does the map switch from one
-      // button per provider to clustered buttons.
+      // Only a loaded style can hold the provider source, so the map
+      // switches from one button per provider to clusters here.
       this.onStyleReady();
     });
     this.map.on('data', (e) => {
@@ -244,8 +260,8 @@ export class MapLibreProvider implements MapProvider {
     });
     this.map.on('error', () => {
       this.tileErrored += 1;
-      // A style that errors and stays unloaded cannot produce tiles
-      // at all — give it the grace period, then call it failed.
+      // A style that errors and stays unloaded produces no tile, so it
+      // gets the grace period and then counts as failed.
       if (!this.styleLoaded && !this.styleErrorTimer) {
         this.styleErrorTimer = setTimeout(() => {
           this.styleErrorTimer = null;
@@ -262,8 +278,8 @@ export class MapLibreProvider implements MapProvider {
       this.reportTileStatus();
       void this.refreshMarkers();
     });
-    // A stalled map — no tile arrives and none errors, so `idle`
-    // never fires — must still say so instead of loading forever.
+    // Step 7: arm the stall timer. A stalled map stays silent, `idle`
+    // included, and the timer turns that wait into `failed`.
     this.clearTileStallTimer();
     this.tileStallTimer = setTimeout(() => {
       if (this.tileStatus === 'pending') {
@@ -272,11 +288,9 @@ export class MapLibreProvider implements MapProvider {
       }
     }, TILE_STALL_MS);
 
-    // The clustered features depend on the view: a pan or a zoom
-    // changes which clusters exist, so the buttons are re-rendered
-    // from the source when the move settles. The signature guard in
-    // refreshMarkers keeps a move that changes nothing from
-    // rebuilding the buttons.
+    // A pan or zoom changes which clusters exist, so the buttons rebuild
+    // when the move settles. The signature guard in `refreshMarkers` skips
+    // a move that changes nothing visible.
     this.map.on('moveend', () => {
       void this.refreshMarkers();
       if (this.mapMoveHandler && this.map) {
@@ -297,20 +311,14 @@ export class MapLibreProvider implements MapProvider {
     });
   }
 
-  // Tile-load outcome (S4.8): the counts at settle time decide, and
-  // the wrapper is told. Settled means the style loaded and the map
-  // went idle for the tiles in view — or the style failed outright
-  // (grace period passed with no style, so no tile can arrive). A
-  // later settle that brings a tile clears a failure — a pan onto
-  // working tiles is a working map.
+  // Decides the tile status from the counts and calls the handler on a
+  // change. Settled means the style loaded and the map went idle, or the
+  // style failed outright. A settle that brings a tile clears a failure.
   private reportTileStatus(): void {
     if (!this.map) return;
-    // `areTilesLoaded()` is only evidence when a style actually
-    // loaded and nothing errored: with no style it is vacuously
-    // true (there are no tiles to load), and a vacuous true must
-    // never report a failed background as ready (S4.8). The `data`
-    // content events are the primary loaded count; this is only a
-    // backstop for a loaded style whose events were missed.
+    // `areTilesLoaded()` adds one tile only for a loaded style without
+    // errors, because it is vacuously true when no style exists. The
+    // `data` events are the primary count.
     const loaded =
       this.tileLoaded +
       (this.styleLoaded && this.tileErrored === 0 && this.map.areTilesLoaded() ? 1 : 0);
@@ -341,6 +349,23 @@ export class MapLibreProvider implements MapProvider {
     }
   }
 
+  /**
+   * Registers the callback for the tile-load outcome.
+   *
+   * @param callback - Receives `ready` when a tile has arrived and the
+   *   map is idle. It receives `failed` when idle comes with errors and
+   *   no tile, when the style fails, or when the stall timer ends. A tile
+   *   that arrives later turns `failed` into `ready`.
+   * @remarks
+   * A new registration replaces the previous callback. When the status is
+   * already `ready` or `failed`, the callback runs at once with it.
+   *
+   * @example
+   * // Stub run, style loaded, one `error` event, then `idle`:
+   * provider.onTileStatus((status) => seen.push(status));
+   * // seen: ['failed']
+   * // After a `data` content event and `idle` instead: ['ready']
+   */
   onTileStatus(callback: (status: TileStatus) => void): void {
     this.tileStatusHandler = callback;
     if (this.tileStatus !== 'pending') {
@@ -348,13 +373,28 @@ export class MapLibreProvider implements MapProvider {
     }
   }
 
+  /**
+   * Removes the map and resets the render state.
+   *
+   * @remarks
+   * Steps:
+   * 1. Both timers clear and the tile status returns to `pending`.
+   * 2. The pending route is dropped, and `refreshSeq` grows so that a
+   *    render awaiting cluster leaves stops.
+   * 3. The map is removed and the reference cleared.
+   * 4. The button sets, the locations, and the signatures empty.
+   * 5. `styleLoaded` returns to false, and the highlight clears.
+   *
+   * Registered callbacks and the stored `colorMap` stay. A call on an
+   * instance without a map completes steps 1, 2, 4, and 5.
+   */
   destroy(): void {
     this.clearTileStallTimer();
     this.clearStyleErrorTimer();
     this.tileStatus = 'pending';
     this.pendingRoute = null;
-    // A render still awaiting cluster leaves must not apply after
-    // the map is gone.
+    // A render that awaits cluster leaves checks `refreshSeq` after the
+    // await, so the increment stops it from applying to a removed map.
     this.refreshSeq += 1;
     this.lastRenderSignature = '';
     if (this.map) {
@@ -370,9 +410,7 @@ export class MapLibreProvider implements MapProvider {
     this.clearHighlight();
   }
 
-  /** The provider source, created once the style exists. A source
-   * cannot be added before the style loads — that is why the map
-   * shows one button per provider until then (see addMarkers). */
+  /** Returns the provider source, which exists once the style has loaded. */
   private getProviderSource(): maplibregl.GeoJSONSource | undefined {
     if (!this.map) return undefined;
     return this.map.getSource(PROVIDER_SOURCE_ID) as
@@ -389,26 +427,19 @@ export class MapLibreProvider implements MapProvider {
       cluster: true,
       clusterRadius: CLUSTER_RADIUS,
       clusterMaxZoom: CLUSTER_MAX_ZOOM,
-      // Buffer 0 (MapLibre's default is 128): a tile normally
-      // carries a buffer of its neighbours' points, so a provider
-      // near a tile edge is clustered in the neighbouring tile too —
-      // a lone single in its own tile and a member of a cluster next
-      // door — and the two views of it are both rendered. The map
-      // buttons must account for every provider exactly once (plan
-      // §3.3: same set as the list), so each provider belongs to
-      // exactly one tile. The trade: a group straddling a tile edge
-      // splits into two smaller clusters instead of one seamless
-      // one; both counts stay truthful and the sum stays exact.
+      // Buffer 0 (the MapLibre default is 128). With a buffer, a provider
+      // near a tile edge is clustered in the neighbouring tile too, and
+      // both views of it render. With buffer 0 each provider belongs to one
+      // tile, so the buttons account for each provider once. A group that
+      // straddles a tile edge splits into two clusters, and the counts sum
+      // to the exact total.
       buffer: 0,
     });
-    // Two layers reference the source, one for clusters and one for
-    // single points — they paint nothing (opacity 0), the HTML
-    // buttons are the visible markers. The layers are needed all the
-    // same: a source no layer references never generates tiles, and
-    // `querySourceFeatures` — which refreshMarkers reads the
-    // clusters and singles from — only returns features from tiles
-    // that exist. Without them the map shows no buttons at all once
-    // the style loads.
+    // Two layers, one for clusters and one for singles, reference the
+    // source. They paint nothing (opacity 0), and the HTML buttons are the
+    // visible markers. A source without a layer generates no tiles, and
+    // `queryRenderedFeatures`, which `refreshMarkers` reads, returns only
+    // features of rendered layers.
     this.map.addLayer({
       id: PROVIDER_CLUSTERS_LAYER_ID,
       type: 'circle',
@@ -434,13 +465,36 @@ export class MapLibreProvider implements MapProvider {
     void this.refreshMarkers();
   }
 
+  /**
+   * Shows the locations as buttons on the map.
+   *
+   * @param locations - The providers in list order. The map shows each
+   *   provider whose coordinates are finite and not both 0.
+   * @param colorMap - A colour by `type`, with a `default` key for any
+   *   other type.
+   * @remarks
+   * Steps:
+   * 1. Without a map, the call returns.
+   * 2. The same JSON for `locations` and the same `colorMap` object
+   *    return. A new `colorMap` object runs the next steps. Existing
+   *    buttons keep their colour until a rebuild, because the render
+   *    signature holds ids and counts.
+   * 3. The locations, the index by id, and the colours are stored, and
+   *    `refreshSeq` grows.
+   * 4. A loaded style gets the source, `setData`, and a render of
+   *    clustered buttons. Before `load`, each mappable provider gets one
+   *    button, and `load` switches the map to clusters.
+   *
+   * @example
+   * // Stub run, style not loaded, three providers, one at (0, 0):
+   * provider.addMarkers(locations, { community: '#059669', default: '#111111' });
+   * // buttons: single:1 'A, repair, 1 St' (#059669), single:3 'C' (#111111)
+   */
   addMarkers(locations: MarkerLocation[], colorMap: Record<string, string>): void {
     if (!this.map) return;
 
-    // Same providers, same order, same colours as last time: the
-    // pages rebuild their array on every render, and re-setting the
-    // source for an unchanged set would re-tile the worker for
-    // nothing. A changed set still flows through below.
+    // Step 2: a caller may rebuild an equal array on every render. A
+    // re-set of the source for equal data would re-tile the worker.
     const signature = JSON.stringify(locations);
     if (signature === this.locationsSignature && colorMap === this.colorMap) return;
     this.locationsSignature = signature;
@@ -448,7 +502,7 @@ export class MapLibreProvider implements MapProvider {
     this.locations = locations;
     this.locationsById = new Map(locations.map((loc) => [loc.id, loc]));
     this.colorMap = colorMap;
-    // New data invalidates any render still in flight.
+    // Step 3: new data invalidates any render in flight.
     this.refreshSeq += 1;
 
     if (this.styleLoaded) {
@@ -461,19 +515,14 @@ export class MapLibreProvider implements MapProvider {
       return;
     }
 
-    // No style yet — the source cannot exist, so there is no
-    // clustering to read. Every mappable provider still gets its own
-    // button (the S11.1 interim), so a failed background never takes
-    // the markers down with it; the switch to clustered buttons
-    // happens on `load` (onStyleReady). Results without usable
-    // coordinates are listed, never mapped — they are filtered here,
-    // never plotted at (0, 0).
+    // Step 4, no style: the source cannot exist, so no clusters can be
+    // read. The fallback gives each mappable provider a button, and a
+    // failed background keeps the markers.
     this.renderFallbackSingles();
   }
 
-  /** One button per mappable provider, in list order — the render
-   * used while the style has not loaded (no source, no clustering)
-   * and the fallback if the source cannot be read. */
+  /** Renders one button per mappable provider in list order. It serves
+   * before the style loads and when the source cannot be read. */
   private renderFallbackSingles(): void {
     if (!this.map) return;
     const mappable = this.locations.filter((loc) =>
@@ -495,12 +544,11 @@ export class MapLibreProvider implements MapProvider {
     });
   }
 
-  /** Re-render the buttons from the clustered source, in list order.
-   * The features come from the source's tiles at the current zoom, so
-   * a city zoom yields cluster buttons and a street zoom yields one
-   * button per provider in view. A render whose signature matches
-   * the last one rebuilds nothing — Tab focus survives pans and
-   * idles that change nothing visible. */
+  /** Rebuilds the buttons from the clustered source, in list order.
+   * A city zoom yields cluster buttons and a street zoom yields one
+   * button per provider in view. Steps: read the rendered features,
+   * de-duplicate, compare the signature, read the cluster leaves for
+   * list order, then rebuild and restore focus. */
   private async refreshMarkers(): Promise<void> {
     if (!this.map) return;
     const seq = this.refreshSeq;
@@ -510,13 +558,10 @@ export class MapLibreProvider implements MapProvider {
       return;
     }
 
-    // The buttons come from the features actually rendered at the
-    // current zoom in the current viewport — the two invisible
-    // layers above. `querySourceFeatures` is not the read: it
-    // returns features from every tile the source has loaded,
-    // including tiles at other zoom levels still in the cache, so
-    // the same provider is counted in several clusters at once
-    // (376 counted for 147 providers at city zoom).
+    // The features rendered at the current zoom in the current viewport,
+    // from the two invisible layers. `querySourceFeatures` would return
+    // every tile the source has loaded, including cached tiles of other
+    // zooms, and count one provider in several clusters.
     let features: GeoJSON.Feature[] | undefined;
     try {
       features = this.map.queryRenderedFeatures({
@@ -525,9 +570,9 @@ export class MapLibreProvider implements MapProvider {
     } catch {
       features = undefined;
     }
-    // The read failed (the layers are not there yet): one button
-    // per provider rather than an empty map — `sourcedata` or
-    // `idle` re-renders the clustered buttons when they arrive.
+    // A failed read means the layers are not there yet. One button per
+    // provider shows meanwhile, and `sourcedata` or `idle` re-renders
+    // the clustered buttons.
     if (features === undefined) {
       this.renderFallbackSingles();
       return;
@@ -557,15 +602,10 @@ export class MapLibreProvider implements MapProvider {
       }
     }
 
-    // De-duplicate: rendered features come back once per tile they
-    // appear in, and a GeoJSON tile carries a buffer around its edge,
-    // so a provider near a tile edge is returned by the neighbouring
-    // tile too — MapLibre only collapses duplicates inside one tile.
-    // Without this, the same provider is counted in several clusters
-    // at once (190 counted for 147 providers at city zoom). A single
-    // is the same provider by id; a cluster is the same cluster by
-    // its member count and its centre, which are the same in every
-    // tile copy (the centre is the average of the same members).
+    // De-duplicate: a rendered feature comes back once per tile that
+    // holds it. A single is the same provider by id. A cluster is the
+    // same cluster by member count and centre, which every tile copy
+    // shares.
     const deduped: RenderItem[] = [];
     const seenSingles = new Set<number>();
     const seenClusters = new Set<string>();
@@ -593,11 +633,9 @@ export class MapLibreProvider implements MapProvider {
       .join(',')}`;
     if (signature === this.lastRenderSignature) return;
 
-    // A cluster's place in Tab order is its first member's place in
-    // the list (plan §7: focus order is list order, not map-paint
-    // order), so the leaves are read for the clusters on screen.
-    // The read is async — if the data or the view changed while it
-    // ran, this render is stale and is dropped.
+    // A cluster sorts by the list position of its first member, so Tab
+    // order is list order. The leaf read is async, and a render is stale
+    // when `refreshSeq` changed during it.
     const source = this.getProviderSource();
     if (source) {
       await Promise.all(
@@ -626,9 +664,8 @@ export class MapLibreProvider implements MapProvider {
     items.sort((a, b) => a.sortKey - b.sortKey);
     this.lastRenderSignature = signature;
 
-    // Focus must survive the rebuild: if the user was tabbing
-    // through markers, the new button with the same key takes focus
-    // back, so the walk continues where it was.
+    // Focus survives the rebuild: the new button with the same marker key
+    // takes focus, so a Tab walk continues where it was.
     const active = document.activeElement as HTMLElement | null;
     const focusedKey =
       active && active.dataset && active.dataset.markerKey
@@ -672,9 +709,8 @@ export class MapLibreProvider implements MapProvider {
     this.clusterMarkers.clear();
   }
 
-  /** The marker announcement (plan §3.1): name, service in plain
-   * words, address — the same plain-language labels the list uses,
-   * never a raw enum. A picked marker adds ", selected". */
+  /** Builds the marker announcement: name, service, and address joined
+   * with `, `, plus `, selected` for the picked marker. */
   private markerAriaLabel(loc: MarkerLocation, selected: boolean): string {
     const parts = [loc.name];
     if (loc.service) parts.push(loc.service);
@@ -684,11 +720,10 @@ export class MapLibreProvider implements MapProvider {
     return label;
   }
 
-  /** One button per provider (plan §3.1). The visible label is short
-   * (the name); the full details live in the aria-label. The dot
-   * keeps the provider's colour, but colour is never the only carrier
-   * — the name is text, and the picked marker adds a border and a
-   * "Selected" tag, not a colour change alone. */
+  /** Creates one button per provider. The visible text is the name, and the
+   * `aria-label` adds service and address. The dot colour is
+   * `colorMap[type]`, then `colorMap.default`, then `#64748B`. A picked
+   * button gets the `marker-highlighted` class and a `Selected` tag. */
   private createSingleButton(loc: MarkerLocation): HTMLButtonElement {
     const color = this.colorMap[loc.type] || this.colorMap.default || '#64748B';
     const selected = this.highlightedMarkerId === loc.id;
@@ -702,9 +737,8 @@ export class MapLibreProvider implements MapProvider {
     const dot = document.createElement('span');
     dot.className = 'marker-dot';
     dot.setAttribute('aria-hidden', 'true');
-    // `background`, not `background-color`: the 'mixed' colour is a
-    // split gradient (S4.7), and a solid colour renders the same
-    // through `background`.
+    // Set `background`, which accepts the gradient of the `mixed` colour
+    // and a solid colour alike. `background-color` takes a solid colour alone.
     dot.style.background = color;
     const name = document.createElement('span');
     name.className = 'marker-name';
@@ -725,10 +759,8 @@ export class MapLibreProvider implements MapProvider {
     return el;
   }
 
-  /** One button per cluster (plan §3.2): a shape that differs from a
-   * single-provider marker, showing the count as text — "12
-   * providers", never a bare dot. The count is text, not colour
-   * alone. */
+  /** Creates one button per cluster, with the count as text, such as
+   * `12 providers`. A click runs `activateCluster`. */
   private createClusterButton(
     clusterId: number,
     count: number,
@@ -752,18 +784,16 @@ export class MapLibreProvider implements MapProvider {
     return el;
   }
 
-  /** Camera animation length (S11.2, S11.3): see cameraMotion.ts —
-   * reduced motion jumps, and so does a move while the style has not
-   * loaded (an animated move would never arrive there). */
+  /** Returns the camera duration: 0 under reduced motion or before the
+   * style loads, otherwise `ms`. Every move before the style loads is
+   * instant. */
   private cameraDuration(ms: number): number {
     return cameraDurationMs(ms, { styleLoaded: this.styleLoaded });
   }
 
-  /** Cluster activation, mouse and keyboard identically (plan §3.2):
-   * zoom to the cluster's expansion zoom, centred on the cluster. If
-   * the cluster cannot expand further, activation moves focus to the
-   * first list entry in that cluster instead of doing nothing.
-   * Reduced motion disables the zoom animation. */
+  /** Zooms to the expansion zoom of the cluster, centred on it. When
+   * the cluster cannot expand further, focus goes to its first list
+   * entry. Mouse and keyboard take the same path. */
   private async activateCluster(
     clusterId: number,
     lngLat: [number, number],
@@ -776,8 +806,8 @@ export class MapLibreProvider implements MapProvider {
     try {
       expansionZoom = await source.getClusterExpansionZoom(clusterId);
     } catch {
-      // The expansion zoom is unknown — treat the cluster as unable
-      // to expand, so activation still does something useful.
+      // An unknown expansion zoom counts as no expansion, so the click
+      // still moves focus.
       expansionZoom = Number.POSITIVE_INFINITY;
     }
     if (!this.map) return;
@@ -809,8 +839,7 @@ export class MapLibreProvider implements MapProvider {
     } catch {
       memberIds = [];
     }
-    // In list order, so the first entry is the one the list shows
-    // first — the page then focuses that entry.
+    // List order, so the first entry is the one the list shows first.
     const ordered = this.locations
       .map((loc) => loc.id)
       .filter((id) => memberIds.includes(id));
@@ -819,6 +848,17 @@ export class MapLibreProvider implements MapProvider {
     }
   }
 
+  /**
+   * Removes every button and empties the source.
+   *
+   * @remarks
+   * The locations, the signatures, and the highlight reset. `refreshSeq`
+   * grows, so a render in flight stops. The colour map stays.
+   *
+   * @example
+   * // Stub run, style loaded, providers on the map:
+   * provider.clearMarkers(); // source `providers` gets setData with 0 features; 0 buttons
+   */
   clearMarkers(): void {
     this.removeAllButtons();
     const source = this.getProviderSource();
@@ -833,11 +873,25 @@ export class MapLibreProvider implements MapProvider {
     this.clearHighlight();
   }
 
+  /**
+   * Moves the camera to a point.
+   *
+   * @param lat - Latitude in degrees.
+   * @param lng - Longitude in degrees.
+   * @param zoom - Target zoom. Defaults to 15.
+   * @remarks
+   * The move takes 1500 ms, or 0 ms (a jump) under reduced motion or
+   * before the style loads. Without a map the call returns.
+   *
+   * @example
+   * // Stub run: flyTo(42, -71) before load, then flyTo(42, -71, 10) after.
+   * // { center: [-71, 42], zoom: 15, duration: 0 }
+   * // { center: [-71, 42], zoom: 10, duration: 1500 }
+   */
   flyTo(lat: number, lng: number, zoom = 15): void {
     if (!this.map) return;
-    // Duration 0 jumps when the style has not loaded or the user
-    // prefers reduced motion (see cameraDuration) — an animated fly
-    // would never arrive in the first case.
+    // Step 2: `cameraDuration` jumps when an animated fly would not
+    // arrive (style unloaded) or the user prefers reduced motion.
     this.map.flyTo({
       center: [lng, lat],
       zoom,
@@ -845,14 +899,25 @@ export class MapLibreProvider implements MapProvider {
     });
   }
 
+  /**
+   * Fits the camera to the bounding box of the points.
+   *
+   * @param locations - The points. An empty array returns without a move.
+   * @param padding - Pixels around the box. Defaults to 50.
+   * @remarks
+   * The zoom caps at `MAP_MAX_ZOOM`, so a single point stops at street
+   * level. The move takes 500 ms, or 0 ms under reduced motion or before
+   * the style loads.
+   *
+   * @example
+   * // Stub run: fitBounds([{ lat: 1, lng: 2 }, { lat: 3, lng: -4 }]) after load.
+   * // bounds [[-4, 1], [2, 3]], { padding: 50, maxZoom: 16, duration: 500 }
+   */
   fitBounds(locations: Array<{ lat: number; lng: number }>, padding = 50): void {
     if (!this.map || locations.length === 0) return;
 
-    // Capped at the maximum zoom (plan §3.3): a single provider must
-    // not fill the screen at street level. Duration 0 jumps when the
-    // style has not loaded or the user prefers reduced motion (see
-    // cameraDuration) — an animated fit would never arrive in the
-    // first case.
+    // The box runs from the smallest to the largest longitude and
+    // latitude. `maxZoom` caps a single provider at street level.
     const lngs = locations.map((loc) => loc.lng);
     const lats = locations.map((loc) => loc.lat);
     this.map.fitBounds(
@@ -864,13 +929,45 @@ export class MapLibreProvider implements MapProvider {
     );
   }
 
+  /**
+   * Draws a walking route and fits the view to it.
+   *
+   * @param fromLat - Start latitude.
+   * @param fromLng - Start longitude.
+   * @param toLat - End latitude.
+   * @param toLng - End longitude.
+   * @remarks
+   * Steps:
+   * 1. Without a map, the call returns.
+   * 2. `clearRoute` removes the previous route, so the old line goes
+   *    before the new request starts.
+   * 3. A GET to the Open Source Routing Machine (OSRM) walking endpoint,
+   *    with coordinates as `lng,lat` and
+   *    `overview=full&geometries=geojson`.
+   * 4. A response that is not ok, a network error, or a parse error is
+   *    logged with `console.error` and the call resolves. The failure
+   *    stays with the provider.
+   * 5. A response without routes draws nothing.
+   * 6. Before the style loads, the first route's coordinates wait in
+   *    `pendingRoute` and draw on `load`.
+   * 7. Otherwise `drawRoute` adds the line and fits the view.
+   *
+   * Two calls that wait for `load` draw once, with the coordinates of the
+   * last response.
+   *
+   * @example
+   * // Stub fetch, style loaded:
+   * await provider.showRoute(42.3, -71.1, 42.4, -71.0);
+   * // GET https://router.project-osrm.org/route/v1/walking/-71.1,42.3;-71,42.4?overview=full&geometries=geojson
+   * // map: addSource 'route', addLayer 'route-line', fitBounds with padding 50
+   */
   async showRoute(fromLat: number, fromLng: number, toLat: number, toLng: number): Promise<void> {
     if (!this.map) return;
 
     this.clearRoute();
 
     try {
-      // OSRM expects coordinates in lng,lat format
+      // OSRM takes coordinates as lng,lat.
       const response = await fetch(
         `https://router.project-osrm.org/route/v1/walking/${fromLng},${fromLat};${toLng},${toLat}?overview=full&geometries=geojson`,
       );
@@ -879,8 +976,8 @@ export class MapLibreProvider implements MapProvider {
       const data = await response.json();
       if (data.routes && data.routes.length > 0) {
         const coordinates = data.routes[0].geometry.coordinates as Array<[number, number]>;
-        // A source cannot be added before the style loads — hold the
-        // route and apply it on `load` instead of throwing.
+        // A source cannot be added before the style loads, so the route
+        // waits for `load`.
         if (!this.map.isStyleLoaded()) {
           this.pendingRoute = coordinates;
           this.map.once('load', () => {
@@ -899,6 +996,8 @@ export class MapLibreProvider implements MapProvider {
     }
   }
 
+  /** Adds the route line, then fits the view to its coordinates with
+   * padding 50. */
   private drawRoute(coordinates: Array<[number, number]>): void {
     if (!this.map) return;
     this.map.addSource(this.routeSourceId, {
@@ -922,7 +1021,7 @@ export class MapLibreProvider implements MapProvider {
     });
     const source = this.map.getSource(this.routeSourceId);
     if (source && source.type === 'geojson') {
-      // Fit the view to the route, as the old provider did.
+      // Fit the view to the route.
       const lngs = coordinates.map((c) => c[0]);
       const lats = coordinates.map((c) => c[1]);
       this.map.fitBounds(
@@ -935,6 +1034,14 @@ export class MapLibreProvider implements MapProvider {
     }
   }
 
+  /**
+   * Removes the route line and any route waiting for `load`.
+   * Without a map the call returns.
+   *
+   * @example
+   * // Stub run, after showRoute drew a route:
+   * provider.clearRoute(); // layers left: providers-clusters, providers-singles; source left: providers
+   */
   clearRoute(): void {
     if (!this.map) return;
     this.pendingRoute = null;
@@ -946,12 +1053,26 @@ export class MapLibreProvider implements MapProvider {
     }
   }
 
+  /**
+   * Marks one provider as selected.
+   *
+   * @param locationId - The `id` of a provider. A call with the stored
+   *   id returns. A different id first clears the previous mark.
+   * @remarks
+   * The id is stored even when no button for it is on the map, for
+   * example inside a cluster or outside the view. A button that renders
+   * later takes the mark as the class `marker-highlighted` and an
+   * `aria-label` that ends with `, selected`. A button already on the
+   * map also gets z-index 1000.
+   *
+   * @example
+   * // Stub run, style not loaded, provider 3 named 'C':
+   * provider.highlightMarker(3); // aria-label 'C, selected'
+   * provider.highlightMarker(99); // provider 3 returns to 'C'
+   */
   highlightMarker(locationId: number): void {
-    // The highlight is stored even when the marker is not on the map
-    // right now — the provider may be inside a cluster, or outside
-    // the current bounds. The button takes the class when it renders
-    // (see createSingleButton), so a pick that lands while the map
-    // is still zooming to it is never lost.
+    // The stored id outlives the button: the class applies in
+    // `createSingleButton` when the button renders.
     if (this.highlightedMarkerId === locationId) return;
     this.clearHighlight();
     this.highlightedMarkerId = locationId;
@@ -968,6 +1089,7 @@ export class MapLibreProvider implements MapProvider {
     }
   }
 
+  /** Removes the mark from the selected button and forgets the id. */
   clearHighlight(): void {
     if (this.highlightedMarkerId !== null) {
       const marker = this.markers.get(this.highlightedMarkerId);
@@ -984,20 +1106,51 @@ export class MapLibreProvider implements MapProvider {
     this.highlightedMarkerId = null;
   }
 
+  /**
+   * Registers the marker click callback. A new registration replaces the
+   * previous one.
+   *
+   * @param callback - Receives the provider `id`.
+   *
+   * @example
+   * // Stub run: click on the button of provider 1.
+   * provider.onMarkerClick((id) => clicked.push(id)); // clicked: [1]
+   */
   onMarkerClick(callback: (locationId: number) => void): void {
     this.markerClickHandler = callback;
   }
 
+  /**
+   * Registers the callback for a cluster that cannot expand further. A new
+   * registration replaces the previous one.
+   *
+   * @param callback - Receives the member ids in list order.
+   *
+   * @example
+   * // Stub run: zoom 16, list order 1, 3, cluster leaves 3 and 1, click on the cluster.
+   * // callback receives [1, 3]; the camera does not move.
+   */
   onClusterFocusFirst(callback: (locationIds: number[]) => void): void {
     this.clusterFocusHandler = callback;
   }
 
+  /**
+   * Registers the callback for the end of each move. A new registration
+   * replaces the previous one.
+   *
+   * @param callback - Receives the view bounds in degrees and the zoom.
+   *
+   * @example
+   * // Stub run, stub bounds, zoom 16, `moveend` fires:
+   * // callback receives { north: 43, south: 42, east: -71, west: -72, zoom: 16 }
+   */
   onMapMove(
     callback: (bounds: { north: number; south: number; east: number; west: number; zoom: number }) => void,
   ): void {
     this.mapMoveHandler = callback;
   }
 
+  /** Returns `'maplibre'`. */
   getProviderName(): string {
     return 'maplibre';
   }
