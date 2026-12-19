@@ -12,27 +12,27 @@ import {
 } from '../../decision';
 
 /**
- * #76 alias route: `/decide/repair` renders the preferences step — the
- * first repair question ("What matters most to you?", money or time).
- * Continue leads to the travel step (`/decision/travel`, which has no
- * alias), which asks the remaining repair question (how far) and then
- * sends the journey to `/search` or `/results` as a function of the
- * answers. The alias flow skips the recommendation step, which asks no
- * question, so Back here returns to `/decide/service-type`.
+ * Route `/decide/repair`. Renders `PreferencesStep` with the three repair questions: repair mode,
+ * priority, and willing distance.
  *
- * S2.3 (#86) revised the mapping: this page now asks all three of
- * #86's repair fields, not only priority. "How do you want to repair
- * it?" is a new journey field (`repairMode`, `repairMode=` in the URL)
- * — it had no home in the five-step flow — and "How far do you want
- * to go?" is the travel step's willing distance, already in journey
- * state and the URL (`distance=`), rendered here as well so the page
- * asks it before travel does. The state for all three fields is
- * controlled by this top-level page component, per #86: it owns the
- * values, passes them down to the shared step with their change
- * handlers, and each change writes the store and syncs the URL with a
- * replace navigation, the S1.4 pattern, so a shared link opens with
- * the answers pre-filled. The fields are optional and the repair mode
- * does not change routing or results yet — see the S2.3 entry.
+ * @remarks
+ * Steps in the order the route runs them:
+ *
+ * 1. `validateSearch` parses the URL query with `parseDecisionSearchParams`.
+ * 2. `beforeLoad` merges the valid query values into the stored journey with `hydrateJourneyFromSearch`.
+ *    The route keeps the goal from the stored journey or the link. A visit without a goal reaches the
+ *    `PreferencesStep` guard, which navigates to `/decide`.
+ * 3. `RepairPage` starts three state values from the hydrated journey: `repairMode`, `priority`,
+ *    and `willingDistance`. A shared link opens with its answers filled in.
+ * 4. `PreferencesStep` renders the three questions and calls one change handler per answer.
+ * 5. Each change handler sets its state value and writes the value to the stored journey.
+ *    It then replaces the URL with the stored journey as search parameters: `repairMode=`,
+ *    `priority=`, and `distance=`.
+ * 6. Continue navigates to `/decision/travel`, which asks for the location and then navigates to
+ *    `/search` or `/results`.
+ * 7. Back navigates to `/decide/service-type`.
+ *
+ * The page component owns the three values so that the URL and the store follow each answer.
  */
 export const Route = createFileRoute('/decide/repair')({
   validateSearch: (search) => parseDecisionSearchParams(search),
@@ -45,14 +45,15 @@ export const Route = createFileRoute('/decide/repair')({
 function RepairPage() {
   const navigate = useNavigate();
   const journey = useJourneyState();
-  // beforeLoad hydrates the journey from the URL before first render,
-  // so these start from the shared link's answers when present.
+  // Step 3: `beforeLoad` hydrated the journey before this render, so each state value starts
+  // from the answer in the shared link when the link carries one.
   const [repairMode, setRepairMode] = useState<RepairMode | undefined>(journey.repairMode);
   const [priority, setPriority] = useState<DecisionPriority | undefined>(journey.priority);
   const [willingDistance, setWillingDistance] = useState<number | undefined>(
     journey.willingDistance,
   );
 
+  // Step 5: write the patch to the store, then replace the URL with the stored journey.
   const syncField = (patch: {
     repairMode?: RepairMode;
     priority?: DecisionPriority;
@@ -66,6 +67,8 @@ function RepairPage() {
     });
   };
 
+  // Step 4: `guardGoalTo` and `guardItemsTo` send a journey without a goal to `/decide`,
+  // and a journey without items to `/decide/service-type`.
   return (
     <PreferencesStep
       routes={{
