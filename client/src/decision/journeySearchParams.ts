@@ -32,7 +32,7 @@ export const REPAIR_MODES: RepairMode[] = ['event', 'shop'];
 export const ITEM_CONDITIONS: ItemCondition[] = ['working', 'broken'];
 export const ITEM_INTENTS: ItemIntent[] = ['keep', 'pass-on'];
 /**
- * The allowed values of `willingDistance`, in miles.
+ * Lists the allowed values of `willingDistance`, in miles.
  */
 export const WILLING_DISTANCES = [1, 3, 5, 10, 20];
 
@@ -55,8 +55,8 @@ const TYPE_TO_SLUG: Record<string, string> = Object.fromEntries(
 );
 
 /**
- * The decision search parameters as the router carries them. Every field is
- * optional.
+ * Carries the decision search parameters as the router holds them. Every
+ * field is optional.
  */
 export interface DecisionSearchParams {
   goal?: string;
@@ -221,8 +221,6 @@ export function journeyFromSearchParams(search: DecisionSearchParams): Partial<J
 }
 
 /**
- * Builds the search parameters for a journey.
- *
  * @param state - The journey. The input stays unchanged.
  * @returns A new object. A key is present only for a field that has a value.
  *   The keys:
@@ -295,8 +293,8 @@ export function searchParamsFromJourney(state: JourneyState): DecisionSearchPara
  *   write. After that, what {@link updateJourneyState} throws, when a write
  *   happens.
  * @remarks The steps run in this order:
- *   1. {@link journeyFromSearchParams} builds the patch from `search`. A throw
- *      here ends the call before any read or write.
+ *   1. Builds the patch from `search` with {@link journeyFromSearchParams}. A
+ *      throw here ends the call before any read or write.
  *   2. When the patch is `{}`, the function returns. Storage and events stay as
  *      they were.
  *   3. {@link getJourneyState} reads the stored journey. Damaged storage, as
