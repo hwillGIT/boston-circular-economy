@@ -6,8 +6,8 @@ import {
 } from '../../decision';
 
 /**
- * Route `/decide`, the entry page of the alias flow. It asks the goal question and offers a direct
- * link to each path below it.
+ * Renders route `/decide`, the entry page of the alias flow. It asks the goal question and offers
+ * a direct link to each path below it.
  *
  * @remarks
  * The route runs in these steps:
@@ -35,11 +35,11 @@ function DecidePage() {
   // `/decide/service-type`.
   // Step 4: the link section follows `GoalStep`, below the goal choices and Continue. The goal
   // choices stay the main way in, and the links shortcut a visitor who already knows the path.
-  // The page component holds no answers, because `GoalStep` owns the goal state.
+  // `GoalStep` owns the goal state, so the page component holds the links alone.
   // The reuse, recycle, and repair links carry the goal only: `?goal=reuse`, `?goal=recycle`,
-  // and `?goal=repair`. Each target then opens with its goal set from a fresh state. The repair
-  // page sends a journey without a goal to `/decide`. The join link carries no search
-  // parameters, because the join page reads no journey.
+  // and `?goal=repair`. Each target opens with its goal set from a fresh state.
+  // The repair page sends a journey without a goal to `/decide`.
+  // The join link carries an empty query, because the join page reads no journey.
   return (
     <>
       <GoalStep routes={{ self: '/decide', next: '/decide/service-type' }} />
