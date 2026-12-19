@@ -58,12 +58,12 @@ export interface DecisionLayoutProps {
  * @returns The `decision-shell` element: the utility bar, the progress bar
  *   when its props are set, and `main` around `children`.
  * @remarks Mount: the layout runs `enterPage` after two animation frames and
- *   again 120 ms later. It runs `enterPage` on each change inside `main`
- *   until an `h1` has focus. `enterPage` scrolls the window to the saved Y, or
- *   to the top. It then gives the first `h1` of `main` `tabIndex` -1 and
- *   focus, without a scroll. An unmount cancels the frames, the timer, and
- *   the observer. The mount reads `restoreScrollKey` once, so a later change
- *   of the prop reaches no part of the mount behavior.
+ *   again 120 ms later. It runs `enterPage` when a node is added to or removed
+ *   from `main`, until an `h1` has focus. `enterPage` scrolls the window to
+ *   the saved Y, or to the top. It then gives the first `h1` of `main`
+ *   `tabIndex` -1 and focus, without a scroll. An unmount cancels the frames,
+ *   the timer, and the observer. The mount reads `restoreScrollKey` once, so a
+ *   later change of the prop reaches no part of the mount behavior.
  *
  *   Saved Y: a value that `Number` reads as a finite number, including `0` for
  *   `''` and a negative number, is the scroll Y. A key that is absent or reads
@@ -138,7 +138,8 @@ export function DecisionLayout({
     });
 
 
-    // A heading that renders after mount triggers a run, which focuses it.
+    // A node added to or removed from `main` triggers a run. A heading that
+    // renders after mount gets focus this way.
     if (mainRef.current) {
       headingObserver = new MutationObserver(enterPage);
       headingObserver.observe(mainRef.current, { childList: true, subtree: true });
