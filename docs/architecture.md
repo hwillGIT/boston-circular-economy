@@ -1,6 +1,6 @@
 # Architecture
 
-This guide states how the client and the server divide the work and where the journey is stored. It also covers routing, the map, and what does not work yet. It describes the code on this branch. Source files hold the contracts, and this guide links to them.
+This guide states how the client and the server divide the work and where the journey is stored. It also covers routing, the map, and what does not work yet. It describes the code. Source files hold the contracts, and this guide links to them.
 
 ## How do the client and the server divide the work?
 
@@ -79,7 +79,7 @@ The decision journey runs in this order:
 
 The `/decide` routes form a second entry path. `/decide` shows the goal step and continues to `/decide/service-type`.
 
-`routeTree.gen.ts` can differ from the route files. On this branch, `pages/search.tsx` declares `/search` and `pages/search/index.tsx` declares `/search/`. The committed tree registers only `/search/`. Running `npm test` regenerates the tree, and the new tree adds `/search` as a parent route. Discard that change unless you add or remove a route.
+`routeTree.gen.ts` can differ from the route files. `pages/search.tsx` declares `/search` and `pages/search/index.tsx` declares `/search/`. The committed tree registers only `/search/`. Running `npm test` regenerates the tree, and the new tree adds `/search` as a parent route. Discard that change unless you add or remove a route.
 
 With the committed tree, `npx tsc -b` in `client/` reports two errors in `pages/search.tsx`. They clear after the tree regenerates.
 
@@ -124,7 +124,7 @@ The comment in `co2.ts` that points to a server impact policy names a file that 
 
 ## What does not work yet?
 
-These limits come from reading the code on this branch.
+These limits come from reading the code.
 
 | Limit | Evidence |
 | --- | --- |
@@ -133,4 +133,4 @@ These limits come from reading the code on this branch.
 | The client location type differs from the server `SearchResult`. | The client expects a numeric `id` and flat address fields. The server sends a string `id` and an `address` object. |
 | Some comments name server files that are not in the repository, such as `server/src/index.ts` and `server/src/db/migrations.ts`. | `git ls-files server` omits both. |
 | The server reads one JSON file as its whole data store and serves every caller alike. | [`router.py`](../server/src/api/public/router.py). |
-| `npm run lint -w client` reports errors on this branch. | The errors are in files that this guide does not touch. |
+| `npm run lint -w client` reports errors. | The errors are in files that this guide does not touch. |
