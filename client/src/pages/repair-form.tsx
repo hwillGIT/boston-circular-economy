@@ -146,14 +146,14 @@ export interface RepairNoteDetails {
  * @example
  * buildRepairNote({ provider: 'Fixit Clinic', item: 'Jacket', problem: 'Zipper stuck',
  *   tried: 'yes', triedDetail: ' Pliers ', brand: ' Levi ', model: '', year: '2019',
- *   firstName: 'Denise', lastName: 'Carter', email: 'd@x.org', phone: ' 617-555-0100 ' });
+ *   firstName: 'First', lastName: 'Last', email: 'd@x.org', phone: ' 617-555-0100 ' });
  * // Repair note — Fixit Clinic
  * // Item: Jacket
  * // What is wrong: Zipper stuck
  * // Tried to fix it before: Yes — Pliers
  * // Brand: Levi
  * // Year bought: 2019
- * // Name: Denise Carter
+ * // Name: First Last
  * // Email: d@x.org
  * // Phone: 617-555-0100
  * //
@@ -189,7 +189,7 @@ export function buildRepairNote(details: RepairNoteDetails): string {
  *   Both are `''` for a blank name.
  *
  * @example
- * splitRegistrationName('Denise Carter'); // { firstName: 'Denise', lastName: 'Carter' }
+ * splitRegistrationName('First Last'); // { firstName: 'First', lastName: 'Last' }
  * splitRegistrationName('  Mary  Ann   Smith '); // { firstName: 'Mary', lastName: 'Ann Smith' }
  * splitRegistrationName('   '); // { firstName: '', lastName: '' }
  */
