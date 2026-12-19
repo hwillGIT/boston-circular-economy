@@ -47,6 +47,8 @@ The `openapi-fetch` layer throws its own `ApiError`, with `status` and `body`. I
 
 Most pages show a fixed sentence and not the thrown message. Three places use the message. `/search` matches the text `not covered by the listings` in the message to show a ZIP-specific sentence, and no server code produces that text. `/feedback` shows the message when it is not empty and does not start with `API `. `ActivityLogForm` always shows the message. With this server, every error status gives a message that starts with `API `, so `/feedback` shows its fixed sentence and `ActivityLogForm` shows the `API {status}` text.
 
+An `Error` that is not an `ApiError` follows the same `/feedback` rule.
+
 `fetchJSON` reads a bearer token from `localStorage` under `bce_token` and sends it when present. The server checks no token. [`client.ts`](../client/src/lib/api/client.ts) states when it is sent and what happens when the read throws.
 
 ## What remains after a failure?
@@ -56,6 +58,7 @@ Most pages show a fixed sentence and not the thrown message. Three places use th
 | Any `GET` call | Nothing is written. The page shows its error state, and the journey in `sessionStorage` stays. |
 | `createRegistration` | The form shows an error and enables the button again. The page does not move to `/confirmation`. |
 | `logActivity` in `ActivityLogForm` | The form shows the error. `recordActivity` runs after the call succeeds, so a failed call leaves the streak in `localStorage` as it was. If `recordActivity` throws, the form shows that error although `logActivity` had succeeded. [`activities.ts`](../client/src/lib/api/activities.ts) states what remains unknown to the form after a failed response. |
+| `submitFeedback` in `/feedback` | The form shows the error line. |
 | `GET /api/v1/search` | The server writes nothing. |
 | ETL jobs | See [Data pipeline](data-pipeline.md). |
 
@@ -65,6 +68,7 @@ Most pages show a fixed sentence and not the thrown message. Three places use th
 | --- | --- |
 | A page starts a new fetch before the old one ends. | `/search`, `/results`, `/options/$optionId`, `/confirmation`, `/feedback`, and `/repair-form` set a `cancelled` flag in the effect cleanup. They ignore the late response. The old request still runs to the end. |
 | The registration form submits twice. | The button is disabled while the call runs, so a second click does nothing. |
+| The feedback form submits twice. | The submit button is disabled while the call runs. Two `submitFeedback` calls at once send two `POST` requests. |
 | `ActivityLogForm` submits twice. | The submit button is disabled while the call runs. Two `logActivity` calls at once send two `POST` requests, as [`activities.ts`](../client/src/lib/api/activities.ts) states. |
 | `useExploreLocations` loads again after a retry. | The hook does not cancel the earlier call. The last response to arrive sets the state. |
 | Two browser tabs change the journey. | Each tab has its own `sessionStorage`, so neither sees the other. |
