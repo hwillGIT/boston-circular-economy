@@ -1,33 +1,22 @@
 import { useSyncExternalStore } from 'react';
 
+/**
+ * Stores the journey, the visitor's answers in the decision steps, in
+ * `sessionStorage` under the key `boston-repair-journey`.
+ */
+
 export type DecisionGoal = 'repair' | 'reuse' | 'circular' | 'recycle';
 export type DecisionPriority = 'money' | 'time';
 export type TravelMode = 'walk' | 'transit' | 'bike' | 'drive';
 /**
- * The two service-type fields (#85, S2.2) — the condition and intent
- * radios from the Figma decision-tool page. Values are provisional:
- * #85 and the Figma inventory name the fields ("condition and intent
- * radios") but not the exact option wording, and the Figma file itself
- * is not readable from here, so the labels below are the closest plain
- * wording. The pair maps to the Figma routing note's four outcomes —
- * see `serviceTypeSuggestion`.
+ * Holds the condition of the item. `ItemIntent` holds what the visitor wants
+ * to do with it.
  */
 export type ItemCondition = 'working' | 'broken';
 export type ItemIntent = 'keep' | 'pass-on';
 /**
- * The repair-mode field (#86, S2.3) — "How do you want to repair it?"
- * on `/decide/repair`. Values are provisional: #86 and the Figma
- * inventory name the field ("repair mode" on the Decision tool -
- * Location frame and the Repair frame) but not the exact option
- * wording, and the Figma file itself is not readable from here, so
- * the two options below are named from the provider kinds the app
- * actually lists — a free repair event (Fixit Clinic, the results
- * page's FREE group) and a paid repair shop (the PAID group; the
- * Figma provider pages are a Fixit Clinic event page and standalone
- * shop pages). A do-it-yourself option would need guidance content
- * that does not exist anywhere in the app, so it is not offered.
- * The answer is captured, persisted in the URL, and carried forward,
- * but it does not change routing or results yet — see the S2.3 entry.
+ * Selects the repair route: `event` is a free repair event, and `shop` is a
+ * paid shop.
  */
 export type RepairMode = 'event' | 'shop';
 
@@ -52,11 +41,10 @@ export interface RepairItem {
 
 export interface JourneyState {
   goal?: DecisionGoal;
-  /** #85 / S2.2: the item's condition, asked on `/decide/service-type`. */
+  /** The URL sets it. */
   condition?: ItemCondition;
-  /** #85 / S2.2: what the user wants to do with the item, same page. */
+  /** Holds what the visitor wants to do with the item. The URL sets it. */
   intent?: ItemIntent;
-  /** #86 / S2.3: how the user wants the repair done, asked on `/decide/repair`. */
   repairMode?: RepairMode;
   items: RepairItem[];
   priority?: DecisionPriority;
@@ -120,6 +108,40 @@ function sanitizeState(value: unknown): JourneyState {
   };
 }
 
+/**
+ * Reads the stored journey.
+ *
+ * @returns The journey from `sessionStorage`. The steps run in this order, and
+ *   the first step that applies ends the call with the empty journey,
+ *   `{ items: [], locationInput: '' }`:
+ *   1. There is no `window`.
+ *   2. The store cannot be read.
+ *   3. The key is absent from the store.
+ *   4. The stored text is not valid JSON.
+ *   5. The stored JSON is not an object, such as `null`, a number, or text.
+ *
+ *   Otherwise step 6 checks each field. An optional field that fails its check
+ *   is missing from the result. `items` becomes `[]` and `locationInput`
+ *   becomes `''`.
+ * @remarks The checks of step 6: `items` keeps only entries that have the
+ *   string fields `id`, `type`, `brand`, and `model`. An entry keeps any extra
+ *   properties it has, because the check reads only those four fields.
+ *   `locationInput` is cut to 100 characters. `willingDistance` is 1, 3, 5, 10,
+ *   or 20.
+ *
+ *   The cut counts UTF-16 code units, as `slice(0, 100)` does. An emoji takes
+ *   two units. When the cut falls between them, the text ends with a lone high
+ *   surrogate. 98 letters and an emoji are 100 units and stay whole. 99 letters
+ *   and an emoji end in the lone half.
+ *
+ *   A damaged stored value stays in storage until the next write. The empty
+ *   journey is one shared object.
+ *
+ * @example
+ * // storage holds {"goal":"reuse","items":[],"locationInput":"02131","bogus":1}
+ * getJourneyState();
+ * // { goal: 'reuse', items: [], locationInput: '02131' }
+ */
 export function getJourneyState(): JourneyState {
   if (typeof window === 'undefined') return EMPTY_STATE;
 
@@ -131,6 +153,39 @@ export function getJourneyState(): JourneyState {
   }
 }
 
+/**
+ * Merges a patch into the stored journey and saves the result.
+ *
+ * @param patch - The fields to set. A key that is present replaces the stored
+ *   field. When its value is `undefined` or not allowed, the field is cleared
+ *   as in {@link getJourneyState}. A key that is absent leaves the field alone.
+ *   `items` replaces the whole list.
+ * @returns The journey that was saved, with every field checked as in
+ *   {@link getJourneyState}.
+ * @throws What `sessionStorage.setItem` throws, such as a quota error. Throws
+ *   `ReferenceError` when there is no `window`.
+ * @remarks The steps run in this order:
+ *   1. Read the stored journey with {@link getJourneyState}.
+ *   2. Merge `patch` over it.
+ *   3. Check every field.
+ *   4. Save the result with `setItem`.
+ *   5. Fire `boston-repair-journey-change`.
+ *   6. Return the saved journey.
+ *
+ *   `patch` stays unchanged. Every call runs all the steps, including `{}`.
+ *
+ *   Failure residue: when `setItem` throws, the stored journey keeps its
+ *   earlier value and the call ends before the event.
+ *
+ *   Overlap: a call reads, merges, and writes in one synchronous step, so two
+ *   calls in one tab run one after the other. Each tab has its own storage.
+ *
+ * @example
+ * updateJourneyState({ goal: 'repair', willingDistance: 5, locationInput: '02131' });
+ * // { goal: 'repair', items: [], locationInput: '02131', willingDistance: 5 }
+ * updateJourneyState({ goal: 'nope' as never });
+ * // { items: [], locationInput: '02131', willingDistance: 5 }
+ */
 export function updateJourneyState(patch: Partial<JourneyState>): JourneyState {
   const next = sanitizeState({ ...getJourneyState(), ...patch });
   window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(next));
@@ -138,6 +193,20 @@ export function updateJourneyState(patch: Partial<JourneyState>): JourneyState {
   return next;
 }
 
+/**
+ * Clears the stored journey.
+ *
+ * @throws What `sessionStorage.removeItem` throws. Throws `ReferenceError` when
+ *   there is no `window`.
+ * @remarks It removes the storage key and then fires
+ *   `boston-repair-journey-change`. It fires the event even when nothing was
+ *   stored. When `removeItem` throws, the stored journey keeps its value and
+ *   the call ends before the event.
+ *
+ * @example
+ * resetJourneyState();
+ * getJourneyState(); // { items: [], locationInput: '' }
+ */
 export function resetJourneyState(): void {
   window.sessionStorage.removeItem(STORAGE_KEY);
   window.dispatchEvent(new Event(JOURNEY_EVENT));
@@ -152,6 +221,9 @@ function subscribe(listener: () => void): () => void {
   };
 }
 
+// useSyncExternalStore compares snapshots by reference. The code keeps the last
+// object until the stored content changes, so snapshots compare equal by
+// reference.
 let cachedSerialized = '';
 let cachedState = EMPTY_STATE;
 
@@ -165,10 +237,39 @@ function getSnapshot(): JourneyState {
   return cachedState;
 }
 
+/**
+ * Returns the stored journey and re-renders the component when the journey
+ * changes.
+ *
+ * @returns What {@link getJourneyState} returns. During a server
+ *   render it returns the empty journey, whatever the storage holds.
+ * @remarks The event `boston-repair-journey-change` and the window `storage`
+ *   event each make it read storage again. It returns the same object while the
+ *   checked journey is unchanged.
+ *
+ * @example
+ * // storage holds a goal of 'reuse'
+ * const Goal = () => createElement('p', null, useJourneyState().goal ?? 'none');
+ * renderToString(createElement(Goal)); // '<p>none</p>'
+ */
 export function useJourneyState(): JourneyState {
   return useSyncExternalStore(subscribe, getSnapshot, () => EMPTY_STATE);
 }
 
+/**
+ * Makes a new item for the journey.
+ *
+ * @param type - The item type. It is stored as given. Defaults to `''`.
+ * @returns A new object with the given `type` and empty `brand` and `model`.
+ *   The `id` is `crypto.randomUUID()` when the global `crypto` has it.
+ *   Otherwise the `id` is `item-` and the time in milliseconds, so two calls in
+ *   the same millisecond give the same `id`.
+ * @throws What `crypto.randomUUID()` throws. The error reaches the caller.
+ *
+ * @example
+ * createRepairItem('Tool');
+ * // { id: '<random UUID>', type: 'Tool', brand: '', model: '' }
+ */
 export function createRepairItem(type = ''): RepairItem {
   const id =
     typeof crypto !== 'undefined' && 'randomUUID' in crypto
@@ -177,6 +278,28 @@ export function createRepairItem(type = ''): RepairItem {
   return { id, type, brand: '', model: '' };
 }
 
+/**
+ * Finds the first decision step that still lacks an answer.
+ *
+ * @param state - The journey to check. The journey stays unchanged.
+ * @returns The first of these that applies. `/decision/goal` when `goal` is
+ *   missing. `/decision/items` when `items` is empty or any item `type` is
+ *   empty after trimming. `/decision/preferences` when `priority` is missing.
+ *   `/decision/travel` when `travelMode` or `willingDistance` is missing or
+ *   `locationInput` is empty after trimming. `null` when none applies.
+ * @remarks It checks that an answer exists. For `willingDistance`, missing
+ *   means any false value: `undefined`, `0`, or `NaN`. Any other number counts
+ *   as answered, including `-1` and `2`.
+ *
+ * @example
+ * firstIncompleteRoute({ items: [], locationInput: '' }); // '/decision/goal'
+ * firstIncompleteRoute({
+ *   goal: 'repair',
+ *   items: [{ id: 'a', type: 'Tool', brand: '', model: '' }],
+ *   priority: 'money',
+ *   locationInput: '',
+ * }); // '/decision/travel'
+ */
 export function firstIncompleteRoute(state: JourneyState): string | null {
   if (!state.goal) return '/decision/goal';
   if (state.items.length === 0 || state.items.some((item) => item.type.trim().length === 0)) {
@@ -189,11 +312,44 @@ export function firstIncompleteRoute(state: JourneyState): string | null {
   return null;
 }
 
+/**
+ * Checks the location text from the travel step.
+ *
+ * @param value - The text. White space at the start and end is ignored.
+ * @returns `true` for a ZIP code or a place name. A ZIP code is five digits
+ *   from `02100` to `02299`. A place name has 2 to 50 characters. It starts
+ *   with a letter from `a` to `z`, in either case, and continues with such
+ *   letters, spaces, periods, apostrophes, or hyphens. Everything else gives
+ *   `false`, including the empty string, a digit in a name, and a letter with
+ *   an accent.
+ *
+ * @example
+ * isValidLocationInput(' 02131 '); // true
+ * isValidLocationInput("St. Mary's"); // true
+ * isValidLocationInput('02300'); // false
+ * isValidLocationInput('Zürich'); // false
+ */
 export function isValidLocationInput(value: string): boolean {
   const normalized = value.trim();
   return /^02[12]\d{2}$/.test(normalized) || /^[a-zA-Z][a-zA-Z .'-]{1,49}$/.test(normalized);
 }
 
+/**
+ * Maps an item type to a search category.
+ *
+ * @param type - The item type text, in any case.
+ * @returns `electronics` when the text contains `television`, `tv`,
+ *   `computer`, `phone`, or `electronic`. Otherwise `clothing` for `coat`,
+ *   `shirt`, `pants`, `dress`, `clothing`, or `textile`. Otherwise `tools` for
+ *   `tool`, `drill`, or `saw`. Otherwise `shoes` for `shoe` or `boot`.
+ *   Otherwise, and for the empty string, `null`. The first rule that matches
+ *   wins, and a rule matches inside a word, so `Stool` gives `tools`.
+ *
+ * @example
+ * itemCategory('Computer or phone'); // 'electronics'
+ * itemCategory('Dress shoes'); // 'clothing'
+ * itemCategory('Other item'); // null
+ */
 export function itemCategory(type: string): string | null {
   const normalized = type.toLowerCase();
   if (/television|tv|computer|phone|electronic/.test(normalized)) return 'electronics';
@@ -204,18 +360,17 @@ export function itemCategory(type: string): string | null {
 }
 
 /**
- * The Figma decision-tool routing note, as a pure function (#85, S2.2):
- * the condition × intent pair maps to four outcomes — a working item
- * the user keeps gets maintain-tips, a working item to pass on goes to
- * reuse, a broken item to keep goes to repair, a broken item to pass on
- * goes to recycle. Provisional: the inventory states the note maps "the
- * four answer pairs" to those four outcomes but does not give the exact
- * pair wording, so this 2×2 is the closest reading. Nothing routes on
- * the suggestion yet — the goal answered on `/decide` still carries the
- * service-type decision, and maintain-tips has no page and the
- * reuse/recycle alias destinations do not exist until S2.4/S5.x — so a
- * pair that contradicts the goal does not override it in this iteration;
- * a later story wires the routing once the destinations exist.
+ * Suggests a goal from the condition of an item and the visitor's intent.
+ *
+ * @param state - The function reads `condition` and `intent`.
+ * @returns `undefined` when either is missing. Otherwise: `working` with
+ *   `keep` gives `maintain-tips`. `working` with `pass-on` gives `reuse`.
+ *   `broken` with `keep` gives `repair`. `broken` with `pass-on` gives
+ *   `recycle`.
+ *
+ * @example
+ * serviceTypeSuggestion({ condition: 'broken', intent: 'keep' }); // 'repair'
+ * serviceTypeSuggestion({ condition: 'broken' }); // undefined
  */
 export function serviceTypeSuggestion(
   state: Pick<JourneyState, 'condition' | 'intent'>,
@@ -227,6 +382,21 @@ export function serviceTypeSuggestion(
   return 'recycle';
 }
 
+/**
+ * Gives the headings that the results page shows for a goal.
+ *
+ * @param goal - The goal. Optional.
+ * @returns A new object with `resultTitle`, `optionNoun`, and `noMatchTitle`.
+ *   `optionNoun` is `reuse` for `reuse`, `circular` for `circular`, and
+ *   `recycling` for `recycle`. `repair`, `undefined`, and any other value give
+ *   `repair`. For every goal, `resultTitle` is `Your {optionNoun} options`. Also,
+ *   `noMatchTitle` is `No {optionNoun} match is available in the preview data`.
+ *
+ * @example
+ * goalPresentation('recycle');
+ * // { resultTitle: 'Your recycling options', optionNoun: 'recycling',
+ * //   noMatchTitle: 'No recycling match is available in the preview data' }
+ */
 export function goalPresentation(goal?: DecisionGoal): GoalPresentation {
   switch (goal) {
     case 'reuse':
@@ -256,6 +426,17 @@ export function goalPresentation(goal?: DecisionGoal): GoalPresentation {
   }
 }
 
+/**
+ * Gives the recommendation text that the recommendation step shows for a goal.
+ *
+ * @param goal - The goal. Optional.
+ * @returns A new object with `title`, `intro`, and `nextStep`. `repair`,
+ *   `undefined`, and any other value give the repair text.
+ *
+ * @example
+ * goalRecommendation('reuse').title; // 'Help a working item find its next use'
+ * goalRecommendation().title; // 'Start by checking whether repair is practical'
+ */
 export function goalRecommendation(goal?: DecisionGoal): GoalRecommendation {
   switch (goal) {
     case 'reuse':
