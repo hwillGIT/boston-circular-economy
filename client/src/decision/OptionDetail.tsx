@@ -1,6 +1,6 @@
 /**
- * The detail page of one option, such as a repair provider. A hero block names the option, and a
- * two-column grid places the page content beside a panel of labeled facts.
+ * Renders the detail page of one option, such as a repair provider. A hero block names the option,
+ * and a two-column grid places the page content beside a panel of labeled facts.
  *
  * `decision.css` caps `.option-detail` at 860 pixels. The grid has two columns: the content at 1fr
  * and the facts panel at 0.52fr with a 220 pixel minimum. Below 641 pixels the grid has one column.
@@ -9,37 +9,37 @@
 import type { ReactNode } from 'react';
 import './decision.css';
 
-/** One labeled row of the facts panel of {@link OptionDetail}. */
+/** Describes one labeled row of the facts panel of {@link OptionDetail}. */
 export interface OptionDetailFact {
-  /** Bold name of the fact. It renders in a block `strong`, above the value. */
+  /** Names the fact in bold. It renders in a block `strong`, above the value. */
   label: string;
-  /** The fact itself. It renders as the sibling after the label inside one `li`. */
+  /** Holds the fact. It renders as the sibling after the label inside one `li`. */
   value: ReactNode;
 }
 
-/** Props of {@link OptionDetail}. */
 export interface OptionDetailProps {
-  /** Title of the option. It renders as the `h1` of the page and always renders. */
+  /** Titles the option. It renders as the `h1` of the page and always renders. */
   name: string;
-  /** Kicker above the title, in small uppercase text. It renders when truthy. */
+  /** Sets the kicker above the title, in small uppercase text. It renders when truthy. */
   type?: string;
-  /** Address line under the title. It renders when truthy. */
+  /** Sets the address line under the title. It renders when truthy. */
   address?: string;
-  /** Intro paragraph under the address, in large body text. It renders when truthy. */
+  /** Sets the intro paragraph under the address, in large body text. It renders when truthy. */
   summary?: string;
   /**
-   * Rows of the facts panel, in array order. The panel renders when the array has one row or more.
+   * Lists the rows of the facts panel, in array order. The panel renders when the array has one
+   * row or more.
    * Defaults to an empty array, so the grid then holds the content column alone.
    */
   facts?: OptionDetailFact[];
   /** Page content. It renders in the left column of the grid, in `.detail-content`. */
   children?: ReactNode;
   /**
-   * Text of the hero button, the last element of the hero. The button renders when the label is a
+   * Labels the hero button, the last element of the hero. The button renders when the label is a
    * non-empty string.
    */
   actionLabel?: string;
-  /** Click handler of the hero button. A label without a handler renders a button whose click does nothing. */
+  /** Handles a hero button click. A label without a handler renders a button whose click does nothing. */
   onAction?: () => void;
 }
 

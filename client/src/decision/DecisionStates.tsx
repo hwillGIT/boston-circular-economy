@@ -1,6 +1,6 @@
 /**
- * The centered message panel of the decision flow. It shows a heading and a body when a page has
- * nothing to display, and it offers one optional action button.
+ * Renders the centered message panel of the decision flow. It shows a heading and a body when a
+ * page has nothing to display, and it offers one optional action button.
  *
  * `decision.css` styles `.decision-empty` as a bordered panel on the secondary background with
  * centered text. The `status` role marks the panel as a live status region.
@@ -9,19 +9,18 @@
 import type { ReactNode } from 'react';
 import './decision.css';
 
-/** Props of {@link DecisionEmptyState}. */
 export interface DecisionEmptyStateProps {
-  /** Heading of the panel. It renders as an `h2`. */
+  /** Heads the panel. It renders as an `h2`. */
   title: string;
-  /** Body of the panel. It renders in a `div` below the heading, so the caller supplies its own paragraphs. */
+  /** Fills the panel body. It renders in a `div` below the heading, so the caller supplies its own paragraphs. */
   children: ReactNode;
   /**
-   * Text of the action button. The button renders when the label is a non-empty string.
+   * Labels the action button. The button renders when the label is a non-empty string.
    * An absent or empty label renders no button.
    */
   actionLabel?: string;
   /**
-   * Click handler of the action button. A label without a handler renders a button whose click
+   * Handles a click on the action button. A label without a handler renders a button whose click
    * does nothing.
    */
   onAction?: () => void;
