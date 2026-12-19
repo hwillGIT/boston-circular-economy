@@ -4,27 +4,27 @@ This guide states how the client and the server divide the work and where the jo
 
 ## How do the client and the server divide the work?
 
-The client is a React site built with Vite. It calls a REST API under `/api/v1`. The server is a FastAPI application. The ETL jobs write the location file that the server reads.
+The client is a React site built with Vite. It calls a REST API under `/api/v1`. The server is a FastAPI application. The ETL (extract, transform, load) jobs write the location file that the server reads.
 
 | Part | What it does today | Source |
 | --- | --- | --- |
 | Client | Renders every page. Keeps the journey in the browser. Calls the API for providers, feedback, and registrations. | [`client/src/`](../client/src/) |
 | Server | Serves three routes: `GET /api/v1/ping`, `GET /api/v1/search`, and `POST /api/v1/feedback`. | [`router.py`](../server/src/api/public/router.py) |
-| ETL | Fetches source data and writes the location file. The server does not start it. | [`etl/`](../etl/) |
+| ETL | Fetches source data and writes the location file. It runs as its own `uv run` jobs, apart from the server. | [`etl/`](../etl/) |
 | Shared models | Define the location fields that the ETL and the server both use. | [`domain.py`](../packages/contracts/src/contracts/domain.py) |
 
 `GET /api/v1/search` reads `locations.json` from the directory in `ETL_DATA_DIR` on every request. It answers 503 when the file does not exist. [Data and API](data-and-api.md) lists each call.
 
 ## Which API code does the client use?
 
-The client has two API layers. Pages import only the first one.
+The client has two API layers.
 
 | Layer | Location | Base address | Used by |
 | --- | --- | --- | --- |
 | `fetchJSON` wrapper | [`client/src/lib/api/`](../client/src/lib/api/) | `VITE_API_URL`, or `/api/v1` | Every page and hook that loads data, and the registration form. |
-| `openapi-fetch` client | [`client/src/api/`](../client/src/api/) | `VITE_API_BASE_URL`, or the same origin | Nothing imports it yet. |
+| `openapi-fetch` client | [`client/src/api/`](../client/src/api/) | `VITE_API_BASE_URL`, or the same origin | — |
 
-The `openapi-fetch` client follows the server schema in [`schema.d.ts`](../client/src/api/schema.d.ts). The `fetchJSON` wrapper calls routes that the server does not define. See [What does not work yet?](#what-does-not-work-yet).
+The `openapi-fetch` client follows the server schema in [`schema.d.ts`](../client/src/api/schema.d.ts).
 
 ## Where does the journey live, the URL or `sessionStorage`?
 
@@ -52,7 +52,7 @@ Three details follow from the code, and a run of both files confirmed them.
 - The router turns a value such as `distance=5` into a number. The parser accepts the number and the string.
 - The state reader drops a stored value that fails its check. A damaged `sessionStorage` entry reads as an empty journey.
 
-Navigation writes the journey back to the URL with `searchParamsFromJourney`. It leaves out empty fields. It skips an item type that has no slug, so the URL never holds a value the parser cannot read.
+Navigation writes the journey back to the URL with `searchParamsFromJourney`. It leaves out empty fields. It skips an item type that has no slug, so the URL holds only values the parser can read.
 
 Two pages sit outside this rule. `/search` reads its own four parameters through [`searchParams.ts`](../client/src/decision/searchParams.ts) and stores nothing. `/decide/service-type` keeps its choice in component state only.
 
@@ -62,7 +62,7 @@ Other browser storage in the client:
 | --- | --- | --- |
 | `results-shown-count`, `results-scroll-y` | `sessionStorage` | [`pages/results.tsx`](../client/src/pages/results.tsx), to restore the list after a visit to a provider page. |
 | The key a page passes as `restoreScrollKey` | `sessionStorage` | Read and cleared by [`DecisionLayout.tsx`](../client/src/decision/DecisionLayout.tsx). |
-| `bce_token` | `localStorage` | Read by `fetchJSON` and sent as a bearer token. No client code writes it. |
+| `bce_token` | `localStorage` | Read by `fetchJSON` and sent as a bearer token. |
 | `bce_eco_streak` | `localStorage` | [`lib/streaks.ts`](../client/src/lib/streaks.ts). |
 
 ## How does routing work?
@@ -88,7 +88,7 @@ With the committed tree, `npx tsc -b` in `client/` reports two errors in `pages/
 A page renders [`MapView`](../client/src/components/MapView.tsx). `MapView` calls the `MapFacade` module, and the facade holds one provider at a time.
 
 - [`MapProviderFactory.ts`](../client/src/lib/map/MapProviderFactory.ts) creates the provider. The only name it knows is `maplibre`. Any other name throws.
-- [`MapLibreProvider.ts`](../client/src/lib/map/MapLibreProvider.ts) draws the map. It throws when the browser has no WebGL2 context. [`webglSupport.ts`](../client/src/lib/map/webglSupport.ts) makes that check.
+- [`MapLibreProvider.ts`](../client/src/lib/map/MapLibreProvider.ts) throws when the browser has no WebGL2 context. [`webglSupport.ts`](../client/src/lib/map/webglSupport.ts) makes that check.
 - [`mapStyle.ts`](../client/src/lib/map/mapStyle.ts) holds the one tile style address and the attribution text.
 - [`mapGeojson.ts`](../client/src/lib/map/mapGeojson.ts) is the one place that turns `lat` and `lon` into GeoJSON `[lon, lat]`. It leaves out a result with non-finite coordinates or `(0, 0)`.
 
@@ -96,7 +96,7 @@ A page renders [`MapView`](../client/src/components/MapView.tsx). `MapView` call
 
 [`cameraMotion.ts`](../client/src/lib/map/cameraMotion.ts) sets a camera move to zero duration when the visitor prefers reduced motion or the style has not loaded. [`clusterActivation.ts`](../client/src/lib/map/clusterActivation.ts) decides what a cluster does when a visitor activates it.
 
-Pages that show a map: `/explore`, `/results`, and `pages/search.tsx`. The committed route tree serves `/search/` from `pages/search/index.tsx`, which has no map. The regenerated tree serves `/search` from `pages/search.tsx`. `search.tsx` has no `<Outlet />`, so the index page cannot render inside it. `/results` also shows a bottom sheet with three detents. [`sheetHeights.ts`](../client/src/components/sheetHeights.ts) sets their heights.
+Pages that show a map: `/explore`, `/results`, and `pages/search.tsx`. The committed route tree serves `/search/` from `pages/search/index.tsx`, which has no map. The regenerated tree serves `/search` from `pages/search.tsx`. `search.tsx` lacks an `<Outlet />`, so the index page has no slot inside it. `/results` also shows a bottom sheet with three detents. [`sheetHeights.ts`](../client/src/components/sheetHeights.ts) sets their heights.
 
 ## Which action types exist, and where are they listed?
 
@@ -109,18 +109,18 @@ The action types are `repair`, `donate`, `swap`, `recycle`, `mend`, `refurbish`,
 | `ACTION_CHIPS` | [`components/ActivityLogForm.tsx`](../client/src/components/ActivityLogForm.tsx) | The buttons the form offers. |
 | `labels` | [`components/ActivityLogForm.tsx`](../client/src/components/ActivityLogForm.tsx) | The prompt the form shows for one chosen type. |
 
-No code or test checks that the four lists agree. A type that is missing from a list behaves as follows.
+The four lists must agree, and only a reader keeps them in step. A type that is missing from a list behaves as follows.
 
 | Missing from | Result |
 | --- | --- |
 | `CO2_PER_ACTION` | The preview adds 0 kg for that type. |
 | `CREDITS_PER_ACTION` | The preview adds 0 credits for that type. |
-| `ACTION_CHIPS` | The form does not offer the type. |
+| `ACTION_CHIPS` | The form leaves the type out of its buttons. |
 | `labels` | The prompt reads `What did you do?` for that type. |
 
-[`pages/explore.tsx`](../client/src/pages/explore.tsx) imports `ActivityLogForm`. On `/explore`, a visitor who selects a location sees a Log This Activity button in `LocationDetail`, and the button opens the form. Submitting the form calls `logActivity`, which sends `POST /api/v1/activities`. The server defines no such route and answers 404, so the form shows the error text and `recordActivity` does not run. `/explore` also loads its locations from `GET /api/v1/locations?all=true`. The server answers that call with 404 as well, so on this server the page lists no location to select.
+On [`/explore`](../client/src/pages/explore.tsx), a visitor who selects a location sees a Log This Activity button in `LocationDetail`, and the button opens the form. Submitting the form calls `logActivity`, which sends `POST /api/v1/activities`. The server answers that route with 404, so the form shows the error text and skips `recordActivity`. `/explore` also loads its locations from `GET /api/v1/locations?all=true`. The server answers that call with 404 as well, so on this server the page lists no location to select.
 
-The server defines no impact values. The comment in `co2.ts` that points to a server impact policy names a file that is not in this repository.
+The comment in `co2.ts` that points to a server impact policy names a file that is not in this repository.
 
 ## What does not work yet?
 
@@ -130,7 +130,7 @@ These limits come from reading the code on this branch.
 | --- | --- |
 | The client calls routes the server does not define: `/locations`, `/locations/{id}`, `/locations/nearby`, `/locations/geocode`, `/registrations`, and `/activities`. | `server/src/main.py` mounts only the public router, and that router has the three routes above. |
 | `POST /api/v1/feedback` answers 501 to a valid body. The client sends `kind`, `category`, and `message`. The server requires `reaction`, so the client body gets 422. | [`router.py`](../server/src/api/public/router.py), [`schema.py`](../server/src/api/public/schema.py), and [`feedback.ts`](../client/src/lib/api/feedback.ts). |
-| The client location type does not match the server `SearchResult`. | The client expects a numeric `id` and flat address fields. The server sends a string `id` and an `address` object. |
-| Some comments name server files that are not in the repository, such as `server/src/index.ts` and `server/src/db/migrations.ts`. | `git ls-files server` lists no such file. |
-| The server reads one JSON file. It has no database code and no authentication code. | [`router.py`](../server/src/api/public/router.py). |
+| The client location type differs from the server `SearchResult`. | The client expects a numeric `id` and flat address fields. The server sends a string `id` and an `address` object. |
+| Some comments name server files that are not in the repository, such as `server/src/index.ts` and `server/src/db/migrations.ts`. | `git ls-files server` omits both. |
+| The server reads one JSON file as its whole data store and serves every caller alike. | [`router.py`](../server/src/api/public/router.py). |
 | `npm run lint -w client` reports errors on this branch. | The errors are in files that this guide does not touch. |
