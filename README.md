@@ -46,7 +46,7 @@ The client is a repair and reuse decision tool for Boston residents. It has thes
 | Follow-up | `/confirmation`, `/repair-form`, `/feedback`, `/faq` | Takes a registration for a provider, then shows a confirmation and a repair note form. Takes feedback on a listing or on the tool. Answers common questions. |
 
 The server on this branch serves `GET /api/v1/search`, `GET /api/v1/ping`, and `POST /api/v1/feedback`. The feedback route answers 501 to a valid body.
-The client pages above call other routes, such as `/api/v1/locations`. The server does not define those routes yet.
+The client pages above call other routes, such as `/api/v1/locations`.
 [Architecture](docs/architecture.md) and [Data and API](docs/data-and-api.md) give the details.
 
 ## How do I run and test it?
@@ -82,7 +82,7 @@ The API and both pipeline jobs read and write the directory in `ETL_DATA_DIR`. T
 | [Data pipeline](docs/data-pipeline.md) | How does source data become the location file, and what remains after a failure? |
 | [Contributing](CONTRIBUTING.md) | How do we propose, document, and review a change? |
 
-Source files hold their own contracts as TSDoc and docstrings. A guide links to a contract and does not repeat it.
+Source files hold their own contracts as TSDoc and docstrings. A guide links to a contract and leaves its text in the source.
 
 ## Milestones
 
