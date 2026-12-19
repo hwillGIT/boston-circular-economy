@@ -63,7 +63,7 @@ Other browser storage in the client:
 | `results-shown-count`, `results-scroll-y` | `sessionStorage` | [`pages/results.tsx`](../client/src/pages/results.tsx), to restore the list after a visit to a provider page. |
 | The key a page passes as `restoreScrollKey` | `sessionStorage` | Read and cleared by [`DecisionLayout.tsx`](../client/src/decision/DecisionLayout.tsx). |
 | `bce_token` | `localStorage` | Read by `fetchJSON` and sent as a bearer token. |
-| `bce_eco_streak` | `localStorage` | [`lib/streaks.ts`](../client/src/lib/streaks.ts). |
+| `bce_eco_streak` | `localStorage` | [`lib/streaks.ts`](../client/src/lib/streaks.ts), through `recordActivity`. |
 
 ## How does routing work?
 
