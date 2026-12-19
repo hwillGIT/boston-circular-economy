@@ -1,1 +1,1 @@
-# TODO
+"""Internal API router, to be written."""
