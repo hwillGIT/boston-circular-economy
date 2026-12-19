@@ -16,6 +16,22 @@ import {
 } from '../../decision';
 import { DECISION_STEPS } from '../../decision/steps';
 
+/**
+ * Serves route `/decision/travel`, step 5 of the five-step decision flow. It collects the travel
+ * mode, the location, and the willing distance, and then opens the search results.
+ *
+ * @remarks
+ * The route runs in these steps:
+ * 1. `validateSearch` parses the URL search object with `parseDecisionSearchParams`.
+ * 2. `beforeLoad` merges the valid values into the stored journey with `hydrateJourneyFromSearch`.
+ *    The merge runs before the first render, so the form starts from the answers that a shared link
+ *    carries.
+ * 3. `TravelPage` creates its form state from the stored journey and redirects an incomplete
+ *    journey.
+ * 4. Each answer change updates the form state, the stored journey, and the URL.
+ * 5. Show my options validates the three answers and stores them. It then navigates to `/search`
+ *    or to `/results`.
+ */
 export const Route = createFileRoute('/decision/travel')({
   validateSearch: (search) => parseDecisionSearchParams(search),
   beforeLoad: ({ search }) => {
@@ -24,6 +40,8 @@ export const Route = createFileRoute('/decision/travel')({
   component: TravelPage,
 });
 
+// The four travel mode cards, in display order. Each `id` is a `TravelMode` value, which the
+// journey stores.
 const TRAVEL_MODES = [
   { id: 'walk', label: 'Walk', description: 'I prefer options reachable on foot.' },
   { id: 'transit', label: 'Public transit', description: 'I can use the MBTA.' },
@@ -33,6 +51,8 @@ const TRAVEL_MODES = [
 
 function TravelPage() {
   const navigate = useNavigate();
+  // Step 3: the form state starts from the stored journey, which step 2 hydrated before this
+  // render. `showError` starts false and turns true on a failed submit in step 5.
   const journey = useJourneyState();
   const [travelMode, setTravelMode] = useState<TravelMode | undefined>(journey.travelMode);
   const [locationInput, setLocationInput] = useState(journey.locationInput);
@@ -41,6 +61,10 @@ function TravelPage() {
   );
   const [showError, setShowError] = useState(false);
 
+  // Step 3: a journey without a goal redirects to `/decision/goal`. Then a journey without items
+  // redirects to `/decision/items`, and a journey without a priority redirects to
+  // `/decision/preferences`. Each redirect carries the journey as search parameters and uses
+  // `replace`.
   useEffect(() => {
     if (!journey.goal)
       void navigate({ to: '/decision/goal', search: searchParamsFromJourney(journey), replace: true });
@@ -54,8 +78,9 @@ function TravelPage() {
       });
   }, [journey.goal, journey.items.length, journey.priority, navigate]);
 
-  // Keep the URL in step with the answers as they change (replace, so
-  // the back button still walks the decide steps, not every keystroke).
+  // Step 4: `syncTravel` stores one changed answer with `updateJourneyState` and writes the stored
+  // journey to the URL. The `replace` navigation keeps one history entry for the whole page, so
+  // Back returns to the previous decision step.
   const syncTravel = (patch: {
     travelMode?: TravelMode;
     locationInput?: string;
@@ -69,20 +94,25 @@ function TravelPage() {
     });
   };
 
+  // Step 5: `continueJourney` runs on Show my options. `locationIsValid` also drives the error list
+  // and the `aria-invalid` flag of the location field in the render.
   const locationIsValid = isValidLocationInput(locationInput);
   const continueJourney = () => {
+    // A missing answer shows the error summary, and the function stops before it stores anything.
     if (!travelMode || !locationIsValid || !willingDistance) {
       setShowError(true);
       return;
     }
     const zipcode = locationInput.trim();
     updateJourneyState({ travelMode, locationInput: zipcode, willingDistance });
-    // The /search contract needs a five-digit ZIP. A city name has no
-    // contract value yet, and goal recycle has no service-type in the #75
-    // contract, so both keep the existing /results path for now.
+    // `/search` takes a five-digit ZIP and a service type of `repair`, `reuse`, or `donate`.
+    // A ZIP in any goal other than `recycle` goes to `/search`. A city name, and the `recycle`
+    // goal, which has no service type, go to `/results`.
     if (journey.goal !== 'recycle' && /^\d{5}$/.test(zipcode)) {
-      // goal circular is the reuse family (provisional, S1.1).
+      // The `repair` goal gives `repair`. The `reuse` and `circular` goals give `reuse`.
       const serviceType = journey.goal === 'repair' ? 'repair' : 'reuse';
+      // The category is the first item type that maps to a valid category. `/search` receives
+      // `category` only when an item type maps to one.
       const category = journey.items
         .map((item) => itemCategory(item.type))
         .find((value): value is string => value !== null && isItemCategory(value));
@@ -98,6 +128,9 @@ function TravelPage() {
     void navigate({ to: '/results' });
   };
 
+  // Render: `currentStep` 5 is the fifth entry of `DECISION_STEPS`, which is `travel`. The error
+  // summary lists each missing answer after a failed submit. The distance options are 1, 3, 5, 10,
+  // and 20 miles, and the select stores the chosen value as a number.
   return (
     <DecisionLayout
       currentStep={5}
@@ -175,8 +208,7 @@ function TravelPage() {
           </select>
         </label>
       </div>
-      {/* S10.4: the primary action lives in the sticky action bar (§11),
-          not at the foot of the content. Moved, not copied. */}
+      {/* The sticky action bar holds Show my options, which runs `continueJourney` from step 5. */}
       <StickyActionBar ariaLabel="Show my options">
         <button className="decision-button" type="button" onClick={continueJourney}>
           Show my options
