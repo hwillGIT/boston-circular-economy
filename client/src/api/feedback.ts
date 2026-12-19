@@ -1,5 +1,5 @@
 /**
- * Feedback mutation.
+ * Submits feedback as a mutation.
  *
  * `useSubmitFeedback` sends `POST /api/v1/feedback` through `openapi-fetch`,
  * with the request type generated in `schema.d.ts`. It rejects with the
@@ -14,7 +14,7 @@ import { api, unwrap } from './client'
 import type { components } from './schema'
 
 /**
- * The request body of `POST /api/v1/feedback`.
+ * Holds the request body of `POST /api/v1/feedback`.
  *
  * - `reaction`: required, `'like'` or `'dislike'`.
  * - `message`: optional free text, a string or `null`.

@@ -1,6 +1,4 @@
 /**
- * Location reads.
- *
  * Five `GET` calls read the provider directory. Every call goes through
  * `fetchJSON` and puts `API_BASE` before its path, so each call carries the
  * `Authorization` header when `localStorage` holds `bce_token`. `API_BASE` is
@@ -20,10 +18,10 @@ import { normalizeLocation } from '../types';
 import { API_BASE, fetchJSON, type PaginatedResponse } from './client';
 
 /**
- * The filters of `getLocations`. Every field is optional.
+ * Narrows `getLocations`. Every field is optional.
  *
  * - `page`, `limit`: numbers.
- * - `activity`: an activity name, or several names joined by `,`.
+ * - `activity`: an activity name, or 2 or more names joined by `,`.
  * - `category`: an item category.
  * - `data_source`: a source name.
  * - `zipcode`: a five-digit ZIP, as a string.
@@ -191,9 +189,8 @@ export async function getAllLocations(): Promise<Location[]> {
  * | `undefined`, `null` | `/locations/undefined`, `/locations/null` |
  * | `10n` | `/locations/10` |
  *
- * @param id - The location id. Any other value goes into the path as the table
- *   shows.
- * @returns A promise of `normalizeLocation(raw.data)`, a new `Location`.
+ * @param id - Any value goes into the path as the table shows.
+ * @returns `normalizeLocation(raw.data)`, a new `Location` on each call.
  *   Properties of the response other than `data` are discarded. A `data` that
  *   is `{}`, or an array, gives the placeholder `Location` of a `{}` row.
  * @throws A promise rejection, by cause.
