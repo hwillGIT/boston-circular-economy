@@ -69,7 +69,7 @@ Other browser storage in the client:
 
 Routes are files under [`client/src/pages/`](../client/src/pages/). TanStack Router builds [`routeTree.gen.ts`](../client/src/routeTree.gen.ts) from them. The site builds for GitHub Pages, so the router mounts at `/boston-circular-economy`. Route paths in the code leave that prefix out.
 
-[`main.tsx`](../client/src/main.tsx) rewrites an old hash link such as `/#/search?...` to the plain path before the router starts.
+[`main.tsx`](../client/src/main.tsx) rewrites a hash link such as `/#/search?...` to the plain path before the router starts.
 
 The decision journey runs in this order:
 
