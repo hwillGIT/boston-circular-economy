@@ -1,5 +1,10 @@
-/* ── MBTA Station Coordinates ── */
-/* Used to tag locations with their nearest transit line */
+/**
+ * MBTA station table and proximity functions.
+ *
+ * The table lists 77 stations, each with a name, a latitude, a longitude, and a line. A location is
+ * near a station when the haversine distance is at most 800 m. `findNearestStation` tags a
+ * location with its nearest station, and `getNearbyLines` lists every line within that radius.
+ */
 
 interface MBTAStation {
   name: string;
@@ -8,7 +13,12 @@ interface MBTAStation {
   line: string;
 }
 
-/** Key stations per line — enough to provide reasonable proximity coverage */
+/**
+ * The stations of five lines, in table order: Orange 20, Red 18, Green 19, Blue 12, and Mattapan 8.
+ * The Green rows combine the branches. A station on two lines has one row for each line: North
+ * Station (Orange, Green), State (Orange, Blue), Park Street (Red, Green), Ashmont (Red, Mattapan),
+ * and Government Center (Green, Blue).
+ */
 const MBTA_STATIONS: MBTAStation[] = [
   // Orange Line
   { name: 'Oak Grove', lat: 42.4368, lng: -71.071, line: 'orange' },
@@ -98,10 +108,13 @@ const MBTA_STATIONS: MBTAStation[] = [
   { name: 'Mattapan', lat: 42.2676, lng: -71.0938, line: 'mattapan' },
 ];
 
-/** Maximum walking distance to consider a location "near" a station (meters) */
+/** The largest distance, in meters, at which a location counts as near a station. */
 const PROXIMITY_RADIUS_M = 800;
 
-/** Haversine distance in meters */
+/**
+ * The great-circle distance in meters between two points, on a sphere of radius 6,371,000 m.
+ * Each argument is in degrees.
+ */
 function haversineM(lat1: number, lng1: number, lat2: number, lng2: number): number {
   const R = 6371e3;
   const p1 = (lat1 * Math.PI) / 180;
@@ -113,6 +126,7 @@ function haversineM(lat1: number, lng1: number, lat2: number, lng2: number): num
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
+/** The result of `findNearestStation`: the station name, its line key, the distance in whole meters, and the walk in whole minutes. */
 export interface NearestStation {
   name: string;
   line: string;
@@ -120,7 +134,37 @@ export interface NearestStation {
   walkMinutes: number;
 }
 
-/** Find the nearest MBTA station to a location */
+/**
+ * Finds the station nearest to a point, within 800 m.
+ *
+ * @remarks
+ * The steps run in this order:
+ *
+ * 1. Scan. Each row of the table gives a haversine distance `d` to the point.
+ * 2. Compare. A row becomes the best row when `d` is at most 800 m and no best row exists yet.
+ *    A row also becomes the best row when `d` is below the best `distanceM`, which is already
+ *    rounded.
+ * 3. Result. `distanceM` is `d` rounded to whole meters, and `walkMinutes` is `d` divided by 80,
+ *    rounded to whole minutes.
+ *
+ * A station with two lines has two rows at one point. At 0 m the first row stays. When the
+ * fraction of `d` is 0.5 or more, the later row wins. A point 0.6 m from Park Street gives Green,
+ * and a point 0.4 m away gives Red.
+ *
+ * @param lat - Latitude in degrees.
+ * @param lng - Longitude in degrees.
+ * @returns `{ name, line, distanceM, walkMinutes }` for the nearest row, or `null` when no row lies
+ *   within 800 m. A `NaN` input gives `null`.
+ *
+ * @example
+ * findNearestStation(42.3564, -71.0624);
+ * // { name: 'Park Street', line: 'red', distanceM: 0, walkMinutes: 0 }
+ * findNearestStation(42.3564054, -71.0624);
+ * // { name: 'Park Street', line: 'green', distanceM: 1, walkMinutes: 0 }
+ * findNearestStation(42.3564036, -71.0624);
+ * // { name: 'Park Street', line: 'red', distanceM: 0, walkMinutes: 0 }
+ * findNearestStation(42.2626, -71.8023); // null, for Worcester
+ */
 export function findNearestStation(lat: number, lng: number): NearestStation | null {
   let best: NearestStation | null = null;
 
@@ -131,7 +175,7 @@ export function findNearestStation(lat: number, lng: number): NearestStation | n
         name: station.name,
         line: station.line,
         distanceM: Math.round(d),
-        walkMinutes: Math.round(d / 80), // ~80m/min walking pace
+        walkMinutes: Math.round(d / 80), // a walking pace of 80 m per minute
       };
     }
   }
@@ -139,7 +183,19 @@ export function findNearestStation(lat: number, lng: number): NearestStation | n
   return best;
 }
 
-/** Get all lines a location is near (within radius) */
+/**
+ * Lists the lines that have a station within 800 m of a point.
+ *
+ * @param lat - Latitude in degrees.
+ * @param lng - Longitude in degrees.
+ * @returns A new array with each line once, in the order of first appearance in the table
+ *   (orange, red, green, blue, mattapan). The array is `[]` when no station is near.
+ *
+ * @example
+ * getNearbyLines(42.3564, -71.0624); // ['orange', 'red', 'green', 'blue']
+ * getNearbyLines(42.284, -71.0641); // ['red', 'mattapan'], at Ashmont
+ * getNearbyLines(42.2626, -71.8023); // [], for Worcester
+ */
 export function getNearbyLines(lat: number, lng: number): string[] {
   const lines = new Set<string>();
   for (const station of MBTA_STATIONS) {
