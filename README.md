@@ -34,6 +34,56 @@ You'll need [Node.js](https://nodejs.org/) for the client and [uv](https://docs.
 
 To run the website with real data, follow **[Client: Running locally](client/README.md#running-locally)**. It walks through starting the API alongside the site. To work on the API or the data pipeline on their own, see the [Server README](server/README.md) or the [ETL README](etl/README.md).
 
+## What does the app do?
+
+The client is a repair and reuse decision tool for Boston residents. It has these pages.
+
+| Area | Routes | What it does |
+| --- | --- | --- |
+| Decision journey | `/decide`, `/decision/goal` to `/decision/travel` | Asks for a goal, the items, priorities, and travel limits. Then it opens `/search` or `/results`. |
+| Results | `/search`, `/results`, `/options/$optionId` | Lists providers as cards, with an optional map. A card opens the provider page. |
+| Explore | `/explore` | Shows all providers as a list and a map. |
+| Follow-up | `/confirmation`, `/repair-form`, `/feedback`, `/faq` | Takes a registration for a provider, then shows a confirmation and a repair note form. Takes feedback on a listing or on the tool. Answers common questions. |
+
+The server serves `GET /api/v1/search`, `GET /api/v1/ping`, and `POST /api/v1/feedback`. The feedback route answers 501 to a valid body.
+The client pages above call other routes, such as `/api/v1/locations`.
+[Architecture](docs/architecture.md) and [Data and API](docs/data-and-api.md) give the details.
+
+## How do I run and test it?
+
+Run each command from the repository root unless the line says otherwise.
+
+| Task | Command |
+| --- | --- |
+| Install the client | `npm install` |
+| Run the client | `npm run dev` |
+| Test the client | `npm test` |
+| Build the client | `npm run build -w client` |
+| Lint the client | `npm run lint -w client` |
+| Install the Python projects | `uv sync --all-packages --locked` |
+| Run the API | `cd server && uv run uvicorn main:app --app-dir src --reload` |
+| Test the Python projects | `uv run pytest` |
+| Fetch source data | `uv run scrape-to-local` |
+| Merge source data | `uv run merge-process-to-local` |
+
+Two commands fail. `npm run build -w client` stops on two type errors in `pages/search.tsx`, because the committed `client/src/routeTree.gen.ts` is stale. `npm test` and `npm run dev` regenerate that file, and the build then succeeds. `npm run lint -w client` reports errors in existing files.
+
+Tests marked `network` are skipped by default. `uv run pytest -m network` runs them against live services.
+The client dev server forwards `/api` requests to `http://127.0.0.1:8000`.
+The API and both pipeline jobs read and write the directory in `ETL_DATA_DIR`. The default is `data`.
+
+## Where are the guides?
+
+| Guide | Question it answers |
+| --- | --- |
+| [Architecture](docs/architecture.md) | How do the client and server divide the work, and where does journey state live? |
+| [Data and API](docs/data-and-api.md) | Which calls exist, what do they send, and what happens when one fails? |
+| [Domain and schema](docs/domain-and-schema.md) | What does each project term mean, and which values are allowed? |
+| [Data pipeline](docs/data-pipeline.md) | How does source data become the location file, and what remains after a failure? |
+| [Contributing](CONTRIBUTING.md) | How do we propose, document, and review a change? |
+
+Source files hold their own contracts as TSDoc and docstrings. A guide links to a contract and leaves its text in the source.
+
 ## Milestones
 
 We're working toward **Proof of Concept**: a full vertical slice that is live and usable. See all [milestones](https://github.com/codeforboston/boston-circular-economy/milestones) for what comes after.
