@@ -6,23 +6,21 @@ import {
 } from '../../decision';
 
 /**
- * #76 alias route: `/decide` is the entry point into the decision
- * matrix, and renders the goal step — the service-type question
- * (repair, reuse, circular, recycle). Its Continue leads to the
- * service-type alias (`/decide/service-type`); the rest of the alias
- * flow stays on `/decide*` URLs until travel, which has no alias.
+ * Renders route `/decide`, the entry page of the alias flow. It asks the goal question and offers
+ * a direct link to each path below it.
  *
- * S2.4 (#87) adds the decide link section below the goal step: router
- * links straight to the reuse, recycle, and join pages, and to the
- * repair page. The links sit below the goal choices and Continue, not
- * beside them — the goal choices stay the way in, and the links are
- * the explicit shortcut for a visitor who already knows which path
- * they want. Each path link carries its goal in the URL (`goal=reuse`,
- * `goal=recycle`, `goal=repair`), so it works from a fresh state with
- * nothing chosen yet; the repair page's guard would otherwise send a
- * visitor with no goal back here. The links carry only the goal, not
- * any answers picked on this page, because the goal state lives inside
- * the goal step, not this page component.
+ * @remarks
+ * The route runs in these steps:
+ * 1. `validateSearch` parses the search object with `parseDecisionSearchParams`.
+ * 2. `beforeLoad` merges the valid values into the stored journey with `hydrateJourneyFromSearch`.
+ *    The merge runs before the first render, so step 3 reads the goal that a shared link carries.
+ * 3. `DecidePage` renders `GoalStep`, which stores the choice and opens `/decide/service-type`.
+ * 4. `DecidePage` renders the link section below `GoalStep`.
+ *
+ * @example
+ * // A run of the router with the memory history entry `/decide?goal=repair&priority=fast`:
+ * // the stored journey is {"goal":"repair","items":[],"locationInput":""}.
+ * // `priority=fast` is not a valid priority, so the merge ignores it.
  */
 export const Route = createFileRoute('/decide/')({
   validateSearch: (search) => parseDecisionSearchParams(search),
@@ -33,6 +31,15 @@ export const Route = createFileRoute('/decide/')({
 });
 
 function DecidePage() {
+  // Step 3: `GoalStep` replaces the URL of `/decide` on a goal choice. Continue opens
+  // `/decide/service-type`.
+  // Step 4: the link section follows `GoalStep`, below the goal choices and Continue. The goal
+  // choices stay the main way in, and the links shortcut a visitor who already knows the path.
+  // `GoalStep` owns the goal state, so the page component holds the links alone.
+  // The reuse, recycle, and repair links carry the goal only: `?goal=reuse`, `?goal=recycle`,
+  // and `?goal=repair`. Each target opens with its goal set from a fresh state.
+  // The repair page sends a journey without a goal to `/decide`.
+  // The join link carries an empty query, because the join page reads no journey.
   return (
     <>
       <GoalStep routes={{ self: '/decide', next: '/decide/service-type' }} />
