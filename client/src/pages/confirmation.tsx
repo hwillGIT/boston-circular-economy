@@ -1,24 +1,50 @@
+/**
+ * The registration confirmation page at `/confirmation`.
+ *
+ * The URL carries a registration id and a provider id. The page loads that registration and
+ * its provider, then shows the recorded name and contact. The ids live in the URL, so a reload or
+ * a shared link opens the same registration.
+ */
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { DecisionEmptyState, DecisionLayout } from '../decision';
 import { getLocation, listRegistrations, type Registration } from '../lib/api';
 
+/**
+ * The route for `/confirmation`.
+ *
+ * `validateSearch` runs {@link parseConfirmationSearchParams}. The page component is
+ * {@link ConfirmationPage}.
+ */
 export const Route = createFileRoute('/confirmation')({
   validateSearch: (search) => parseConfirmationSearchParams(search),
   component: ConfirmationPage,
 });
 
 /**
- * The confirmation page's search params. Both ids are carried in the URL
- * (S1.4's URL-carried-state pattern), so a reload or a shared link shows
- * the same registration. The router coerces numeric-looking values to
- * numbers, so each id is `string | number` here (the S1.2 lesson).
+ * The search params of `/confirmation`.
+ *
+ * The router coerces a numeric-looking value to a number, so each id is a `string` or a `number`.
+ * `registration` is the registration id. `location` is the provider id.
  */
 export interface ConfirmationSearchParams {
   registration?: string | number;
   location?: string | number;
 }
 
+/**
+ * Keeps each id that has an id shape and drops every other value.
+ *
+ * @param raw - The search object from the router.
+ * @returns A new object with `registration` and `location`. A key holds its value when the value
+ *   is a `string` (including `''`) or an integer `number`. Any other value gives `undefined`.
+ *
+ * @example
+ * parseConfirmationSearchParams({ registration: '3', location: 24 });
+ * // { registration: '3', location: 24 }
+ * parseConfirmationSearchParams({ registration: 2.5, location: true });
+ * // { registration: undefined, location: undefined }
+ */
 export function parseConfirmationSearchParams(
   raw: Record<string, unknown>,
 ): ConfirmationSearchParams {
@@ -32,14 +58,33 @@ export function parseConfirmationSearchParams(
   };
 }
 
+/** The result of {@link checkConfirmationParams}: the numeric ids, or the list of problems. */
 export type ConfirmationCheck =
   | { valid: true; params: { registrationId: number; locationId: number } }
   | { valid: false; problems: string[] };
 
 /**
- * Both ids must be present and positive whole numbers. A missing or
- * non-numeric id is a problem, not a crash — the page shows the designed
- * error state instead.
+ * Converts both ids to positive whole numbers, or lists what is wrong.
+ *
+ * @param search - The parsed search params.
+ * @returns `{ valid: true, params: { registrationId, locationId } }` when both ids convert.
+ *   Otherwise `{ valid: false, problems }`, where `problems` holds one sentence for each bad id,
+ *   the registration first.
+ * @remarks
+ * 1. A `number` stays as it is. Any other value goes through `Number(value)`.
+ * 2. An id is valid when it is defined and converts to an integer above 0. The text `''`
+ *    converts to 0, so the id is bad.
+ * 3. The check runs on the registration, then on the provider. Both problems are collected before
+ *    the function returns.
+ *
+ * @example
+ * checkConfirmationParams({ registration: '3', location: 24 });
+ * // { valid: true, params: { registrationId: 3, locationId: 24 } }
+ * checkConfirmationParams({ registration: '3.0', location: '1e1' });
+ * // { valid: true, params: { registrationId: 3, locationId: 10 } }
+ * checkConfirmationParams({});
+ * // { valid: false, problems: ['Registration is missing or not a valid number.',
+ * //   'Provider is missing or not a valid number.'] }
  */
 export function checkConfirmationParams(search: ConfirmationSearchParams): ConfirmationCheck {
   const problems: string[] = [];
@@ -59,6 +104,7 @@ export function checkConfirmationParams(search: ConfirmationSearchParams): Confi
   return { valid: true, params: { registrationId, locationId } };
 }
 
+/** The load progress of the registration. `found` carries the registration and its provider data. */
 type LoadState =
   | { status: 'loading' }
   | { status: 'not-found' }
@@ -66,12 +112,20 @@ type LoadState =
   | { status: 'found'; registration: Registration; providerName: string; providerPhone?: string };
 
 /**
- * Confirmation after registering with a provider (S3.3). The registration
- * is read back from the existing list endpoint — `GET /registrations?
- * location_id=` — and matched by id, so the page survives a reload and a
- * shared link. It never auto-dismisses: it stays until the person
- * navigates away. A registration is a request recorded in the sandbox,
- * not a live booking — the provider still confirms by phone.
+ * Renders the confirmation for one registration with one provider.
+ *
+ * @remarks
+ * 1. The page reads the search params and runs {@link checkConfirmationParams}.
+ * 2. For valid ids, an effect calls `listRegistrations(locationId)` and picks the row whose `id`
+ *    equals the registration id. A missing row sets `not-found`.
+ * 3. A found row triggers `getLocation(locationId)`, and the state becomes `found` with the
+ *    provider name and phone.
+ * 4. A rejection of either call sets `load-error`. A flag set at effect cleanup drops the
+ *    result of a request that finished after the ids changed.
+ * 5. The render picks one view in this order: invalid ids, `loading`, `not-found`, `load-error`,
+ *    then the registration record.
+ *
+ * The page words a registration as a request that the provider confirms by phone.
  */
 function ConfirmationPage() {
   const navigate = useNavigate();
@@ -79,6 +133,7 @@ function ConfirmationPage() {
   const check = checkConfirmationParams(search);
   const [state, setState] = useState<LoadState>({ status: 'loading' });
 
+  // Steps 2 to 4 of the component contract. The effect depends on the serialized search params.
   useEffect(() => {
     if (!check.valid) return;
     const { registrationId, locationId } = check.params;
@@ -110,6 +165,7 @@ function ConfirmationPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [JSON.stringify(search)]);
 
+  // Back target: the provider page for valid ids, the first decision step otherwise.
   const backToProvider = () =>
     check.valid
       ? void navigate({
@@ -118,6 +174,7 @@ function ConfirmationPage() {
         })
       : void navigate({ to: '/decision/goal' });
 
+  // Step 5, view 1: invalid ids list each problem and offer links out of the page.
   if (!check.valid) {
     return (
       <DecisionLayout
@@ -158,6 +215,8 @@ function ConfirmationPage() {
     );
   }
 
+  // Views 2 to 4: the load state decides between the loading notice, the not-found notice, and
+  // the load-error notice with a reload action.
   if (state.status === 'loading') {
     return (
       <DecisionLayout
@@ -230,6 +289,8 @@ function ConfirmationPage() {
     );
   }
 
+  // View 5: the found registration. `View repair form` carries the registration id and the
+  // provider id to `/repair-form`.
   const { registration, providerName, providerPhone } = state;
 
   return (
