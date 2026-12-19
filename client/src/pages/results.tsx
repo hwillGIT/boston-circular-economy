@@ -1,5 +1,5 @@
 /**
- * Provider results.
+ * Lists the provider results.
  *
  * The page sends a visitor with an incomplete journey to the first incomplete step. Otherwise it
  * loads the options for the journey goal and lists them. The map view shows the same list on a map.
