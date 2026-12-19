@@ -1,28 +1,55 @@
+/**
+ * Detail panel for one provider location: trust badge, contact actions, cost, hours,
+ * verification date, features, activities, impact figures and two footer actions.
+ *
+ * The panel is a modal dialog over a backdrop. A click on the backdrop and the X button each call
+ * `onClose`.
+ */
 import React from 'react';
 import { Link } from '@tanstack/react-router';
 import type { Location } from '../lib/types';
 import { costKindForServices, formatLastVerified } from '../lib/types';
 import './LocationDetail.css';
 
+/** Props of {@link LocationDetail}. */
 export interface LocationDetailProps {
+  /** The provider to show. */
   location: Location;
+  /** Called by a click on the backdrop and by the X button. */
   onClose: () => void;
+  /** Called by the `Log This Activity` button. */
   onLogActivity: () => void;
 }
 
+/**
+ * Renders the panel.
+ *
+ * @remarks
+ * Each field of `location` has one display rule:
+ * - `description`, `hours`, `phone` and `website` render when they are non-empty. `phone` adds a
+ *   `tel:` link, and `website` adds a link that opens in a new tab.
+ * - The `Directions` link always renders. It opens a Google Maps search of the URL-encoded address
+ *   in a new tab.
+ * - The cost line comes from `costKindForServices(location.services)`: `Cost: Free.`,
+ *   `Cost: Paid — price not provided.`, a free-and-paid line, or
+ *   `Cost: Cost to confirm — contact the provider.` when there are no services or one tier is unknown.
+ * - The verification line always renders. `formatLastVerified` gives its text, which covers a
+ *   missing date.
+ * - `features` renders when the list has an item. `activities` always renders its section, with the
+ *   raw activity strings.
+ * - The impact section renders when `co2_saved`, `credits` or `helped_count` is truthy. Each figure
+ *   renders when its own field is truthy.
+ * - The feedback link goes to `/feedback` with the search `kind=provider` and `location` set to the
+ *   location id.
+ */
 const LocationDetail: React.FC<LocationDetailProps> = ({ location, onClose, onLogActivity }) => {
-  // Determine badge based on type/source
+  // The badge starts as Community. Two rules replace it, in this order: a `bcyf` type or
+  // source gives Municipal, then a `verified` source gives Verified Partner. The Verified
+  // Partner badge follows the `source` value, and the cost of the services plays no part.
   let badgeIcon = 'IMPACT';
   let badgeText = 'Community';
   let badgeClass = 'badge-community';
 
-  // Determine badge based on type/source. "Verified Partner" follows
-  // from a verified source only (S4.7) — never from being paid. The
-  // old rule gave the badge to every 'professional' type, and the new
-  // cost rule makes 130 providers professional, so keeping the old
-  // condition would have stamped a paid tailor a verified partner.
-  // No location in the data has a verified source today, so no badge
-  // changes hands in this story.
   if (location.type === 'bcyf' || location.source === 'bcyf') {
     badgeIcon = '✓';
     badgeText = 'Municipal';
@@ -92,9 +119,7 @@ const LocationDetail: React.FC<LocationDetailProps> = ({ location, onClose, onLo
           </div>
 
           <div className="location-detail-info-grid">
-            {/* Cost, from the provider's services (S4.7) — the same
-              words as the legend, so the panel agrees with the marker
-              that opened it. */}
+            {/* The cost line comes from the services of the provider, in the cost words of the legend. */}
             <div className="info-item">
               <span className="info-icon" aria-hidden="true">
                 $
@@ -118,10 +143,7 @@ const LocationDetail: React.FC<LocationDetailProps> = ({ location, onClose, onLo
                 <span>{location.hours}</span>
               </div>
             )}
-            {/* Verification date (S8.2): always shown, never hidden.
-              A listing with no date says so — 137 of 147 listings have
-              no date today, and hiding the line would leave the reader
-              guessing whether the date failed to load. */}
+            {/* The verification line always renders. A listing without a date states that no date is recorded. */}
             <div className="info-item">
               <span className="info-icon" aria-hidden="true">
                 ✓
