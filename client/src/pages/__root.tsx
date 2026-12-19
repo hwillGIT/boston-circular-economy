@@ -1,17 +1,29 @@
+/**
+ * The root route: the layout that every page shares, and the page for an address that matches no
+ * route.
+ */
 import { createRootRoute, Link, Outlet, useRouterState } from '@tanstack/react-router';
 import AppHeader from '../components/AppHeader';
 import './NotFound.css';
 
+/**
+ * The root route of the route tree.
+ *
+ * `component` is {@link RootLayout}, which wraps every child route. `notFoundComponent` is
+ * {@link NotFoundPage}, which the router shows for an address that matches no route.
+ */
 export const Route = createRootRoute({
   component: RootLayout,
-  // S7.3: the global 404 page. An address that matches no route renders
-  // this inside the normal shell (header and footer stay), instead of a
-  // blank page. The server serves index.html for unknown paths
-  // (server/src/index.ts, SPA fallback), so a refresh or a shared link
-  // to a wrong address lands here too, not on a server error.
   notFoundComponent: NotFoundPage,
 });
 
+/**
+ * Renders the not-found page: a heading, a short explanation, and three links back into the tool.
+ *
+ * @remarks
+ * The links go to the landing page (`/`), to the first step of the decision journey
+ * (`/decision/goal`), and to the map (`/explore`).
+ */
 function NotFoundPage() {
   return (
     <main className="not-found-page">
@@ -35,9 +47,16 @@ function NotFoundPage() {
   );
 }
 
+/**
+ * Renders the shell around the current page: the header, the page outlet, and the footer.
+ *
+ * @remarks
+ * 1. The component reads the current `location.pathname` from the router state.
+ * 2. The shell renders `AppHeader`, then `Outlet` for the matched page, then the footer.
+ * 3. The footer link opens `/feedback` with the search `{ kind: 'tool', page: pathname }`.
+ *    The tool report form then receives the page the visitor came from.
+ */
 function RootLayout() {
-  // The footer feedback link carries the page it was opened from, so a
-  // tool report records where it came from (S7.2).
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   return (
       <div className="app-shell">

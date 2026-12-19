@@ -1,3 +1,10 @@
+/**
+ * The provider detail page at `/options/$optionId`.
+ *
+ * The route param names one provider as `location-<number>`. The page loads that provider, adapts it
+ * with the stored journey, and shows its cost, distance, timing, source, and contact actions. A
+ * sticky bar carries the one primary contact action.
+ */
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import {
@@ -14,8 +21,25 @@ import {
 } from '../../decision';
 import { getLocation } from '../../lib/api';
 
+/** The route for `/options/$optionId`. Its component is {@link OptionPage}. */
 export const Route = createFileRoute('/options/$optionId')({ component: OptionPage });
 
+/**
+ * Renders the provider detail, or the notice for an invalid link, loading, or a missing option.
+ *
+ * @remarks
+ * 1. The page reads `optionId` from the route params. The pattern `^location-(\d+)$` gives the
+ *    numeric `locationId`. Any other text gives `null`.
+ * 2. An effect checks the journey with `firstIncompleteRoute`. An incomplete journey navigates to
+ *    that step with `replace`, and the effect ends.
+ * 3. Otherwise, for a numeric id, the effect calls `getLocation(locationId)` and adapts the row
+ *    with `adaptRepairOptions([location], journey)`. A result sets `option`. An empty result sets
+ *    an error that names a listing which no longer matches the selected items.
+ * 4. A rejection sets a load-failure error. The flag `cancelled` drops a result that arrived
+ *    after the dependencies changed.
+ * 5. The render picks one view in this order: invalid id, loading, missing option or error, then
+ *    the detail. Each notice view returns to `/results`.
+ */
 function OptionPage() {
   const { optionId } = Route.useParams();
   const navigate = useNavigate();
@@ -93,6 +117,7 @@ function OptionPage() {
     );
   }
 
+  // The detail view. The cost label follows the cost group of the option.
   const costLabel =
     option.costGroup === 'free'
       ? 'Listed as free'
@@ -100,10 +125,8 @@ function OptionPage() {
         ? 'Paid service; ask for an estimate'
         : 'Cost not provided';
 
-  // S10.4: the bar holds the one outbound action (§11: CALL on provider
-  // detail). A listing with no phone offers its website there instead;
-  // one with neither offers directions. The action left in the bar is
-  // the only one that moves — the rest stay in the content below.
+  // The sticky bar holds one outbound action. Order of choice: call the phone number, else open
+  // the website, else open the directions link. The content below lists the other actions.
   const directionsHref = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(option.address)}`;
   const barAction = option.phone
     ? { href: `tel:${option.phone}`, label: 'Call provider', external: false }
@@ -140,9 +163,8 @@ function OptionPage() {
             Confirm that this provider can help with your exact item, then ask about cost, timing,
             item condition requirements, and any appointment or registration requirement.
           </p>
-          {/* The bar holds CALL (or the website, or directions when the
-              listing has neither) — the action that moved is not repeated
-              here. */}
+          {/* These links offer the website and the directions whenever the bar holds a different
+              action. */}
           <div className="decision-actions">
             {option.website && barAction.label !== 'Visit website' && (
               <a
@@ -196,9 +218,8 @@ function OptionPage() {
           </button>
         </section>
       </OptionDetail>
-      {/* S10.4: the bar is the last child of the layout, so tab order
-          reaches it last — after the contact actions and the
-          registration form. One action only, moved, not copied. */}
+      {/* The bar is the last child of the layout, so the Tab order reaches it after the contact
+          actions and the registration form. */}
       <StickyActionBar ariaLabel={barAction.label}>
         <a
           className="decision-button"
