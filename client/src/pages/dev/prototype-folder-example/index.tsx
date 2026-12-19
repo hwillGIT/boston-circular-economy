@@ -6,7 +6,7 @@ export const Route = createFileRoute('/dev/prototype-folder-example/')({
 })
 
 /**
- * The page of this folder: a heading and the `Description` component.
+ * Renders the page of this folder: a heading and the `Description` component.
  *
  * @remarks
  * `Route` above registers the page as the route that matches the folder name. The page layout is a

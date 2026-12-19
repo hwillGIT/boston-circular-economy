@@ -1,5 +1,5 @@
 /**
- * The import path `lib/api`: the names of `lib/api/index.ts` under one file path.
+ * Serves the names of `lib/api/index.ts` under the one import path `lib/api`.
  *
  * @remarks
  * 1. `export * from './api/index'` forwards each name that `api/index.ts` exports.

@@ -5,7 +5,7 @@ import { routeTree } from './routeTree.gen';
 import './index.css';
 
 /**
- * The client entry point: it rewrites an old hash link, builds the router, and renders the app.
+ * Starts the client: it rewrites an old hash link, builds the router, and renders the app.
  *
  * @remarks
  * The module runs these steps in order:
@@ -37,17 +37,17 @@ if (typeof window !== 'undefined') {
   }
 }
 
-// Step 3.
+// Step 3: build the router from the generated route tree, browser history, and `BASEPATH`.
 const router = createRouter({ routeTree, history: createBrowserHistory(), basepath: BASEPATH });
 
-// Step 4.
+// Step 4: register the route paths of this router for `Link` and `useNavigate`.
 declare module '@tanstack/react-router' {
   interface Register {
     router: typeof router;
   }
 }
 
-// Step 5.
+// Step 5: render `RouterProvider` inside `StrictMode` into the element with the id `root`.
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <RouterProvider router={router} />

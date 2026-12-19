@@ -54,7 +54,7 @@ function HighlightedItem({ item, matchIndices }: { item: string; matchIndices: n
 }
 
 /**
- * The fuzzy search page: a text input and the list of items that match its text.
+ * Renders the fuzzy search page: a text input and the list of items that match its text.
  *
  * @remarks
  * 1. State. `query` holds the input text and starts empty.

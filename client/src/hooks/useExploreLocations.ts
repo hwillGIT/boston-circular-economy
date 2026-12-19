@@ -1,5 +1,5 @@
 /**
- * Explore page state: the provider load, the filters, the selection, and the map-move state.
+ * Owns the Explore page state: the provider load, the filters, the selection, and the map-move state.
  *
  * One hook owns the state, so the map, the legend, the sidebar list, and the detail panel read the
  * same filtered set.
@@ -11,7 +11,7 @@ import type { Location } from '../lib/types';
 import { findNearestStation, getNearbyLines } from '../lib/mbta';
 
 /**
- * The message that the sidebar list and the map area show when the provider load fails.
+ * Tells the visitor that the provider load failed, in the sidebar list and the map area.
  * It names the action that a visitor can take: check the connection and try again.
  */
 export const EXPLORE_PROVIDERS_ERROR =
@@ -30,8 +30,8 @@ export const EXPLORE_PROVIDERS_ERROR =
  *    `walk_minutes` from `findNearestStation`. Any other provider passes through unchanged.
  * 4. Failure. A rejection sets `error` to `EXPLORE_PROVIDERS_ERROR` and `errorRequestId` to the
  *    request id of an `ApiError`, else `null`. The rows of an earlier load stay in `locations`.
- * 5. Filter. `filteredLocations` applies the map bounds, the search text, the activity, the MBTA
- *    line, and the cost kind, in that order.
+ * 5. Filter. `filteredLocations` applies the map bounds, the search text, the activity, the
+ *    Massachusetts Bay Transportation Authority (MBTA) line, and the cost kind, in that order.
  * 6. Count. `costKindCounts` counts the set before the cost-kind filter, so each legend entry
  *    counts the providers that its pick would show.
  * 7. Map. `handleMapMove` stores the bounds, and `handleSearchArea` turns the stored bounds into the

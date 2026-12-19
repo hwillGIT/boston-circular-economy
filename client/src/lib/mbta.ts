@@ -1,5 +1,5 @@
 /**
- * MBTA station table and proximity functions.
+ * Holds the Massachusetts Bay Transportation Authority (MBTA) station table and proximity functions.
  *
  * The table lists 77 stations, each with a name, a latitude, a longitude, and a line. A location is
  * near a station when the haversine distance is at most 800 m. `findNearestStation` tags a
@@ -14,10 +14,10 @@ interface MBTAStation {
 }
 
 /**
- * The stations of five lines, in table order: Orange 20, Red 18, Green 19, Blue 12, and Mattapan 8.
- * The Green rows combine the branches. A station on two lines has one row for each line: North
- * Station (Orange, Green), State (Orange, Blue), Park Street (Red, Green), Ashmont (Red, Mattapan),
- * and Government Center (Green, Blue).
+ * Lists the stations of five lines, in table order: Orange 20, Red 18, Green 19, Blue 12, and
+ * Mattapan 8. The Green rows combine the branches. A station on two lines has one row for each
+ * line. The five such stations: North Station (Orange, Green), State (Orange, Blue), Park Street
+ * (Red, Green), Ashmont (Red, Mattapan), and Government Center (Green, Blue).
  */
 const MBTA_STATIONS: MBTAStation[] = [
   // Orange Line
@@ -108,11 +108,11 @@ const MBTA_STATIONS: MBTAStation[] = [
   { name: 'Mattapan', lat: 42.2676, lng: -71.0938, line: 'mattapan' },
 ];
 
-/** The largest distance, in meters, at which a location counts as near a station. */
+/** Caps the distance, in meters, at which a location counts as near a station. */
 const PROXIMITY_RADIUS_M = 800;
 
 /**
- * The great-circle distance in meters between two points, on a sphere of radius 6,371,000 m.
+ * Returns the great-circle distance in meters between two points, on a sphere of radius 6,371,000 m.
  * Each argument is in degrees.
  */
 function haversineM(lat1: number, lng1: number, lat2: number, lng2: number): number {
@@ -126,7 +126,8 @@ function haversineM(lat1: number, lng1: number, lat2: number, lng2: number): num
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
-/** The result of `findNearestStation`: the station name, its line key, the distance in whole meters, and the walk in whole minutes. */
+/** Holds the result of `findNearestStation`: the station name, its line key, the distance in whole
+ * meters, and the walk in whole minutes. */
 export interface NearestStation {
   name: string;
   line: string;

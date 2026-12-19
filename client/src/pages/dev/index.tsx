@@ -9,7 +9,7 @@ export const Route = createFileRoute('/dev/')({
 const folderModules = import.meta.glob('./*/index.tsx')
 
 /**
- * The index page of the development routes: a heading and a link to each sibling route folder.
+ * Renders the development route index: a heading and a link to each sibling route folder.
  *
  * @remarks
  * 1. Names. Each key of `folderModules`, such as `./fuzzy-search/index.tsx`, loses its `./` prefix
