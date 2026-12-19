@@ -1,5 +1,5 @@
 /**
- * Feedback report call.
+ * Sends a feedback report.
  *
  * `submitFeedback` sends one report about a listing or about the tool, as a
  * `POST` through `fetchJSON`.
@@ -19,13 +19,13 @@
 import { API_BASE, fetchJSON } from './client';
 
 /**
- * The kind of a report. `'provider'` is a report about one listing. `'tool'` is a report about the
- * app, such as a page that does not work.
+ * Names the kind of a report. `'provider'` is a report about one listing. `'tool'` is a report
+ * about the app, such as a page that does not work.
  */
 export type FeedbackKind = 'provider' | 'tool';
 
 /**
- * The report that `submitFeedback` sends.
+ * Holds the report that `submitFeedback` sends.
  *
  * Required fields:
  *
@@ -53,7 +53,7 @@ export interface CreateFeedbackInput {
 }
 
 /**
- * The record that `submitFeedback` is typed to return.
+ * Types the record that `submitFeedback` returns.
  *
  * Fields: `id` is the report number.
  *
@@ -93,9 +93,9 @@ export interface FeedbackRecord {
  *   an array, gives `undefined`. Other properties of the response, such as
  *   `meta`, are discarded.
  * @throws A promise rejection, by cause.
- *   - A status outside 200 to 299 rejects with `ApiError`. For this server, the
- *     message reads `API `, the status, `: ` and the status text, then ` — `
- *     and the body text, and `code` is `'UNKNOWN'`.
+ *   - A status outside 200 to 299 rejects with `ApiError`. For this server,
+ *     `code` is `'UNKNOWN'`. The message reads `API `, the status, `: ` and
+ *     the status text, then ` — ` and the body text.
  *   - A status of 204 rejects with `TypeError`, because `fetchJSON` gives `undefined`. A JSON `null`
  *     body rejects with `TypeError` in the same way.
  *   - A circular value in `input`, or a `BigInt`, rejects with `TypeError` in
