@@ -1,13 +1,13 @@
 /**
- * The root route: the layout that every page shares, and the page for an address that matches no
- * route.
+ * Defines the root route: the layout that every page shares, and the page for an address that
+ * matches no route.
  */
 import { createRootRoute, Link, Outlet, useRouterState } from '@tanstack/react-router';
 import AppHeader from '../components/AppHeader';
 import './NotFound.css';
 
 /**
- * The root route of the route tree.
+ * Registers the root route of the route tree.
  *
  * `component` is {@link RootLayout}, which wraps every child route. `notFoundComponent` is
  * {@link NotFoundPage}, which the router shows for an address that matches no route.

@@ -1,5 +1,5 @@
 /**
- * The repair form page at `/repair-form`.
+ * Collects a repair request in three steps, at `/repair-form`.
  *
  * The page collects a repair request in three form steps and ends on a preview note that the
  * visitor copies, edits, or prints.
@@ -10,7 +10,7 @@ import { ChoiceCards, DecisionEmptyState, DecisionLayout, StickyActionBar, useJo
 import { getLocation, listRegistrations } from '../lib/api';
 
 /**
- * The route for `/repair-form`.
+ * Registers the route for `/repair-form`.
  *
  * `validateSearch` runs {@link parseRepairFormSearchParams}. The page component is
  * {@link RepairFormPage}.
@@ -21,7 +21,7 @@ export const Route = createFileRoute('/repair-form')({
 });
 
 /**
- * The search params of `/repair-form`.
+ * Carries the provider and registration ids into the form.
  *
  * `location` is the provider id, and the note names that provider. `registration` is the optional
  * registration id that fills the name and contact fields. The router coerces a numeric-looking
@@ -56,7 +56,7 @@ export function parseRepairFormSearchParams(
   };
 }
 
-/** The result of {@link checkRepairFormParams}: the numeric ids, or the list of problems. */
+/** Holds the result of {@link checkRepairFormParams}: the numeric ids, or the list of problems. */
 export type RepairFormCheck =
   | { valid: true; params: { registrationId?: number; locationId: number } }
   | { valid: false; problems: string[] };
@@ -108,7 +108,7 @@ export function checkRepairFormParams(search: RepairFormSearchParams): RepairFor
 }
 
 /**
- * The answers that {@link buildRepairNote} formats.
+ * Holds the answers that {@link buildRepairNote} formats.
  *
  * `tried`, `triedDetail`, `brand`, `model`, `year`, and `phone` are optional. `tried` is `'yes'` or
  * `'no'`. The required fields are `provider`, `item`, `problem`, `firstName`, `lastName`, and
@@ -183,9 +183,8 @@ export function buildRepairNote(details: RepairNoteDetails): string {
 }
 
 /**
- * Splits a registration name into a first name and a last name.
+ * Derives the first-name and last-name form values from a registration name.
  *
- * @param name - The registration name.
  * @returns `firstName` is the first word. `lastName` is the remaining words joined by one space.
  *   Both are `''` for a blank name.
  *
@@ -202,7 +201,7 @@ export function splitRegistrationName(name: string): { firstName: string; lastNa
 /**
  * Sorts a registration contact into an email or a phone number.
  *
- * @param contact - The contact text of a registration.
+ * @param contact - Holds an email address or a phone number, as the registration stores it.
  * @returns The trimmed text goes to `email` when it holds an `@`, and to `phone` otherwise. The
  *   other field is `''`.
  *
@@ -215,16 +214,16 @@ export function splitRegistrationContact(contact: string): { email: string; phon
   return trimmed.includes('@') ? { email: trimmed, phone: '' } : { email: '', phone: trimmed };
 }
 
-/** The visible step: the three form steps, then the finished `note`. */
+/** Names the visible step: the three form steps, then the finished `note`. */
 type FormStep = 1 | 2 | 3 | 'note';
 
-/** The load progress of the provider. `ready` carries the provider name and phone. */
+/** Tracks the load progress of the provider. `ready` carries the provider name and phone. */
 type LoadState =
   | { status: 'loading' }
   | { status: 'load-error' }
   | { status: 'ready'; providerName: string; providerPhone?: string };
 
-/** The names of steps 1 to 3, indexed from 0. */
+/** Names steps 1 to 3, indexed from 0. */
 const STEP_LABELS = ['Your item', 'About you', 'Agreement'] as const;
 
 /** Lists the years for the purchase-year select: this year down to 1950, then an unknown-year choice. */
@@ -327,8 +326,8 @@ function RepairFormPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [JSON.stringify(search)]);
 
-  // Back target for step 1, the loading and load-error views, `Cancel`, and the `note` step:
-  // `/confirmation` with the same ids, or the first decision step when the ids are invalid.
+  // Returns to `/confirmation` with the same ids, or to the first decision step when the ids are
+  // invalid. Step 1, the loading and load-error views, `Cancel`, and the `note` step use it.
   const backToConfirmation = () =>
     check.valid
       ? void navigate({
@@ -750,8 +749,8 @@ function RepairFormPage() {
                 event.preventDefault();
                 if (!waiver) {
                   setWaiverError(true);
-                  // The waiver box is required: the error shows, and the view scrolls to the box
-                  // and focuses it, so the sticky bar leaves the error visible.
+                  // Require the waiver box. Show the error, then scroll to the box and focus it,
+                  // so the sticky bar leaves the error visible.
                   const box = document.getElementById('repair-waiver');
                   box?.scrollIntoView({ block: 'center' });
                   box?.focus({ preventScroll: true });

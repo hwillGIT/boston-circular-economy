@@ -1,5 +1,5 @@
 /**
- * The provider search page with a list view and a map view, declared for the route id `/search`.
+ * Renders the provider search page with a list view and a map view, for the route id `/search`.
  *
  * The URL carries four params: ZIP code, radius, item category, and service type. The page lists
  * the matching providers, grouped by cost, with a legend filter. A `LIST` and `MAP` switch shows
@@ -30,7 +30,7 @@ import { COST_GROUP_WORDS, MARKER_COLORS, MARKER_LABELS } from '../lib/types';
 import { getLocations } from '../lib/api';
 
 /**
- * The route declared for `/search`.
+ * Declares the route for `/search`.
  *
  * `validateSearch` runs {@link parseSearchParams}, which keeps raw values so that the page can
  * name each bad param. The page component is {@link SearchPage}.
@@ -40,10 +40,10 @@ export const Route = createFileRoute('/search')({
   component: SearchPage,
 });
 
-/** The number of providers shown on first paint, and the number that each `Show more` adds. */
+/** Counts the providers shown on first paint, and the providers that each `Show more` adds. */
 const FIRST_PAGE_SIZE = 10;
 
-/** The legend choice: every provider, or one cost group. */
+/** Names the legend choice: every provider, or one cost group. */
 type CostFilter = 'all' | CostGroup;
 
 /**
@@ -51,8 +51,8 @@ type CostFilter = 'all' | CostGroup;
  * loading, an error, or no match.
  *
  * @remarks
- * 1. The page reads the search params. {@link checkSearchParams} validates them again whenever
- *    their serialized form changes.
+ * 1. {@link checkSearchParams} validates the search params on read, and again whenever their
+ *    serialized form changes.
  * 2. For valid params, an effect resets the shown count to 10. It then calls `getLocations` with
  *    `service-type`, `category`, `zipcode`, `radius`, and `limit: 100`.
  * 3. A response sets `total` from `meta.total` and `options` from {@link adaptSearchOptions}.
@@ -149,9 +149,10 @@ function SearchPage() {
     };
   }, [check]);
 
-  // Measures the map area in map view on a narrow width: the viewport height minus the top
-  // offset of the area, with a floor of 320px. A layout effect measures before paint, so the map
-  // mounts at its final height. The measurement repeats after 300 ms and on each window resize.
+  // Measures the map area in map view on a narrow width. Its height is the viewport height
+  // minus the top offset of the area, with a floor of 320px. A layout effect measures before
+  // paint, so the map mounts at its final height. The measurement repeats after 300 ms and on
+  // each window resize.
   // On a desktop width the split column takes its size from CSS, and the height resets to `null`.
   useLayoutEffect(() => {
     if (view !== 'map' || isDesktop) {

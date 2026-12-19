@@ -1,5 +1,5 @@
 /**
- * The Explore page at `/explore`: a provider map with a filterable list.
+ * Renders the Explore page at `/explore`: a provider map with a filterable list.
  *
  * The hook `useExploreLocations` loads the providers and owns the filters, the selection, and the
  * map-move state. The page connects that state to the map, the legend, the detail panel, the
@@ -17,7 +17,7 @@ import { useExploreLocations } from '../hooks/useExploreLocations';
 import '../styles/forms.css';
 import './Explore.css';
 
-/** The route for `/explore`. Its component is {@link ExplorePage}. */
+/** Registers the route for `/explore`. Its component is {@link ExplorePage}. */
 export const Route = createFileRoute('/explore')({
   component: ExplorePage,
 });

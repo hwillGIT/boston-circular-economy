@@ -1,5 +1,5 @@
 /**
- * The provider detail page at `/options/$optionId`.
+ * Renders the provider detail page at `/options/$optionId`.
  *
  * The route param names one provider as `location-<number>`. The page loads that provider, adapts it
  * with the stored journey, and shows its cost, distance, timing, source, and contact actions. A
@@ -21,7 +21,7 @@ import {
 } from '../../decision';
 import { getLocation } from '../../lib/api';
 
-/** The route for `/options/$optionId`. Its component is {@link OptionPage}. */
+/** Registers the route for `/options/$optionId`. Its component is {@link OptionPage}. */
 export const Route = createFileRoute('/options/$optionId')({ component: OptionPage });
 
 /**

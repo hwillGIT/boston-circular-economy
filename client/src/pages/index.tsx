@@ -1,5 +1,5 @@
 /**
- * The landing page at `/`.
+ * Renders the landing page at `/`.
  *
  * The page offers one start action for the decision journey, two information links, and three
  * service principles.
@@ -10,7 +10,7 @@ import { resetJourneyState } from '../decision';
 import BottomSheet from '../components/BottomSheet';
 import './JourneyLanding.css';
 
-/** The route for `/`. Its component is {@link Landing}. */
+/** Registers the route for `/`. Its component is {@link Landing}. */
 export const Route = createFileRoute('/')({ component: Landing });
 
 /**

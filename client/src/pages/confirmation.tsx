@@ -1,5 +1,5 @@
 /**
- * The registration confirmation page at `/confirmation`.
+ * Renders the registration confirmation page at `/confirmation`.
  *
  * The URL carries a registration id and a provider id. The page loads that registration and
  * its provider, then shows the recorded name and contact. The ids live in the URL, so a reload or
@@ -11,7 +11,7 @@ import { DecisionEmptyState, DecisionLayout } from '../decision';
 import { getLocation, listRegistrations, type Registration } from '../lib/api';
 
 /**
- * The route for `/confirmation`.
+ * Registers the route for `/confirmation`.
  *
  * `validateSearch` runs {@link parseConfirmationSearchParams}. The page component is
  * {@link ConfirmationPage}.
@@ -22,7 +22,7 @@ export const Route = createFileRoute('/confirmation')({
 });
 
 /**
- * The search params of `/confirmation`.
+ * Holds the search params of `/confirmation`.
  *
  * The router coerces a numeric-looking value to a number, so each id is a `string` or a `number`.
  * `registration` is the registration id. `location` is the provider id.
@@ -58,7 +58,7 @@ export function parseConfirmationSearchParams(
   };
 }
 
-/** The result of {@link checkConfirmationParams}: the numeric ids, or the list of problems. */
+/** Holds the result of {@link checkConfirmationParams}: the numeric ids, or the list of problems. */
 export type ConfirmationCheck =
   | { valid: true; params: { registrationId: number; locationId: number } }
   | { valid: false; problems: string[] };
@@ -104,7 +104,8 @@ export function checkConfirmationParams(search: ConfirmationSearchParams): Confi
   return { valid: true, params: { registrationId, locationId } };
 }
 
-/** The load progress of the registration. `found` carries the registration and its provider data. */
+/** Tracks the load progress of the registration. `found` carries the registration and its
+ * provider data. */
 type LoadState =
   | { status: 'loading' }
   | { status: 'not-found' }

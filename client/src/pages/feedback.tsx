@@ -1,5 +1,5 @@
 /**
- * The feedback page at `/feedback`.
+ * Collects a report about a listing or about the tool, at `/feedback`.
  *
  * One form serves two kinds of report: `provider` reports a listing and `tool` reports a page of
  * the tool. The form asks for a category, a message, an optional email address, and an optional
@@ -12,7 +12,7 @@ import { getLocation, submitFeedback, type FeedbackKind } from '../lib/api';
 import './Feedback.css';
 
 /**
- * The route for `/feedback`.
+ * Registers the route for `/feedback`.
  *
  * `validateSearch` runs {@link parseFeedbackSearchParams}. The page component is
  * {@link FeedbackPage}.
@@ -23,7 +23,7 @@ export const Route = createFileRoute('/feedback')({
 });
 
 /**
- * The search params of `/feedback`.
+ * Holds the search params of `/feedback`.
  *
  * `kind` picks the form. `location` is the listing id for a `provider` report. `page` is the page
  * that a `tool` report came from. The router coerces a numeric-looking value to a number, so
@@ -62,7 +62,7 @@ export function parseFeedbackSearchParams(
   return { kind, location, page };
 }
 
-/** The category choices of a `provider` report. The `value` goes to the server as `category`. */
+/** Lists the category choices of a `provider` report. The `value` goes to the server as `category`. */
 const PROVIDER_CATEGORIES = [
   { value: 'wrong-hours', label: 'The hours are wrong' },
   { value: 'wrong-address', label: 'The address is wrong' },
@@ -71,7 +71,7 @@ const PROVIDER_CATEGORIES = [
   { value: 'other', label: 'Something else is wrong' },
 ] as const;
 
-/** The category choices of a `tool` report. The `value` goes to the server as `category`. */
+/** Lists the category choices of a `tool` report. The `value` goes to the server as `category`. */
 const TOOL_CATEGORIES = [
   { value: 'page-not-working', label: 'A page does not work' },
   { value: 'hard-to-use', label: 'Something is hard to use' },
@@ -101,7 +101,7 @@ export function looksLikeEmail(value: string): boolean {
   return domain.includes('.') && domain.indexOf('.') > 0 && domain.indexOf('.') < domain.length - 1;
 }
 
-/** The load progress of the listing name. A `tool` report starts at `ready` with an empty name. */
+/** Tracks the load progress of the listing name. A `tool` report starts at `ready` with an empty name. */
 type LoadState =
   | { status: 'loading' }
   | { status: 'load-error' }
@@ -230,10 +230,10 @@ function FeedbackPage() {
     } else {
       setEmailError('');
     }
-    // Step 2.
+    // Step 2: stop on a failed rule, or on a `provider` report without a listing id.
     if (!ok) return;
     if (kind === 'provider' && locationId === undefined) return;
-    // Step 3.
+    // Step 3: post the report and store the returned report number.
     setSending(true);
     setSubmitError('');
     try {

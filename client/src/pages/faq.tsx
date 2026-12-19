@@ -1,5 +1,5 @@
 /**
- * The Questions page at `/faq`.
+ * Renders the Questions page at `/faq`.
  *
  * The page content is four question and answer pairs, held in the `QUESTIONS` array below. Each
  * pair renders as an accordion row that starts closed.
@@ -8,10 +8,10 @@ import { useState } from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import './Faq.css';
 
-/** The route for `/faq`. Its component is {@link Faq}. */
+/** Registers the route for `/faq`. Its component is {@link Faq}. */
 export const Route = createFileRoute('/faq')({ component: Faq });
 
-/** The page content: question and answer text in display order. */
+/** Holds the page content: question and answer text in display order. */
 const QUESTIONS: Array<{ question: string; answer: string }> = [
   {
     question: 'Is it free?',
@@ -61,7 +61,7 @@ function Faq() {
 }
 
 /**
- * One accordion row: the question button and the answer panel that the button opens.
+ * Renders one accordion row: the question button and the answer panel that the button opens.
  *
  * @param props.item - The question text for the button and the answer text for the panel.
  * @param props.index - The row position. It builds the panel id `faq-answer-<index>`.

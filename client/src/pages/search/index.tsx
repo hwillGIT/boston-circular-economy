@@ -1,5 +1,5 @@
 /**
- * The provider search page that registers the route id `/search/`.
+ * Renders the provider search page that registers the route id `/search/`.
  *
  * The URL carries four params: ZIP code, radius, item category, and service type. The page lists
  * the matching providers, grouped by cost, ten at a time.
@@ -23,7 +23,7 @@ import {
 import { getLocations } from '../../lib/api';
 
 /**
- * The route for `/search/`.
+ * Registers the route for `/search/`.
  *
  * `validateSearch` runs {@link parseSearchParams}, which keeps raw values so that the page can
  * name each bad param. The page component is {@link SearchPage}.
@@ -33,15 +33,15 @@ export const Route = createFileRoute('/search/')({
   component: SearchPage,
 });
 
-/** The number of providers shown on first paint, and the number that each `Show more` adds. */
+/** Counts the providers shown on first paint, and the providers that each `Show more` adds. */
 const FIRST_PAGE_SIZE = 10;
 
 /**
  * Renders the search results, or the notice for invalid params, loading, an error, or no match.
  *
  * @remarks
- * 1. The page reads the search params. {@link checkSearchParams} validates them again whenever
- *    their serialized form changes.
+ * 1. {@link checkSearchParams} validates the search params on read, and again whenever their
+ *    serialized form changes.
  * 2. For valid params, an effect resets the page to 10 shown providers. It then calls
  *    `getLocations` with `service-type`, `category`, `zipcode`, `radius`, and `limit: 100`. The
  *    response rows are the set that the page lists.
