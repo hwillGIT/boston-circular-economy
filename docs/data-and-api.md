@@ -55,11 +55,11 @@ An `Error` that is not an `ApiError` follows the same `/feedback` rule.
 
 | Operation | After a failure |
 | --- | --- |
-| Any `GET` call | Nothing is written. The page shows its error state, and the journey in `sessionStorage` stays. [`locations.ts`](../client/src/lib/api/locations.ts) states what each caller page shows for its location calls. |
+| Any `GET` call | The page shows its error state, and the journey in `sessionStorage` stays. |
 | `createRegistration` | The form shows an error and enables the button again. The page stays on the registration form. |
 | `logActivity` in `ActivityLogForm` | The form shows the error. `recordActivity` runs after the call succeeds, so a failed call leaves the streak in `localStorage` as it was. If `recordActivity` throws, the form shows that error although `logActivity` had succeeded. [`activities.ts`](../client/src/lib/api/activities.ts) states what remains unknown to the form after a failed response. |
 | `submitFeedback` in `/feedback` | The form shows the error line. |
-| `useSubmitFeedback` | [`api/feedback.ts`](../client/src/api/feedback.ts) states the mutation state, what a second call sends, and the retry rule. |
+| `useSubmitFeedback` | |
 | `GET /api/v1/search` | The server writes nothing. |
 | ETL jobs | See [Data pipeline](data-pipeline.md). |
 
@@ -67,10 +67,10 @@ An `Error` that is not an `ApiError` follows the same `/feedback` rule.
 
 | Case | Behavior |
 | --- | --- |
-| A page starts a new fetch before the old one ends. | `/search`, `/results`, `/options/$optionId`, `/confirmation`, `/feedback`, and `/repair-form` set a `cancelled` flag in the effect cleanup. They ignore the late response. The old request still runs to the end. `/decide/join` does the same with a `live` flag, as [`locations.ts`](../client/src/lib/api/locations.ts) states. |
+| A page starts a new fetch before the old one ends. | |
 | The registration form submits twice. | The button is disabled while the call runs. Two `createRegistration` calls at once send two `POST` requests. |
 | The feedback form submits twice. | The submit button is disabled while the call runs. Two `submitFeedback` calls at once send two `POST` requests. |
-| Two `useSubmitFeedback` mutations run at once. | They send two `POST` requests, as [`api/feedback.ts`](../client/src/api/feedback.ts) states. |
+| Two `useSubmitFeedback` mutations run at once. | They send two `POST` requests. |
 | `ActivityLogForm` submits twice. | The submit button is disabled while the call runs. Two `logActivity` calls at once send two `POST` requests, as [`activities.ts`](../client/src/lib/api/activities.ts) states. |
 | `useExploreLocations` loads again after a retry. | The hook does not cancel the earlier call. The last response to arrive sets the state. |
 | Two browser tabs change the journey. | Each tab has its own `sessionStorage`, so neither sees the other. |
