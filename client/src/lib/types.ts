@@ -1,15 +1,15 @@
 /**
- * Shared location types for the client, and the pure functions that
- * derive cost, display text, and the UI `Location` from an API record.
+ * Defines shared location types for the client, and the pure functions
+ * that derive cost, display text, and the UI `Location` from an API record.
  *
  * Data flows in one direction: an API record (`MergedLocation`) goes
  * through `normalizeLocation` and becomes a `Location`. The cost
- * functions below read a service list; the label and colour tables
+ * functions below read a service list. The label and colour tables
  * turn a location type or an activity into display words.
  */
 
 /**
- * A place record as the locations API returns it, in the flat wire shape.
+ * Describes a place record as the locations API returns it, in the flat wire shape.
  *
  * One record stands for one place, built from one or more source
  * records. Coordinates arrive as `lat` and `lon`; `normalizeLocation`
@@ -17,11 +17,11 @@
  */
 export interface MergedLocation {
   id: number;
-  /** The identifier of the place inside its preferred source. */
+  /** Identifies the place inside its preferred source. */
   data_source_id: string;
-  /** The source key of the place. */
+  /** Names the source of the place, as its key. */
   data_source: string;
-  /** Every source record of this place, as key pairs. Absent when the response carries no source list. */
+  /** Lists every source record of this place, as key pairs. Absent when the response carries no source list. */
   sources?: { data_source: string; data_source_id: string }[];
   name: string;
   lat: number;
@@ -39,28 +39,28 @@ export interface MergedLocation {
   created_at: string;
   updated_at: string;
   last_verified?: string;
-  /** The services of the place, present when the response joins them. */
+  /** Lists the services of the place, present when the response joins them. */
   services?: Service[];
-  /** Straight-line distance in miles to the search centre. Absent when the response carries no distance. */
+  /** Measures the straight-line distance in miles to the search centre. Absent when the response carries no distance. */
   distance_miles?: number;
 }
 
-/** Alias of `MergedLocation`, the earlier name of the API record. */
+/** Aliases `MergedLocation` under the earlier name of the API record. */
 export type LocationRaw = MergedLocation;
 
-/** One service of a place: an activity on an item category. */
+/** Describes one service of a place: an activity on an item category. */
 export interface Service {
   id: number;
   location_id: number;
   activity: string;
   item_category: string;
-  /** Cost to the user: `'free'` or `'paid'`. `null` or absent means
+  /** States the cost to the user: `'free'` or `'paid'`. `null` or absent means
    * no cost is recorded, and `tierForActivity` then supplies one. */
   cost_tier?: string | null;
   description?: string;
 }
 
-/** What a provider costs, from all of its services at once.
+/** Names what a provider costs, from all of its services at once.
  * `'mixed'` means some services are free and some are paid. */
 export type CostKind = 'free' | 'paid' | 'mixed' | 'unknown';
 
@@ -85,8 +85,6 @@ export function tierForActivity(activity: string): 'free' | 'paid' | undefined {
 }
 
 /**
- * Returns the cost kind of a set of services.
- *
  * @param services - The services of one place. An absent list counts as empty.
  * @returns The kind, decided in this order:
  *   1. `'unknown'` for an empty list, or when any service has no cost.
@@ -97,7 +95,7 @@ export function tierForActivity(activity: string): 'free' | 'paid' | undefined {
  * activity when `cost_tier` is `null` or absent. A `cost_tier` of
  * `''` or any value other than `'free'` and `'paid'` is an unknown cost.
  * One service with an unknown cost makes the whole set unknown, so a
- * partly priced set never reads as free.
+ * partly priced set reads as unknown.
  *
  * @example
  * const svc = (activity: string, cost_tier?: string | null) =>
@@ -132,7 +130,7 @@ export function costKindForServices(services: Service[] | undefined): CostKind {
  * The plain date states the verification day and stays valid between
  * visits. In Node 24 (V8) a day that is missing from its month rolls into
  * the next month. Other engines may report an invalid date for it. A
- * value with a time part, such as a full timestamp, does not parse and
+ * value with a time part, such as a full timestamp, fails to parse and
  * shows as stored.
  *
  * @example
@@ -153,16 +151,17 @@ export function formatLastVerified(lastVerified: string | null | undefined): str
   })}`;
 }
 
-/** A place as the UI reads it, built from a `MergedLocation` by `normalizeLocation`. */
+/** Describes a place as the UI reads it, built from a `MergedLocation` by `normalizeLocation`. */
 export interface Location {
   id: number;
   name: string;
   address: string;
   lat: number;
   lng: number;
-  /** The cost kind of the place or `'bcyf'`: one of `'bcyf'`, `'community'`, `'professional'`, `'mixed'`, `'unknown'`. */
+  /** Holds the cost kind of the place or `'bcyf'`: one of `'bcyf'`, `'community'`,
+   * `'professional'`, `'mixed'`, `'unknown'`. */
   type: string;
-  /** The distinct activities of the services, in order of first appearance. */
+  /** Lists the distinct activities of the services, in order of first appearance. */
   activities: string[];
   /** `'free'` or `'paid'` when every service agrees. Absent for mixed and unknown places. */
   cost_tier?: string;
@@ -177,17 +176,17 @@ export interface Location {
   co2_saved?: number;
   credits?: number;
   helped_count?: number;
-  /** The `line` key of the nearest MBTA station, from `findNearestStation`. */
+  /** Holds the `line` key of the nearest MBTA station, from `findNearestStation`. */
   mbta_line?: string;
   mbta_station?: string;
-  /** Whole minutes of walking to `mbta_station`, at 80 m per minute, from `findNearestStation`. */
+  /** Counts whole minutes of walking to `mbta_station`, at 80 m per minute, from `findNearestStation`. */
   walk_minutes?: number;
   material_categories?: string[];
   services?: Service[];
   last_verified?: string;
-  /** Straight-line distance in miles to the search centre, from `distance_miles`. */
+  /** Measures the straight-line distance in miles to the search centre, from `distance_miles`. */
   distanceMiles?: number;
-  /** Every source record of this place, from `sources`. */
+  /** Lists every source record of this place, from `sources`. */
   sources?: { data_source: string; data_source_id: string }[];
 }
 
@@ -251,8 +250,9 @@ export function normalizeLocation(raw: MergedLocation): Location {
   };
 }
 
-/** Returns `'bcyf'` for a BCYF source or a name that contains `bcyf`
- * in any case. Otherwise the type follows the cost kind of all services:
+/** Returns `'bcyf'` for a Boston Centers for Youth & Families (BCYF)
+ * source or a name that contains `bcyf` in any case. Otherwise the type
+ * follows the cost kind of all services:
  * free is `'community'`, paid is `'professional'`, mixed is `'mixed'`,
  * unknown is `'unknown'`. */
 function inferType(raw: LocationRaw): string {
@@ -266,7 +266,7 @@ function inferType(raw: LocationRaw): string {
   return 'unknown';
 }
 
-/** One logged action of the user, optionally tied to a location. */
+/** Records one logged action of the user, optionally tied to a location. */
 export interface Activity {
   id: number;
   date: string;
@@ -274,14 +274,14 @@ export interface Activity {
   item: string;
   location_id?: number;
   location_name?: string;
-  /** CO2 prevented, in kg. */
+  /** Measures the CO2 prevented, in kg. */
   co2_saved: number;
   savings: number;
   credits: number;
   notes?: string;
 }
 
-/** Impact totals over a set of activities: the count of entries, and the
+/** Totals the impact over a set of activities: the count of entries, and the
  * sums of `co2_saved` (kg), `savings`, and `credits`. */
 export interface ImpactStats {
   items_diverted: number;
@@ -290,14 +290,14 @@ export interface ImpactStats {
   credits_earned: number;
 }
 
-/** One option of the transit line filter: a `key`, its `label`, and its CSS `color`. */
+/** Describes one option of the transit line filter: a `key`, its `label`, and its CSS `color`. */
 export interface MBTALine {
   key: string;
   label: string;
   color: string;
 }
 
-/** The transit line filter options, each with a `key`, a `label`, and a CSS `color`. */
+/** Lists the transit line filter options, each with a `key`, a `label`, and a CSS `color`. */
 export const MBTA_LINES: MBTALine[] = [
   { key: 'all', label: 'All MBTA Lines', color: '#64748B' },
   { key: 'orange', label: 'Orange Line', color: '#ED8B00' },
@@ -307,7 +307,7 @@ export const MBTA_LINES: MBTALine[] = [
   { key: 'mattapan', label: 'Mattapan Trolley', color: '#DA291C' },
 ];
 
-/** Marker colour by location `type`. Green is free, blue is paid, and
+/** Maps location `type` to marker colour. Green is free, blue is paid, and
  * grey is cost to confirm. `mixed` is a CSS gradient of half green and
  * half blue, so each value is a CSS `background` value. The `default`
  * key colours any other type. */
@@ -320,7 +320,7 @@ export const MARKER_COLORS: Record<string, string> = {
   default: '#64748B',
 };
 
-/** Legend words by location `type`. The words are cost words, because
+/** Maps location `type` to legend words. The words are cost words, because
  * the type derives from cost. */
 export const MARKER_LABELS: Record<string, string> = {
   community: 'Free',
@@ -330,7 +330,7 @@ export const MARKER_LABELS: Record<string, string> = {
   bcyf: 'BCYF Center',
 };
 
-/** Plain-words names of the stored activity values, for spoken
+/** Maps stored activity values to plain-words names, for spoken
  * announcements. A stored value such as `repair_paid` would be read
  * as written by a screen reader. */
 export const ACTIVITY_LABELS: Record<string, string> = {
@@ -341,7 +341,7 @@ export const ACTIVITY_LABELS: Record<string, string> = {
   renting: 'renting',
 };
 
-/** Cost words by marker type, for announcements. `mixed` states both
+/** Maps marker type to cost words, for announcements. `mixed` states both
  * costs. The `unknown` type has no entry, so it adds no cost word. */
 const MARKER_TYPE_WORDS: Record<string, string> = {
   community: 'free',
@@ -350,7 +350,7 @@ const MARKER_TYPE_WORDS: Record<string, string> = {
   bcyf: 'BCYF center',
 };
 
-/** Cost words by results cost group (`free`, `paid`, `unknown`), for
+/** Maps results cost group (`free`, `paid`, `unknown`) to cost words, for
  * marker announcements. */
 export const COST_GROUP_WORDS: Record<string, string> = {
   free: 'free',

@@ -1,5 +1,5 @@
 /**
- * MapLibre implementation of `MapProvider`.
+ * Implements `MapProvider` with MapLibre.
  *
  * The provider owns one `maplibre-gl` map and the HTML buttons drawn on
  * it. The `MapProvider` interface is imperative, so the provider calls
@@ -26,8 +26,8 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 // a namespace import. The worker is a module file with a sibling,
 // `maplibre-gl-shared.mjs`. The `?worker&url` suffix sends it through the
 // Vite worker pipeline, which emits the sibling too. Plain `?url` emits
-// the worker alone, and vector tiles never load. `setWorkerUrl` runs once
-// at module load, before any map exists.
+// the worker alone, and vector tiles then fail to load. `setWorkerUrl`
+// runs once at module load, before any map exists.
 setWorkerUrl(workerUrl);
 import type { MapProvider, MapOptions, MarkerLocation } from './MapProviderInterface';
 import { MAP_STYLE_URL, MAP_MAX_ZOOM, correctMapAttribution } from './mapStyle';
@@ -46,24 +46,26 @@ import {
 import { cameraDurationMs } from './cameraMotion';
 import { isWebGLAvailable, WEBGL_UNAVAILABLE_MESSAGE } from './webglSupport';
 
-/** Longest wait, in milliseconds, for the tile status to leave
+/** Bounds the wait, in milliseconds, for the tile status to leave
  * `pending`. A decided status clears the timer. At the end of the wait the
  * status becomes `failed`, so a hung map reports instead of loading
  * without end. */
 const TILE_STALL_MS = 30000;
 
-/** Wait, in milliseconds, after the first error while the style is
- * unloaded. The sources live in the style, so no tile can arrive without
- * it, and a style still unloaded after the wait counts as failed. A style
+/** Sets the wait, in milliseconds, after the first error while the
+ * style is unloaded. The sources live in the style, so no tile can
+ * arrive without it, and a style still unloaded after the wait counts as
+ * failed. A style
  * that loads in time cancels the timer. */
 const STYLE_ERROR_GRACE_MS = 5000;
 
-/** Boston, in `[lat, lng]` order like `MapOptions.center`. `init`
- * swaps it to the `[lng, lat]` order of MapLibre. */
+/** Centres the map on Boston, in `[lat, lng]` order like
+ * `MapOptions.center`. `init` swaps it to the `[lng, lat]` order of
+ * MapLibre. */
 const DEFAULT_CENTER: [number, number] = [42.3601, -71.0589];
 
-/** The one GeoJSON source of providers, its two layers, and its
- * clustering. Providers within `CLUSTER_RADIUS` pixels (the MapLibre
+/** Identifies the one GeoJSON source of providers and its two layers,
+ * and sets its clustering. Providers within `CLUSTER_RADIUS` pixels (the MapLibre
  * default) merge into one count up to zoom `CLUSTER_MAX_ZOOM`. From zoom
  * 15 up every provider is its own feature. */
 const PROVIDER_SOURCE_ID = 'providers';
@@ -72,8 +74,8 @@ const PROVIDER_SINGLES_LAYER_ID = 'providers-singles';
 const CLUSTER_RADIUS = 50;
 const CLUSTER_MAX_ZOOM = 14;
 
-/** One button to render: a provider, or a cluster with its member count.
- * `sortKey` is the list position that orders the buttons. */
+/** Describes one button to render: a provider, or a cluster with its
+ * member count. `sortKey` is the list position that orders the buttons. */
 type RenderItem =
   | { kind: 'single'; location: MarkerLocation; sortKey: number }
   | {
@@ -109,9 +111,9 @@ export class MapLibreProvider implements MapProvider {
   private routeSourceId = 'route';
   private routeLayerId = 'route-line';
   private pendingRoute: Array<[number, number]> | null = null;
-  // Tile-load state. `decideTileStatus` turns the counts into `ready` or
-  // `failed`. A tile that arrives after a failure turns the status to
-  // `ready` again.
+  // Count tile loads and errors. `decideTileStatus` turns the counts
+  // into `ready` or `failed`. A tile that arrives after a failure turns
+  // the status to `ready` again.
   private tileLoaded = 0;
   private tileErrored = 0;
   private tileStatus: TileStatus = 'pending';
@@ -276,8 +278,8 @@ export class MapLibreProvider implements MapProvider {
       this.reportTileStatus();
       void this.refreshMarkers();
     });
-    // Step 7: a stalled map fires neither a tile nor an error, so `idle`
-    // never fires. The timer turns that wait into `failed`.
+    // Step 7: arm the stall timer. A stalled map stays silent, `idle`
+    // included, and the timer turns that wait into `failed`.
     this.clearTileStallTimer();
     this.tileStallTimer = setTimeout(() => {
       if (this.tileStatus === 'pending') {
@@ -408,7 +410,7 @@ export class MapLibreProvider implements MapProvider {
     this.clearHighlight();
   }
 
-  /** The provider source, which exists once the style has loaded. */
+  /** Returns the provider source, which exists once the style has loaded. */
   private getProviderSource(): maplibregl.GeoJSONSource | undefined {
     if (!this.map) return undefined;
     return this.map.getSource(PROVIDER_SOURCE_ID) as
@@ -519,8 +521,8 @@ export class MapLibreProvider implements MapProvider {
     this.renderFallbackSingles();
   }
 
-  /** One button per mappable provider in list order. It serves before
-   * the style loads and when the source cannot be read. */
+  /** Renders one button per mappable provider in list order. It serves
+   * before the style loads and when the source cannot be read. */
   private renderFallbackSingles(): void {
     if (!this.map) return;
     const mappable = this.locations.filter((loc) =>
@@ -707,8 +709,8 @@ export class MapLibreProvider implements MapProvider {
     this.clusterMarkers.clear();
   }
 
-  /** The marker announcement: name, service, and address joined with
-   * `, `, plus `, selected` for the picked marker. */
+  /** Builds the marker announcement: name, service, and address joined
+   * with `, `, plus `, selected` for the picked marker. */
   private markerAriaLabel(loc: MarkerLocation, selected: boolean): string {
     const parts = [loc.name];
     if (loc.service) parts.push(loc.service);
@@ -718,7 +720,7 @@ export class MapLibreProvider implements MapProvider {
     return label;
   }
 
-  /** One button per provider. The visible text is the name, and the
+  /** Creates one button per provider. The visible text is the name, and the
    * `aria-label` adds service and address. The dot colour is
    * `colorMap[type]`, then `colorMap.default`, then `#64748B`. A picked
    * button gets the `marker-highlighted` class and a `Selected` tag. */
@@ -735,8 +737,8 @@ export class MapLibreProvider implements MapProvider {
     const dot = document.createElement('span');
     dot.className = 'marker-dot';
     dot.setAttribute('aria-hidden', 'true');
-    // `background` accepts the gradient of the `mixed` colour and a
-    // solid colour alike; `background-color` takes only a solid colour.
+    // Set `background`, which accepts the gradient of the `mixed` colour
+    // and a solid colour alike. `background-color` takes a solid colour alone.
     dot.style.background = color;
     const name = document.createElement('span');
     name.className = 'marker-name';
@@ -757,7 +759,7 @@ export class MapLibreProvider implements MapProvider {
     return el;
   }
 
-  /** One button per cluster, with the count as text, such as
+  /** Creates one button per cluster, with the count as text, such as
    * `12 providers`. A click runs `activateCluster`. */
   private createClusterButton(
     clusterId: number,
@@ -782,9 +784,9 @@ export class MapLibreProvider implements MapProvider {
     return el;
   }
 
-  /** Camera duration: 0 under reduced motion or before the style
-   * loads, otherwise `ms`. An animated move never arrives before the
-   * style loads. */
+  /** Returns the camera duration: 0 under reduced motion or before the
+   * style loads, otherwise `ms`. Every move before the style loads is
+   * instant. */
   private cameraDuration(ms: number): number {
     return cameraDurationMs(ms, { styleLoaded: this.styleLoaded });
   }
@@ -939,8 +941,9 @@ export class MapLibreProvider implements MapProvider {
    * 1. Without a map, the call returns.
    * 2. `clearRoute` removes the previous route, so the old line goes
    *    before the new request starts.
-   * 3. A GET to the OSRM walking endpoint, with coordinates as `lng,lat`
-   *    and `overview=full&geometries=geojson`.
+   * 3. A GET to the Open Source Routing Machine (OSRM) walking endpoint,
+   *    with coordinates as `lng,lat` and
+   *    `overview=full&geometries=geojson`.
    * 4. A response that is not ok, a network error, or a parse error is
    *    logged with `console.error` and the call resolves. The failure
    *    stays with the provider.

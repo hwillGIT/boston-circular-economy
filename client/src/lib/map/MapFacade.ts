@@ -1,5 +1,5 @@
 /**
- * Map facade: one module-level map provider behind a fixed set of calls.
+ * Puts one module-level map provider behind a fixed set of calls.
  *
  * The module holds three pieces of state: the provider name (`maplibre`
  * at load), the provider instance (created on demand), and one error
@@ -43,7 +43,7 @@ function reportError(e: unknown): void {
 }
 
 /**
- * The map calls, each forwarded to the current provider.
+ * Forwards each map call to the current provider.
  *
  * @example
  * MapFacade.getProviderInfo(); // { current: 'maplibre', available: ['maplibre'] }
@@ -85,7 +85,7 @@ export const MapFacade = {
   /**
    * Creates the provider if none exists, then starts the map in a container.
    *
-   * @param containerId - The `id` of the container element.
+   * @param containerId - Matches the `id` attribute of an element in the document.
    * @param options - Map options, passed to the provider.
    * @remarks
    * The provider name is the stored one. Provider errors reach the caller:
