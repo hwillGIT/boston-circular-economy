@@ -1,6 +1,6 @@
 # Data pipeline
 
-This guide states how source data becomes the location file that the server reads, what each step saves, and what remains after a failure. It describes the code on this branch. [`etl/README.md`](../etl/README.md) explains how to add a source, and the merge rules live in [`merge_processor.py`](../etl/src/etl/merge_processor.py) and [`field_merge.py`](../etl/src/etl/field_merge.py).
+This guide states how source data becomes the location file that the server reads, what each step saves, and what remains after a failure. It describes the code. [`etl/README.md`](../etl/README.md) explains how to add a source, and the merge rules live in [`merge_processor.py`](../etl/src/etl/merge_processor.py) and [`field_merge.py`](../etl/src/etl/field_merge.py).
 
 ## What does the pipeline do?
 
@@ -22,7 +22,7 @@ Both jobs use the directory in `ETL_DATA_DIR`, or `data` when the variable is un
 
 The scrape job loops over the query list of each source. The Google list is empty, so that loop does nothing. The OpenStreetMap loop fetches a query, calls the normalizer, and passes the result to the data store.
 
-The normalizer returns `None`, and the snapshot writer cannot read `None` as a list. A run of the job with a stand-in fetch for the first query raised `TypeError: Value after * must be an iterable, not NoneType`. The directory stayed empty afterward. So the scrape job cannot save a snapshot on this branch. The merge job then stops, because the Google snapshot file does not exist.
+The normalizer returns `None`, and the snapshot writer cannot read `None` as a list. A run of the job with a stand-in fetch for the first query raised `TypeError: Value after * must be an iterable, not NoneType`. The directory stayed empty afterward. So the scrape job cannot save a snapshot. The merge job then stops, because the Google snapshot file does not exist.
 
 The fetch retries up to three attempts on the HTTP statuses 429, 502, 503, and 504. It waits 5 seconds and then 10 seconds between attempts. Any other non-200 status raises `OverpassError`.
 

@@ -1,6 +1,6 @@
 # Domain and schema
 
-This guide defines each project term one time, then lists the fields, units, and allowed values, and the facts that must stay true across files. It describes the code on this branch.
+This guide defines each project term one time, then lists the fields, units, and allowed values, and the facts that must stay true across files. It describes the code.
 
 ## What do the project terms mean?
 

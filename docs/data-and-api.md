@@ -1,6 +1,6 @@
 # Data and API
 
-This guide lists the calls between the client and the server and what each call sends and returns. It also states how errors reach the page and what remains after a failure. It describes the code on this branch. The source files hold the exact fields, and this guide links to them.
+This guide lists the calls between the client and the server and what each call sends and returns. It also states how errors reach the page and what remains after a failure. It describes the code. The source files hold the exact fields, and this guide links to them.
 
 ## Which calls exist?
 
