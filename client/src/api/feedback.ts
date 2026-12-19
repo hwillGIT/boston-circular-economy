@@ -1,15 +1,15 @@
 /**
- * Feedback mutation for the server route `POST /api/v1/feedback`.
+ * Feedback mutation.
  *
- * `useSubmitFeedback` sends the request through `openapi-fetch`, with the request type generated in
- * `schema.d.ts`. It rejects with the `ApiError` of `api/client.ts`, which differs from the `ApiError`
- * of `lib/api/client.ts`. The feedback form calls `submitFeedback` in `lib/api/feedback.ts`
+ * `useSubmitFeedback` sends `POST /api/v1/feedback` through `openapi-fetch`, with the request type
+ * generated in `schema.d.ts`. It rejects with the `ApiError` of `api/client.ts`, which differs from
+ * the `ApiError` of `lib/api/client.ts`. The feedback form calls `submitFeedback` in `lib/api/feedback.ts`
  * instead. That function goes through `fetchJSON` and sends the body type `CreateFeedbackInput`.
  *
  * Users: no file in `client/src` calls the hook.
  *
- * URL: `api/client.ts` builds it as `VITE_API_BASE_URL` (or `''` when unset) followed by
- * `/api/v1/feedback`. The `lib/api` modules use `VITE_API_URL` instead.
+ * URL: `api/client.ts` puts `VITE_API_BASE_URL`, or `''` when unset, before the path. The `lib/api`
+ * modules use `VITE_API_URL` instead.
  *
  * Server: the route is defined. `useSubmitFeedback` states what each answer gives the caller.
  */
@@ -63,8 +63,8 @@ export type FeedbackInput = components['schemas']['FeedbackInput']
  * | `undefined` | No body and no `Content-Type` header. The `POST` is still sent. |
  *
  * @returns With `mutateAsync`, a promise of the parsed JSON body of a response with status 200 to
- *   299, as it is: `{}` stays `{}`, and `null` stays `null`. A body that is empty, and a status of
- *   204, give `undefined`. The input is not mutated, and a frozen object is accepted.
+ *   299. A body of `{}` gives `{}`, and a body of `null` gives `null`. A body that is empty, and a
+ *   status of 204, give `undefined`. The input is not mutated, and a frozen object is accepted.
  * @throws A promise rejection of `mutateAsync`, by cause.
  *   - 501 rejects with `ApiError`. `status` is 501. `message` is `Feedback submission is not
  *     implemented yet.` `body` is `{ detail: 'Feedback submission is not implemented yet.' }`.

@@ -67,7 +67,7 @@ An `Error` that is not an `ApiError` follows the same `/feedback` rule.
 
 | Case | Behavior |
 | --- | --- |
-| A page starts a new fetch before the old one ends. | `/search`, `/results`, `/options/$optionId`, `/confirmation`, `/feedback`, and `/repair-form` set a `cancelled` flag in the effect cleanup. They ignore the late response. The old request still runs to the end. |
+| A page starts a new fetch before the old one ends. | `/search`, `/results`, `/options/$optionId`, `/confirmation`, `/feedback`, and `/repair-form` set a `cancelled` flag in the effect cleanup. They ignore the late response. The old request still runs to the end. `/decide/join` does the same with a `live` flag, as [`locations.ts`](../client/src/lib/api/locations.ts) states. |
 | The registration form submits twice. | The button is disabled while the call runs. Two `createRegistration` calls at once send two `POST` requests. |
 | The feedback form submits twice. | The submit button is disabled while the call runs. Two `submitFeedback` calls at once send two `POST` requests. |
 | Two `useSubmitFeedback` mutations run at once. | They send two `POST` requests, as [`api/feedback.ts`](../client/src/api/feedback.ts) states. |
