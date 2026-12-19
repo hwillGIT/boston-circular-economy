@@ -1,3 +1,10 @@
+/**
+ * The goal step ("What would you like to do?"): step 1 of the five steps in
+ * `DECISION_STEPS`. The visitor chooses one of four goals: repair, reuse,
+ * circular or recycle. The step writes the choice to the journey and to the
+ * URL search parameters.
+ */
+
 import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { ChoiceCards } from './ChoiceCards';
@@ -8,20 +15,24 @@ import { updateJourneyState, useJourneyState, type DecisionGoal } from './journe
 import { DECISION_STEPS } from './steps';
 
 /**
- * The goal step ("What would you like to do?"), shared by the
- * five-step flow (`/decision/goal`) and the #76 alias route (`/decide`).
- *
- * The step asks the service-type question — repair, reuse, circular,
- * recycle — so both shapes of the flow render this one component; only
- * the navigation targets differ. `self` is this route's own path (the
- * choice sync navigates back to it with `replace`); `next` is where
- * Continue goes once a goal is chosen.
+ * The two navigation targets of {@link GoalStep}. The step renders the same
+ * component in the five-step flow and in the `/decide` alias route. The route
+ * pair differs between them.
  */
 export interface GoalStepRoutes {
+  /**
+   * Path of the route that renders the step. A choice navigates to this path with `replace`, so
+   * the URL carries the chosen goal and the current history entry is replaced.
+   */
   self: '/decision/goal' | '/decide';
+  /** Path that Continue opens once a goal is chosen. */
   next: '/decision/items' | '/decide/service-type';
 }
 
+/**
+ * The four goal cards, in display order. Each `id` is a `DecisionGoal` value, which is the value the
+ * journey stores. The `hint` marks the repair card.
+ */
 const GOALS = [
   {
     id: 'repair',
@@ -46,12 +57,38 @@ const GOALS = [
   },
 ];
 
+/**
+ * Renders the goal question and stores the chosen goal in the journey.
+ *
+ * @param props.routes - The `self` and `next` paths that the step navigates to.
+ *
+ * @remarks
+ * The body runs in these steps:
+ * 1. Read `navigate` and the stored journey.
+ * 2. Create the state `goal`, which step 6 changes, and `showError`, which starts false.
+ * 3. Define `continueJourney`, the Continue handler. Without a goal it sets `showError` and stops.
+ *    With a goal it stores the goal through `updateJourneyState`. It then navigates to `routes.next`
+ *    with the search parameters of the stored journey.
+ * 4. Render `DecisionLayout` at step 1 of `DECISION_STEPS`. Its Back button navigates to `/`.
+ * 5. Render the alert `Choose one goal to continue.` while `showError` is true and `goal` is unset.
+ * 6. Render the `ChoiceCards` of the four goals. A change sets `goal`, clears `showError`, stores
+ *    the goal, and navigates to `routes.self` with `replace`.
+ * 7. Render the Continue button in the sticky action bar.
+ *
+ * @example
+ * // A run of the server renderer with an empty journey:
+ * // <GoalStep routes={{ self: '/decide', next: '/decide/service-type' }} />
+ * // renders "Step 1 of 5: Goal", four radio inputs with the values
+ * // repair, reuse, circular and recycle, no checked input, no alert, and one Continue button.
+ */
 export function GoalStep({ routes }: { routes: GoalStepRoutes }) {
   const navigate = useNavigate();
   const journey = useJourneyState();
+  // The journey holds a goal that the URL or an earlier visit stored. `useState` reads it once, at mount.
   const [goal, setGoal] = useState<DecisionGoal | undefined>(journey.goal);
   const [showError, setShowError] = useState(false);
 
+  // Step 3: a missing goal shows the alert of step 5. A goal moves the visitor to the next route.
   const continueJourney = () => {
     if (!goal) {
       setShowError(true);
@@ -84,6 +121,7 @@ export function GoalStep({ routes }: { routes: GoalStepRoutes }) {
         choices={GOALS}
         value={goal}
         onChange={(value) => {
+          // Step 6: the journey and the URL both take the choice, so the URL stays shareable.
           const chosen = value as DecisionGoal;
           setGoal(chosen);
           setShowError(false);
@@ -95,10 +133,7 @@ export function GoalStep({ routes }: { routes: GoalStepRoutes }) {
           });
         }}
       />
-      {/* S10.4: the primary action lives in the sticky action bar (§11),
-          not at the foot of the content — it stays visible without
-          scrolling. The button is moved, not copied: there is one
-          Continue, in the bar. */}
+      {/* Step 7: the primary action sits in the sticky bar, so it stays in view while the page scrolls. */}
       <StickyActionBar ariaLabel="Continue">
         <button className="decision-button" type="button" onClick={continueJourney}>
           Continue
