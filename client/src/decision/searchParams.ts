@@ -1,5 +1,5 @@
 /**
- * The search URL contract of `/search`: four parameters, a parse step, and a strict check.
+ * Defines the search URL contract of `/search`: four parameters, a parse step, and a strict check.
  *
  * The parameters are `zipcode`, `radius`, `category`, and `service-type`. `parseSearchParams` keeps
  * the raw values, so a bad value reaches the page, and the route still renders. The page reports the
@@ -7,10 +7,10 @@
  * problem sentences.
  */
 
-/** The three service types that `/search` accepts. */
+/** Names the three service types that `/search` accepts. */
 export type ServiceType = 'repair' | 'reuse' | 'donate';
 
-/** The six item categories that `/search` accepts. */
+/** Names the six item categories that `/search` accepts. */
 export type ItemCategory =
   | 'shoes'
   | 'electronics'
@@ -19,7 +19,7 @@ export type ItemCategory =
   | 'furniture'
   | 'tools';
 
-/** The item categories, in the order the error sentence lists them. */
+/** Lists the item categories, in the order the error sentence lists them. */
 export const ITEM_CATEGORIES: ItemCategory[] = [
   'shoes',
   'electronics',
@@ -29,10 +29,10 @@ export const ITEM_CATEGORIES: ItemCategory[] = [
   'tools',
 ];
 
-/** The service types, in the order the error sentence lists them. */
+/** Lists the service types, in the order the error sentence lists them. */
 export const SERVICE_TYPES: ServiceType[] = ['repair', 'reuse', 'donate'];
 
-/** The largest search radius in miles. A radius above it is a problem in `checkSearchParams`. */
+/** Caps the search radius in miles. A radius above it is a problem in `checkSearchParams`. */
 export const MAX_RADIUS_MILES = 50;
 
 /**
@@ -55,7 +55,7 @@ function isServiceType(value: string): value is ServiceType {
 }
 
 /**
- * The raw search params as the router carries them.
+ * Holds the raw search params as the router carries them.
  *
  * @remarks
  * The router coerces a numeric-looking value to a number, so `zipcode` is a `number` for `90210` and
@@ -64,13 +64,13 @@ function isServiceType(value: string): value is ServiceType {
  * the ZIP into a five-digit string.
  */
 export interface SearchParams {
-  /** The ZIP code, as a string or the number that the router coerced it to. */
+  /** Holds the ZIP code, as a string or the number that the router coerced it to. */
   zipcode?: string | number;
-  /** The radius in miles. The value can be `NaN` when the URL text is not a number. */
+  /** Sets the radius in miles. The value can be `NaN` when the URL text is not a number. */
   radius?: number;
-  /** The item category text. `checkSearchParams` tests it against the six categories. */
+  /** Holds the item category text. `checkSearchParams` tests it against the six categories. */
   category?: string;
-  /** The service type text. `checkSearchParams` tests it against the three service types. */
+  /** Holds the service type text. `checkSearchParams` tests it against the three service types. */
   'service-type'?: string;
 }
 
@@ -114,18 +114,18 @@ export function parseSearchParams(raw: Record<string, unknown>): SearchParams {
   };
 }
 
-/** The search parameters after `checkSearchParams` accepts them. */
+/** Holds the search parameters after `checkSearchParams` accepts them. */
 export interface ValidSearchParams {
-  /** Five digits, as a string. */
+  /** Holds five digits, as a string. */
   zipcode: string;
-  /** A finite number of miles from above 0 up to `MAX_RADIUS_MILES`. */
+  /** Holds a finite number of miles from above 0 up to `MAX_RADIUS_MILES`. */
   radius: number;
-  /** The item category, or `undefined` for all categories. */
+  /** Holds the item category, or `undefined` for all categories. */
   category?: ItemCategory;
   serviceType: ServiceType;
 }
 
-/** The result of `checkSearchParams`: typed parameters, or one sentence for each problem. */
+/** Holds the result of `checkSearchParams`: typed parameters, or one sentence for each problem. */
 export type SearchCheck =
   | { valid: true; params: ValidSearchParams }
   | { valid: false; problems: string[] };
@@ -216,7 +216,6 @@ export function checkSearchParams(search: SearchParams): SearchCheck {
 /**
  * Names a service type for use inside a sentence.
  *
- * @param serviceType - The service type.
  * @returns `repair` for `repair`, `reuse` for `reuse`, and `donation` for `donate`.
  *
  * @example
@@ -236,7 +235,6 @@ export function serviceTypeLabel(serviceType: ServiceType): string {
 /**
  * Gives the page title for a service type.
  *
- * @param serviceType - The service type.
  * @returns `Your repair options`, `Your reuse options`, or `Your donation options`.
  *
  * @example

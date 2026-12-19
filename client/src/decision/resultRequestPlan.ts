@@ -1,5 +1,5 @@
 /**
- * The activity lists that decide which providers a journey asks the locations API for.
+ * Decides which providers a journey asks the locations API for, as activity lists.
  *
  * A goal or a service type maps to a list of activity names. The results page sends the goal list in
  * one `getLocations` call. The reuse list lives here once, so the request and `optionAdapter.ts` read
@@ -10,30 +10,30 @@ import type { DecisionGoal } from './journeyState';
 import type { ItemCategory, ServiceType } from './searchParams';
 
 /**
- * One entry of the activity list for a goal. The results page sends the `activity` values in one
+ * Describes one entry of the activity list for a goal. The results page sends the `activity` values in one
  * `getLocations` call with `all=true`.
  */
 export interface ResultQuery {
-  /** The activity name to match, such as `repair_free`. */
+  /** Names the activity to match, such as `repair_free`. */
   activity: string;
-  /** The result count that the entry names: 100, or 25 for each `circular` entry. */
+  /** Caps the result count: 100, or 25 for each `circular` entry. */
   limit: number;
 }
 
 /**
- * One way a working item finds its next use.
+ * Describes one way a working item finds its next use.
  */
 export interface ReuseActivity {
-  /** The stored activity name. */
+  /** Names the stored activity. */
   activity: string;
-  /** What the visitor does, as a label. */
+  /** Labels what the visitor does. */
   userWords: string;
-  /** What a provider that offers the activity does. `reuseActivitySentence` joins these phrases. */
+  /** States what a provider that offers the activity does. `reuseActivitySentence` joins these phrases. */
   placeWords: string;
 }
 
 /**
- * The eight reuse activities, in display order.
+ * Lists the eight reuse activities, in display order.
  *
  * @remarks
  * `optionAdapter.ts` keeps a service for the `reuse` goal when its activity is in this list, and
@@ -51,11 +51,11 @@ export const REUSE_ACTIVITIES: ReuseActivity[] = [
   { activity: 'refill', userWords: 'Refill a container', placeWords: 'refills containers' },
 ];
 
-/** The eight reuse activity names, in the order of `REUSE_ACTIVITIES`. */
+/** Feeds the `reuse` service type of `/search` with the eight activity names of `REUSE_ACTIVITIES`. */
 export const REUSE_ACTIVITY_NAMES: string[] = REUSE_ACTIVITIES.map((entry) => entry.activity);
 
 /**
- * The activities for each service type of the `/search` route.
+ * Maps each service type of the `/search` route to its activities.
  *
  * @remarks
  * `repair` maps to `repair_free` and `repair_paid`. `reuse` maps to the same array as
@@ -69,12 +69,12 @@ export const SERVICE_TYPE_ACTIVITIES: Record<ServiceType, string[]> = {
 };
 
 /**
- * One entry of the activity list for a service type. It adds an optional item category to a
+ * Describes one entry of the activity list for a service type. It adds an optional item category to a
  * `ResultQuery`.
  */
 export interface SearchQuery {
   activity: string;
-  /** The item category that narrows the activity. `undefined` leaves the entry unfiltered. */
+  /** Narrows the activity to one item category. `undefined` leaves the entry unfiltered. */
   category?: string;
   limit: number;
 }

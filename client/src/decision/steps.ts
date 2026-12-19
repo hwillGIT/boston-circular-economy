@@ -1,7 +1,7 @@
 import type { DecisionStep } from './DecisionLayout';
 
 /**
- * The five steps of the decision journey, in the order the step indicator shows them.
+ * Lists the five steps of the decision journey, in the order the step indicator shows them.
  *
  * @remarks
  * Each `id` names a step and each `label` is the indicator text. `DecisionLayout` takes this list as

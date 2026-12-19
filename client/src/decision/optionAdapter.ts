@@ -18,22 +18,22 @@ import type { ItemCategory, ServiceType } from './searchParams';
 
 
 /**
- * The cost of an option. `unknown` covers a set with free and paid services together. It also
+ * Names the cost of an option. `unknown` covers a set with free and paid services together. It also
  * covers a set with a service that has no cost from `cost_tier` or from its activity name.
  */
 export type CostGroup = 'free' | 'paid' | 'unknown';
 
 
 /**
- * One provider option as the results, options, and search pages display it.
+ * Describes one provider option as the results, options, and search pages display it.
  */
 export interface RepairOption {
   /** `location-` and the location id. */
   id: string;
-  /** The id of the location the option came from. */
+  /** Identifies the location the option came from. */
   locationId: number;
   name: string;
-  /** The kind label. The goal or the service type picks it, and the cost group splits `repair`. */
+  /** Labels the kind. The goal or the service type picks it, and the cost group splits `repair`. */
   optionType:
     | 'Community provider'
     | 'Repair provider'
@@ -43,32 +43,32 @@ export interface RepairOption {
     | 'Recycling option';
   costGroup: CostGroup;
   address: string;
-  /** Miles with one decimal and the unit, such as `1.0 mile away`, or a fallback sentence. */
+  /** Gives miles with one decimal and the unit, such as `1.0 mile away`, or a fallback sentence. */
   distance: string;
-  /** The hours text of the location, or a fallback sentence. */
+  /** Gives the hours text of the location, or a fallback sentence. */
   timing: string;
-  /** The activity of each matching service, in service order. */
+  /** Lists the activity of each matching service, in service order. */
   activities: string[];
-  /** The distinct item categories of the matching services. The coverage lists count from these. */
+  /** Lists the distinct item categories of the matching services. The coverage lists count from these. */
   categories: string[];
   /**
-   * The acceptance note of the card: one part for each item category the visitor chose. The note
+   * Holds the acceptance note of the card: one part for each item category the visitor chose. The note
    * comes from `services.item_category` of the matching services, and `acceptanceNoteForCategories`
    * writes it.
    */
   acceptedItems: string;
   phone?: string;
-  /** The website when its protocol is `http:` or `https:`, as the normalized `href`. */
+  /** Links the website when its protocol is `http:` or `https:`, as the normalized `href`. */
   website?: string;
-  /** The source name as a label, such as `OpenStreetMap preview listing`. */
+  /** Labels the source, such as `OpenStreetMap preview listing`. */
   source: string;
-  /** The verification date text of the location, or a fallback sentence. */
+  /** Gives the verification date text of the location, or a fallback sentence. */
   lastVerified: string;
   coordinates: { lat: number; lng: number };
 }
 
 
-/** Whether the service belongs to the goal. An absent or unknown goal reads as `repair`. */
+/** Tests whether the service belongs to the goal. An absent or unknown goal reads as `repair`. */
 function serviceMatchesGoal(service: Service, goal?: DecisionGoal): boolean {
   switch (goal) {
     case 'reuse':
@@ -121,7 +121,8 @@ function costGroupFor(services: Service[]): CostGroup {
 }
 
 
-/** The kind label for a journey goal. A repair goal gives `Community provider` for free and `Repair provider` otherwise. */
+/** Picks the kind label for a journey goal. A repair goal gives `Community provider` for free and
+ * `Repair provider` otherwise. */
 function optionTypeFor(goal?: DecisionGoal, costGroup?: CostGroup): RepairOption['optionType'] {
   if (goal === 'reuse') return 'Reuse provider';
   if (goal === 'circular') return 'Circular option';
@@ -130,7 +131,8 @@ function optionTypeFor(goal?: DecisionGoal, costGroup?: CostGroup): RepairOption
 }
 
 
-/** The source label: a fallback for no source, two named sources, and the source name with spaces for underscores. */
+/** Builds the source label: a fallback for no source, two named sources, and the source name with
+ * spaces for underscores. */
 function sourceLabel(source?: string): string {
   if (!source) return 'Source not provided';
   if (source === 'openstreetmap') return 'OpenStreetMap preview listing';
@@ -139,7 +141,7 @@ function sourceLabel(source?: string): string {
 }
 
 
-/** The normalized `href` of an `http:` or `https:` website, or `undefined` for any other value. */
+/** Returns the normalized `href` of an `http:` or `https:` website, or `undefined` for any other value. */
 function safeWebsiteUrl(website?: string): string | undefined {
   if (!website) return undefined;
   try {
@@ -157,7 +159,7 @@ function normalizeIdentityValue(value: string): string {
 }
 
 
-/** The identity of a provider: normalized name, normalized address, option type, and cost group. */
+/** Builds the identity of a provider: normalized name, normalized address, option type, and cost group. */
 function canonicalProviderKey(option: RepairOption): string {
   return [
     normalizeIdentityValue(option.name),
@@ -169,8 +171,6 @@ function canonicalProviderKey(option: RepairOption): string {
 
 
 /**
- * Lists the item categories of the chosen items.
- *
  * @param items - The journey items. The array stays unchanged.
  * @returns A new array of category names in item order, each once. `Television` and `Computer or
  *   phone` both map to `electronics`, so they give one entry. An item with no category, such as
@@ -345,7 +345,7 @@ function optionTypeForServiceType(
  *
  * @param locations - The API locations. The array and its objects stay unchanged.
  * @param serviceType - `repair`, `reuse`, or `donate`. It picks the activities and the option type.
- * @param category - The item category. Optional. Absent means every category.
+ * @param category - Optional. Absent means every category.
  * @returns A new array of `RepairOption`, one for each provider identity.
  * @remarks
  * The function runs these steps:
@@ -416,7 +416,8 @@ export function adaptSearchOptions(
     ...new Map(options.map((option) => [canonicalProviderKey(option), option])).values(),
   ];
 
-  // Step 4: free, paid, unknown; then nearer first with a missing distance last; then by name.
+  // Step 4: sort by cost group (free, paid, unknown), then nearer first with a missing distance
+  // last, then by name.
   const groupOrder: Record<CostGroup, number> = { free: 0, paid: 1, unknown: 2 };
   const distanceByLocationId = new Map(
     locations.map((location) => [location.id, location.distanceMiles]),
@@ -435,10 +436,9 @@ export function adaptSearchOptions(
 /**
  * Lists the four fact lines of an option card.
  *
- * @param option - The option.
  * @returns A new array of four strings in this order: the cost line, the distance, the timing, and the
- *   acceptance note. The cost line is `Listed as free`, `Paid service; price not provided`, or
- *   `Cost not provided` for the cost groups `free`, `paid`, and `unknown`.
+ *   acceptance note. The cost line maps `free` to `Listed as free`, `paid` to
+ *   `Paid service; price not provided`, and `unknown` to `Cost not provided`.
  *
  * @example
  * // An option with costGroup 'free', distance '1.0 mile away', timing '9-5', acceptedItems 'Takes tools'.
@@ -459,9 +459,9 @@ export function optionFacts(option: RepairOption): string[] {
  * Writes one sentence about what a place does, from its reuse activities.
  *
  * @param activities - The activity names of an option. The array stays unchanged.
- * @returns The `placeWords` of each reuse activity found, in the order of `REUSE_ACTIVITIES`, each
- *   phrase once, joined by `; `, with a capital first letter. `undefined` when no activity is a
- *   reuse activity. An unknown activity adds nothing.
+ * @returns One sentence of the `placeWords` of each reuse activity found. The phrases follow the
+ *   order of `REUSE_ACTIVITIES` and appear once each. They join with `; `, and the first letter is
+ *   a capital. `undefined` when no activity is a reuse activity. An unknown activity adds nothing.
  *
  * @example
  * reuseActivitySentence(['resale_buy', 'mystery', 'donation_pick']);
@@ -485,7 +485,7 @@ export function reuseActivitySentence(activities: string[]): string | undefined 
  * @param options - The options shown. The array stays unchanged.
  * @returns A new `Map` with one key for each activity of `REUSE_ACTIVITIES`, in that order. A value
  *   is the number of options with that activity, and an option counts once for an activity it holds
- *   twice. An activity that no option holds counts 0. An activity outside the reuse set has no key.
+ *   twice. A reuse activity held by no option maps to 0. An activity outside the reuse set has no key.
  *
  * @example
  * // One option with the activities donation_drop, donation_drop, refill, and repair_free.
@@ -506,11 +506,11 @@ export function countOptionsByActivity(options: RepairOption[]): Map<string, num
 }
 
 /**
- * Counts the recycling options for each item category.
+ * Counts the recycling options per item category for {@link recycleCoverageRows}.
  *
  * @param options - The options shown. The array stays unchanged.
  * @returns A new `Map` from a category to the number of options that hold the `recycle` activity and
- *   list the category. An option counts once for a category it lists twice. A category that no
+ *   list the category. A category listed twice in one option counts once. A category that no
  *   recycling option lists has no key.
  *
  * @example
@@ -531,7 +531,7 @@ export function countRecycleOptionsByCategory(options: RepairOption[]): Map<stri
 }
 
 /**
- * The words that name a service category on a card and in a coverage row. `books` and `furniture`
+ * Names a service category on a card and in a coverage row. `books` and `furniture`
  * have no entry, and the category name stands in for them.
  */
 export const RECYCLE_CATEGORY_WORDS: Record<string, string> = {
@@ -541,11 +541,11 @@ export const RECYCLE_CATEGORY_WORDS: Record<string, string> = {
   tools: 'Tools',
 };
 
-/** One row of the recycling coverage list. */
+/** Describes one row of the recycling coverage list. */
 export interface RecycleCoverageRow {
-  /** The category words, or the item type for an item without a category. */
+  /** Labels the row with the category words, or the item type for an item without a category. */
   label: string;
-  /** The number of recycling options that match the row. */
+  /** Counts the recycling options that match the row. */
   count: number;
 }
 
@@ -562,7 +562,7 @@ export interface RecycleCoverageRow {
  * @remarks A row stays in the list when its count is 0.
  *
  * @example
- * // No option holds the `recycle` activity.
+ * // The option list is empty, so every count is 0.
  * recycleCoverageRows([Television, Computer or phone, Clothing or textiles, Other item, '  ', Other item], []);
  * // [{ label: 'Electronics', count: 0 }, { label: 'Clothing or textiles', count: 0 },
  * //  { label: 'Other item', count: 0 }, { label: 'Your item', count: 0 }]

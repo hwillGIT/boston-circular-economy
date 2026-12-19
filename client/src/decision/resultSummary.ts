@@ -34,7 +34,7 @@ export function resultSummaryLine(journey: JourneyState): string {
   const parts: string[] = [];
   const items = journey.items.map((item) => item.type).join(', ');
   if (items) parts.push(items);
-  // Step 2: the goal word. Any goal other than the three named ones reads as repair.
+  // Step 2: add the goal word. Any goal other than the three named ones reads as repair.
   const goalWord =
     journey.goal === 'reuse'
       ? 'Reuse'

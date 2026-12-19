@@ -1,5 +1,5 @@
 /**
- * The public surface of the decision journey.
+ * Re-exports the public surface of the decision journey.
  *
  * @remarks
  * Each re-export group forwards one part of the journey, in this order:
