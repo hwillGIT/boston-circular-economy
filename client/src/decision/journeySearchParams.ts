@@ -1,19 +1,14 @@
 /**
- * Decide state in the URL (#103, S1.4) — parameter parsing and validation
- * for the five decide routes (/decision/goal, items, recommendation,
- * preferences, travel).
+ * Converts the journey to and from URL search parameters, and sets which of
+ * the two wins.
  *
- * The URL is the shareable form of the journey; sessionStorage
- * (journeyState.ts) stays the write-through cache. Precedence is stated,
- * not implied: a valid URL param wins over the stored value, field by
- * field; an invalid or missing URL param is ignored and the stored value
- * (or empty) stands, so a bad link degrades to the existing guard instead
- * of crashing or blanking the page.
+ * The URL is the form that a visitor can share.
  *
- * Encoding is URL-readable: goal, priority, travelMode, location, and
- * distance are plain values; items is a comma-separated list of item-type
- * slugs (items=clothing,tools). The slugs are the short form of the item
- * types the items step offers; every select value round-trips exactly.
+ * - A valid URL value replaces the stored value of that field. Each field is
+ *   decided on its own. `items` is one field: a valid list replaces the whole
+ *   stored list.
+ * - A missing or invalid URL value is ignored, and the stored value stays.
+ *   One exception, for `items`, is stated in `journeyFromSearchParams`.
  */
 
 import {
@@ -33,19 +28,18 @@ import {
 export const DECISION_GOALS: DecisionGoal[] = ['repair', 'reuse', 'circular', 'recycle'];
 export const DECISION_PRIORITIES: DecisionPriority[] = ['money', 'time'];
 export const DECISION_TRAVEL_MODES: TravelMode[] = ['walk', 'transit', 'bike', 'drive'];
-/** The repair-mode values the repair fields offer (#86, S2.3). */
 export const REPAIR_MODES: RepairMode[] = ['event', 'shop'];
-/** The condition values the service-type fields offer (#85, S2.2). */
 export const ITEM_CONDITIONS: ItemCondition[] = ['working', 'broken'];
-/** The intent values the service-type fields offer (#85, S2.2). */
 export const ITEM_INTENTS: ItemIntent[] = ['keep', 'pass-on'];
-/** The willing-distance choices the travel step offers, in miles. */
+/**
+ * Lists the allowed values of `willingDistance`, in miles.
+ */
 export const WILLING_DISTANCES = [1, 3, 5, 10, 20];
 
 /**
- * Item-type slug -> the item type the items step offers. `electronics`
- * maps to "Computer or phone" (the general electronics choice);
- * "Television" keeps its own slug so a shared link can name it exactly.
+ * Maps each of the six lower-case item-type slugs to its item type.
+ * `television` is `Television`, so a link can name it. Each type has one slug,
+ * so the map reverses one to one.
  */
 export const ITEM_TYPE_SLUGS: Record<string, string> = {
   clothing: 'Clothing or textiles',
@@ -60,26 +54,39 @@ const TYPE_TO_SLUG: Record<string, string> = Object.fromEntries(
   Object.entries(ITEM_TYPE_SLUGS).map(([slug, type]) => [type, slug]),
 );
 
-/** Raw decide search params as carried by the router. */
+/**
+ * Carries the decision search parameters as the router holds them. Every
+ * field is optional.
+ */
 export interface DecisionSearchParams {
   goal?: string;
-  /** #85 / S2.2: the item's condition (`condition=working|broken`). */
   condition?: string;
-  /** #85 / S2.2: what the user wants to do with it (`intent=keep|pass-on`). */
   intent?: string;
-  /** #86 / S2.3: how the user wants the repair done (`repairMode=event|shop`). */
   repairMode?: string;
   items?: string;
   priority?: string;
   travelMode?: string;
   location?: string;
-  /** The router coerces numeric-looking values to numbers, so distance
-   * arrives as a number for `distance=5` (see the S1.2 lesson in
-   * searchParams.ts) — accept both forms. */
   distance?: string | number;
 }
 
-/** Coerce the router's raw search object into DecisionSearchParams. */
+/**
+ * Keeps the string fields of the router's search object, and a string or
+ * number `distance`.
+ *
+ * @param raw - The search object from the router. The input stays unchanged.
+ *   The result holds exactly the nine keys of {@link DecisionSearchParams}.
+ * @returns A new object with all nine keys present. A string value is kept, so
+ *   `''` stays `''`. A value of any other type gives `undefined`. A repeated
+ *   key such as `goal=a&goal=b` reaches this function as an array, so it gives
+ *   `undefined`. `distance` is the exception: any string or any number is kept,
+ *   including `NaN` and `''`.
+ * @throws TypeError when `raw` is `null` or `undefined`.
+ *
+ * @example
+ * parseDecisionSearchParams({ goal: 'repair', distance: 5, items: ['x'], location: 2134 });
+ * // { goal: 'repair', distance: 5 }. The other seven keys are `undefined`.
+ */
 export function parseDecisionSearchParams(raw: Record<string, unknown>): DecisionSearchParams {
   const asString = (value: unknown): string | undefined =>
     typeof value === 'string' ? value : undefined;
@@ -124,11 +131,42 @@ function isTravelMode(value: string): value is TravelMode {
 }
 
 /**
- * Read the valid fields out of decide search params. A field that is
- * missing or invalid is left out of the patch — the caller keeps the
- * stored value for it, and the guard sends the user to the earliest
- * incomplete step. An items list with no known slug yields no items
- * patch at all, so a bad list cannot wipe a stored one.
+ * Reads the valid fields from the search parameters into a journey patch.
+ *
+ * @param search - The parameters, as {@link parseDecisionSearchParams} gives
+ *   them. The input stays unchanged.
+ * @returns A new patch. A key is present only when its field passes. `{}` is
+ *   returned when no field passes, and for an empty `search`. The rules, by
+ *   field:
+ *   - `goal`, `condition`, `intent`, `repairMode`, `priority`, `travelMode`:
+ *     the value must be in the matching list, in the same case. `Repair`,
+ *     ` repair`, and `''` fail.
+ *   - `items`: the text is split at commas. Each part is trimmed and lower
+ *     cased, and an empty part is dropped. A part that is a key of
+ *     {@link ITEM_TYPE_SLUGS} becomes an item with that type, an empty `brand`
+ *     and `model`, and a new `id`. The order is kept, and a repeated slug gives
+ *     a repeated item. The `items` key is present only when at least one item
+ *     remains. A list with no known slug leaves `items` out, so the stored list
+ *     stays.
+ *   - `location`: a string with at least one character after trimming gives
+ *     `locationInput`. The value keeps its leading and trailing spaces. It is
+ *     cut to its first 100 UTF-16 code units. A blank string leaves it out.
+ *   - `distance`: `Number(distance)` must be in {@link WILLING_DISTANCES}. A
+ *     string passes when `Number` reads it as one of those, so `'5'` and
+ *     `' 5 '` give 5. `''`, `'abc'`, 5.5, and `Infinity` leave it out.
+ * @throws TypeError when `search` is `null` or `undefined`. When `items` has a
+ *   known slug, it also throws what `createRepairItem` throws, such as a
+ *   `crypto.randomUUID()` failure. The error reaches the caller.
+ *
+ *   Each call makes new item `id` values.
+ *
+ *   Limit: the slug lookup also finds inherited object properties. The parts
+ *   `constructor` and `__proto__` count as known, and their items have a `type`
+ *   that is not a string.
+ *
+ * @example
+ * journeyFromSearchParams({ goal: 'repair', items: ' Tools, banana', distance: '5', priority: 'fast' });
+ * // { goal: 'repair', items: [{ id: '<random UUID>', type: 'Tool', brand: '', model: '' }], willingDistance: 5 }
  */
 export function journeyFromSearchParams(search: DecisionSearchParams): Partial<JourneyState> {
   const patch: Partial<JourneyState> = {};
@@ -183,9 +221,48 @@ export function journeyFromSearchParams(search: DecisionSearchParams): Partial<J
 }
 
 /**
- * Build the decide search params for a journey state, leaving out every
- * field that is empty. Item types with no slug are skipped, so the URL
- * never carries a value the parser cannot read back.
+ * @param state - The journey. The input stays unchanged.
+ * @returns A new object. A key is present only for a field that has a value.
+ *   The keys:
+ *   - `goal`, `condition`, `intent`, `repairMode`, `priority`, `travelMode`:
+ *     present when the value is not `undefined` and not `''`. The value is
+ *     copied as it is, so `goal: 'bogus'` gives `goal: 'bogus'`.
+ *   - `items`: the slugs of the item types, joined with `,`, in item order. A
+ *     repeated type gives a repeated slug. A type with no slug is skipped. The
+ *     match is exact, so `tool`, ` Tool`, and `computer or phone` have no slug.
+ *     The key is absent when no item has a slug.
+ *   - `location`: `locationInput` trimmed. It is absent when the trimmed text
+ *     is empty. It keeps its full length after trimming.
+ *   - `distance`: `willingDistance` as a number. It is present for any number
+ *     that is not `undefined`, including 0 and 7.
+ *
+ *   The empty journey `{ items: [], locationInput: '' }` gives `{}`. It is the
+ *   same for `items` set to `{}`, `''`, or a number: the `items` key is
+ *   skipped.
+ * @throws TypeError when `state` is `null` or `undefined`, when it has no
+ *   `items`, or when it has no string `locationInput`. It also throws when
+ *   `items` is a non-empty string or any object with a `length` above 0 that is
+ *   not an array.
+ * @remarks The URL carries the type of each item. Each of the six item types in
+ *   {@link ITEM_TYPE_SLUGS} has a slug, so it is read back as the same type.
+ *
+ *   Limit: the slug lookup also finds property names inherited from
+ *   `Object.prototype`, such as `constructor`, `toString`, and `__proto__`. An
+ *   item with such a type gets a slug. Its slug is the text of the inherited
+ *   value, such as `function Object() { [native code] }` for `constructor`.
+ *   {@link journeyFromSearchParams} drops that text on read-back.
+ *
+ * @example
+ * searchParamsFromJourney({
+ *   goal: 'repair',
+ *   items: [
+ *     { id: 'a', type: 'Tool', brand: 'Acme', model: 'X1' },
+ *     { id: 'b', type: 'Zebra', brand: '', model: '' },
+ *   ],
+ *   locationInput: ' 02131 ',
+ *   willingDistance: 5,
+ * });
+ * // { goal: 'repair', items: 'tools', location: '02131', distance: 5 }
  */
 export function searchParamsFromJourney(state: JourneyState): DecisionSearchParams {
   const params: DecisionSearchParams = {};
@@ -207,9 +284,67 @@ export function searchParamsFromJourney(state: JourneyState): DecisionSearchPara
 }
 
 /**
- * Merge the valid URL fields into the stored journey (URL wins, field by
- * field). Runs in each decide route's beforeLoad, so the page renders
- * from the merged state. Writes only when something actually changes.
+ * Merges the valid URL fields into the stored journey.
+ *
+ * @param search - The parameters, as {@link parseDecisionSearchParams} gives
+ *   them. The input stays unchanged.
+ * @returns Nothing.
+ * @throws What {@link journeyFromSearchParams} throws, before any read or
+ *   write. After that, what {@link updateJourneyState} throws, when a write
+ *   happens.
+ * @remarks The steps run in this order:
+ *   1. Builds the patch from `search` with {@link journeyFromSearchParams}. A
+ *      throw here ends the call before any read or write.
+ *   2. When the patch is `{}`, the function returns. Storage and events stay as
+ *      they were.
+ *   3. {@link getJourneyState} reads the stored journey. Damaged storage, as
+ *      that function defines it, and a `sessionStorage.getItem` throw both read
+ *      as the empty journey.
+ *   4. The patch is merged over the read journey.
+ *   5. When the merged journey and the read journey give the same JSON, the
+ *      function returns without a write.
+ *   6. Otherwise {@link updateJourneyState} writes the patch, and the event
+ *      fires once.
+ *
+ *   `items` writes on every call, because each URL item has a new random `id`.
+ *   The URL list replaces the stored list, including the `id`, `brand`, and
+ *   `model` of each stored item. A stored `brand` of `Acme` is lost when the
+ *   URL has `items=tools`. Without `crypto.randomUUID`, a repeated
+ *   `items=tools` in one millisecond over an identical stored list skips the
+ *   write.
+ *
+ *   Step 3 reads damaged or unreadable storage as the empty journey, so a
+ *   valid URL field is written into an empty journey. The write replaces the
+ *   damaged value, and the event fires.
+ *
+ *   Step 5 compares the read journey as it is. A URL field that leaves the read
+ *   journey unchanged skips the write, so an invalid stored field stays in
+ *   storage. Any other valid field writes the read journey without it.
+ *
+ *   Failure residue. When `setItem` throws, the stored journey stays as it was
+ *   and the error reaches the caller. When creating or dispatching the event
+ *   throws, the new journey is already stored and the error reaches the caller.
+ *
+ *   The event is a plain `Event`. `window` is its target. A write fires it
+ *   once.
+ *
+ *   A listener sees the new journey already stored, because the write comes
+ *   before the event. A listener error is reported as an uncaught exception.
+ *
+ *   Overlap. The read, the merge, and the write run in one synchronous step, so
+ *   two calls in one tab run one after the other.
+ *
+ *   Reentrancy. A listener can call it again, after the first write and inside
+ *   the first event. The inner call merges over the first write, and its event
+ *   reaches the listener. The first call returns last. With `{ goal: 'repair' }`
+ *   first and a listener that calls `{ priority: 'time' }`, storage ends with
+ *   both.
+ *
+ * @example
+ * // storage holds {"goal":"repair","items":[],"locationInput":"","willingDistance":5}
+ * hydrateJourneyFromSearch({ goal: 'reuse', priority: 'fast' });
+ * // storage holds {"goal":"reuse","items":[],"locationInput":"","willingDistance":5}
+ * // `priority: 'fast'` is not valid, so it is ignored. The distance stays.
  */
 export function hydrateJourneyFromSearch(search: DecisionSearchParams): void {
   const patch = journeyFromSearchParams(search);

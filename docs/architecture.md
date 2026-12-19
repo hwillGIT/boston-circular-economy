@@ -32,7 +32,7 @@ The journey is the set of answers a visitor gives in the decision steps. Two fil
 
 The URL is the form a visitor can share. Storage belongs to one browser tab and ends with the tab.
 
-Each decision route runs `hydrateJourneyFromSearch` in `beforeLoad`, before the page renders. The nine routes are `/decide`, `/decide/reuse`, `/decide/recycle`, `/decide/repair`, and the five `/decision/*` steps. A valid URL value replaces the stored value for that field. A missing or invalid URL value leaves the stored value alone. Each field is decided on its own.
+Each decision route runs `hydrateJourneyFromSearch` in `beforeLoad`, before the page renders. A valid URL value replaces the stored value for that field. A missing or invalid URL value leaves the stored value alone, with one exception for `items`, stated in [`journeySearchParams.ts`](../client/src/decision/journeySearchParams.ts). Each field is decided on its own.
 
 | Field | URL parameter | A URL value is valid when | Stored value is kept when |
 | --- | --- | --- | --- |
@@ -48,13 +48,13 @@ Each decision route runs `hydrateJourneyFromSearch` in `beforeLoad`, before the 
 
 Three details follow from the code.
 
-- A URL `items` list replaces the whole stored list. Each item gets a new `id`, and `brand` and `model` become empty strings. A list with no known slug changes nothing.
+- A list with no known slug leaves the stored list alone, with the exception stated in [`journeySearchParams.ts`](../client/src/decision/journeySearchParams.ts).
 - The router turns a value such as `distance=5` into a number. The parser accepts the number and the string.
 - The state reader drops a stored value that fails its check. A damaged `sessionStorage` entry reads as an empty journey.
 
-Navigation writes the journey back to the URL with `searchParamsFromJourney`. It leaves out empty fields. It skips an item type that has no slug, so the URL holds only values the parser can read.
+Navigation writes the journey back to the URL with `searchParamsFromJourney`. It leaves out empty fields. It skips an item type that has no slug, with one exception stated in [`journeySearchParams.ts`](../client/src/decision/journeySearchParams.ts).
 
-Two pages sit outside this rule. `/search` reads its own four parameters through [`searchParams.ts`](../client/src/decision/searchParams.ts) and stores nothing. `/decide/service-type` keeps its choice in component state only.
+Three pages sit outside this rule. `/search` reads its own four parameters through [`searchParams.ts`](../client/src/decision/searchParams.ts). `/decide/service-type` keeps its choice in component state. `/decide/join` is the third page outside this rule.
 
 Other browser storage in the client:
 
