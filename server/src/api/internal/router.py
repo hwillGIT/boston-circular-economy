@@ -1,1 +1,1 @@
-"""Internal API router, to be written."""
+"""Reserves the module for the internal API router."""

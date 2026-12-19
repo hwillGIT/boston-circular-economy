@@ -1,4 +1,4 @@
-"""FastAPI application of the Boston Circular Economy server.
+"""Builds the FastAPI application of the Boston Circular Economy server.
 
 The module attribute `app` is the ASGI application that uvicorn serves as
 `main:app`. The public router answers under `/api/v1`.

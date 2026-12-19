@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 
 
 class SearchResult(BaseModel):
-    """One location in a search response.
+    """Describes one location in a search response.
 
     The fields match `contracts.domain.Location`. Every field is required
     except `last_verified`, which defaults to `None`.
@@ -48,7 +48,7 @@ class SearchResult(BaseModel):
         """Build a result from a stored location.
 
         Args:
-            location: A location read from the ETL output.
+            location: Comes from the extract, transform, load (ETL) output.
 
         Returns:
             A new `SearchResult` that carries every field of `location`.
@@ -58,7 +58,7 @@ class SearchResult(BaseModel):
         return cls(**location.model_dump())
 
 class SearchResponse(BaseModel):
-    """Body of the search response.
+    """Shapes the body of the search response.
 
     Example:
         >>> SearchResponse().model_dump()
@@ -71,7 +71,7 @@ class SearchResponse(BaseModel):
     )
 
 class FeedbackInput(BaseModel):
-    """Body of a feedback submission.
+    """Shapes the body of a feedback submission.
 
     `reaction` is required. `message` defaults to `None`. A key beyond these
     two is dropped during validation. A `reaction` outside `like` and

@@ -1,1 +1,1 @@
-"""Internal API request and response models, to be written."""
+"""Reserves the module for the internal API request and response models."""

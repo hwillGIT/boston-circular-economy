@@ -1,4 +1,5 @@
-"""Public API routes: a ping, the location list from ETL output, and feedback intake.
+"""Serves the public API routes: a ping, the location list from ETL output,
+and feedback intake.
 
 The routes are relative to the prefix that `main.py` gives the router. Request
 and response bodies come from `schema.py`.
