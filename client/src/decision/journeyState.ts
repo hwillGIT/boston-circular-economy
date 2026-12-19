@@ -3,8 +3,6 @@ import { useSyncExternalStore } from 'react';
 /**
  * The journey: the visitor's answers in the decision steps, stored in
  * `sessionStorage` under the key `boston-repair-journey`.
- * `journeySearchParams.ts` converts the journey to and from URL parameters and
- * holds the rule that decides which of the two wins.
  */
 
 export type DecisionGoal = 'repair' | 'reuse' | 'circular' | 'recycle';
@@ -12,15 +10,12 @@ export type DecisionPriority = 'money' | 'time';
 export type TravelMode = 'walk' | 'transit' | 'bike' | 'drive';
 /**
  * The condition of the item and what the visitor wants to do with it.
- * The URL can set both. `serviceTypeSuggestion` maps a pair of answers to a
- * goal.
  */
 export type ItemCondition = 'working' | 'broken';
 export type ItemIntent = 'keep' | 'pass-on';
 /**
  * How the visitor wants a repair done: at a free repair event or at a paid
- * shop. `/decide/repair` asks for it. The answer is stored and carried in the
- * URL.
+ * shop.
  */
 export type RepairMode = 'event' | 'shop';
 
@@ -45,9 +40,9 @@ export interface RepairItem {
 
 export interface JourneyState {
   goal?: DecisionGoal;
-  /** The condition of the item. Only the URL sets it today. */
+  /** The condition of the item. The URL sets it. */
   condition?: ItemCondition;
-  /** What the visitor wants to do with the item. Only the URL sets it today. */
+  /** What the visitor wants to do with the item. The URL sets it. */
   intent?: ItemIntent;
   repairMode?: RepairMode;
   items: RepairItem[];
@@ -115,27 +110,31 @@ function sanitizeState(value: unknown): JourneyState {
 /**
  * Reads the stored journey.
  *
- * @returns The journey from `sessionStorage`. An optional field that fails its
- *   check is missing from the result. `items` becomes `[]` and `locationInput`
- *   becomes `''`. The empty journey has those two values and no others. It
- *   comes back in five cases:
- *   - Nothing is stored.
- *   - The stored text is not valid JSON.
- *   - The stored JSON is not an object, such as `null`, a number, or text.
- *   - The store cannot be read.
- *   - There is no `window`.
- * @remarks The checks: `items` keeps only entries that have the string fields
- *   `id`, `type`, `brand`, and `model`. An entry keeps any extra properties it
- *   has, because the check reads only those four fields. `locationInput` is
- *   cut to 100 characters. `willingDistance` is 1, 3, 5, 10, or 20.
+ * @returns The journey from `sessionStorage`. The steps run in this order, and
+ *   the first step that applies ends the call with the empty journey,
+ *   `{ items: [], locationInput: '' }`:
+ *   1. There is no `window`.
+ *   2. The store cannot be read.
+ *   3. Nothing is stored.
+ *   4. The stored text is not valid JSON.
+ *   5. The stored JSON is not an object, such as `null`, a number, or text.
+ *
+ *   Otherwise step 6 checks each field. An optional field that fails its check
+ *   is missing from the result. `items` becomes `[]` and `locationInput`
+ *   becomes `''`.
+ * @remarks The checks of step 6: `items` keeps only entries that have the
+ *   string fields `id`, `type`, `brand`, and `model`. An entry keeps any extra
+ *   properties it has, because the check reads only those four fields.
+ *   `locationInput` is cut to 100 characters. `willingDistance` is 1, 3, 5, 10,
+ *   or 20.
  *
  *   The cut counts UTF-16 code units, as `slice(0, 100)` does. An emoji takes
- *   two units. When the cut falls between them, the text ends with half of the
- *   pair, a lone high surrogate, and is not well formed. 98 letters and an
- *   emoji are 100 units and stay whole. 99 letters and an emoji end in the
- *   lone half.
+ *   two units. When the cut falls between them, the text ends with a lone high
+ *   surrogate. 98 letters and an emoji are 100 units and stay whole. 99 letters
+ *   and an emoji end in the lone half.
  *
- *   A damaged stored value stays in storage until the next write. The empty journey is one shared object, so do not mutate the result.
+ *   A damaged stored value stays in storage until the next write. The empty
+ *   journey is one shared object.
  *
  * @example
  * // storage holds {"goal":"reuse","items":[],"locationInput":"02131","bogus":1}
@@ -157,22 +156,24 @@ export function getJourneyState(): JourneyState {
  * Merges a patch into the stored journey and saves the result.
  *
  * @param patch - The fields to set. A key that is present replaces the stored
- *   field. When its value is `undefined` or not allowed, the field is cleared:
- *   an optional field is missing, `items` becomes `[]`, and `locationInput`
- *   becomes `''`. A key that is absent leaves the field alone. `items`
- *   replaces the whole list.
+ *   field. When its value is `undefined` or not allowed, the field is cleared
+ *   as in {@link getJourneyState}. A key that is absent leaves the field alone.
+ *   `items` replaces the whole list.
  * @returns The journey that was saved, with every field checked as in
  *   {@link getJourneyState}.
  * @throws What `sessionStorage.setItem` throws, such as a quota error. Throws
  *   `ReferenceError` when there is no `window`.
- * @remarks It does not mutate `patch`. It saves and fires
- *   `boston-repair-journey-change` on every call, including `{}`.
+ * @remarks The steps run in this order: read the stored journey with
+ *   {@link getJourneyState}, merge `patch` over it, check every field, save the
+ *   result with `setItem`, fire `boston-repair-journey-change`, and return the
+ *   saved journey. `patch` stays unchanged. Every call runs all the steps,
+ *   including `{}`.
  *
- *   Failure residue: when `setItem` throws, the stored journey stays as it was
- *   and no event fires.
+ *   Failure residue: when `setItem` throws, the stored journey keeps its
+ *   earlier value and the call ends before the event.
  *
  *   Overlap: a call reads, merges, and writes in one synchronous step, so two
- *   calls in one tab do not interleave. Each tab has its own storage.
+ *   calls in one tab run one after the other. Each tab has its own storage.
  *
  * @example
  * updateJourneyState({ goal: 'repair', willingDistance: 5, locationInput: '02131' });
@@ -194,7 +195,8 @@ export function updateJourneyState(patch: Partial<JourneyState>): JourneyState {
  *   there is no `window`.
  * @remarks It removes the storage key and then fires
  *   `boston-repair-journey-change`. It fires the event even when nothing was
- *   stored. When `removeItem` throws, the stored journey stays and no event fires.
+ *   stored. When `removeItem` throws, the stored journey keeps its value and
+ *   the call ends before the event.
  *
  * @example
  * resetJourneyState();
@@ -214,9 +216,9 @@ function subscribe(listener: () => void): () => void {
   };
 }
 
-// useSyncExternalStore compares snapshots by reference. A new parsed object on
-// every call would never compare equal and would re-render without end, so the
-// last object is kept until the stored content changes.
+// useSyncExternalStore compares snapshots by reference. The code keeps the last
+// object until the stored content changes, so snapshots compare equal by
+// reference.
 let cachedSerialized = '';
 let cachedState = EMPTY_STATE;
 
@@ -237,10 +239,8 @@ function getSnapshot(): JourneyState {
  * @returns The journey, as {@link getJourneyState} returns it. During a server
  *   render it returns the empty journey, whatever the storage holds.
  * @remarks The event `boston-repair-journey-change` and the window `storage`
- *   event each make it read storage again. It returns the same object while
- *   the checked journey is unchanged. So an event, or a stored value that
- *   differs only in a key the checks drop, does not by itself cause a render.
- *   Call it only inside a component. It does not write.
+ *   event each make it read storage again. It returns the same object while the
+ *   checked journey is unchanged.
  *
  * @example
  * // storage holds a goal of 'reuse'
@@ -254,15 +254,12 @@ export function useJourneyState(): JourneyState {
 /**
  * Makes a new item for the journey.
  *
- * @param type - The item type. It is not checked. Defaults to `''`.
+ * @param type - The item type. It is stored as given. Defaults to `''`.
  * @returns A new object with the given `type` and empty `brand` and `model`.
  *   The `id` is `crypto.randomUUID()` when the global `crypto` has it.
  *   Otherwise the `id` is `item-` and the time in milliseconds, so two calls in
  *   the same millisecond give the same `id`.
- * @throws What `crypto.randomUUID()` throws. The error is not caught, so no
- *   item is made.
- * @remarks It reads the global `crypto`, so it runs wherever that global
- *   exists, such as a server render on Node 24.
+ * @throws What `crypto.randomUUID()` throws. The error reaches the caller.
  *
  * @example
  * createRepairItem('Tool');
@@ -279,15 +276,15 @@ export function createRepairItem(type = ''): RepairItem {
 /**
  * Finds the first decision step that still lacks an answer.
  *
- * @param state - The journey to check. Not mutated.
+ * @param state - The journey to check. The journey stays unchanged.
  * @returns The first of these that applies. `/decision/goal` when `goal` is
  *   missing. `/decision/items` when `items` is empty or any item `type` is
  *   empty after trimming. `/decision/preferences` when `priority` is missing.
  *   `/decision/travel` when `travelMode` or `willingDistance` is missing or
  *   `locationInput` is empty after trimming. `null` when none applies.
- * @remarks It checks that an answer exists and does not check its format. For
- *   `willingDistance`, missing means any false value: `undefined`, `0`, or
- *   `NaN`. Any other number counts as answered, including `-1` and `2`.
+ * @remarks It checks that an answer exists. For `willingDistance`, missing
+ *   means any false value: `undefined`, `0`, or `NaN`. Any other number counts
+ *   as answered, including `-1` and `2`.
  *
  * @example
  * firstIncompleteRoute({ items: [], locationInput: '' }); // '/decision/goal'
@@ -315,12 +312,11 @@ export function firstIncompleteRoute(state: JourneyState): string | null {
  *
  * @param value - The text. White space at the start and end is ignored.
  * @returns `true` for a ZIP code or a place name. A ZIP code is five digits
- *   that start with `021` or `022`, from `02100` to `02299`. A place name has 2
- *   to 50 characters. It starts with a letter from `a` to `z`, in either case,
- *   and continues with such letters, spaces, periods, apostrophes, or hyphens.
- *   Everything else gives `false`, including the empty string, a digit in a
- *   name, and a letter with an accent.
- * @remarks It does not check that the ZIP code or the place exists.
+ *   from `02100` to `02299`. A place name has 2 to 50 characters. It starts
+ *   with a letter from `a` to `z`, in either case, and continues with such
+ *   letters, spaces, periods, apostrophes, or hyphens. Everything else gives
+ *   `false`, including the empty string, a digit in a name, and a letter with
+ *   an accent.
  *
  * @example
  * isValidLocationInput(' 02131 '); // true
@@ -343,8 +339,6 @@ export function isValidLocationInput(value: string): boolean {
  *   `tool`, `drill`, or `saw`. Otherwise `shoes` for `shoe` or `boot`.
  *   Otherwise, and for the empty string, `null`. The first rule that matches
  *   wins, and a rule matches inside a word, so `Stool` gives `tools`.
- * @remarks The result is one of four of the six values in `ITEM_CATEGORIES` in
- *   `searchParams.ts`.
  *
  * @example
  * itemCategory('Computer or phone'); // 'electronics'
@@ -363,12 +357,11 @@ export function itemCategory(type: string): string | null {
 /**
  * Suggests a goal from the condition of an item and the visitor's intent.
  *
- * @param state - Only `condition` and `intent` are read.
+ * @param state - The function reads `condition` and `intent`.
  * @returns `undefined` when either is missing. Otherwise: `working` with
  *   `keep` gives `maintain-tips`. `working` with `pass-on` gives `reuse`.
  *   `broken` with `keep` gives `repair`. `broken` with `pass-on` gives
  *   `recycle`.
- * @remarks Only tests call it today.
  *
  * @example
  * serviceTypeSuggestion({ condition: 'broken', intent: 'keep' }); // 'repair'
@@ -433,28 +426,7 @@ export function goalPresentation(goal?: DecisionGoal): GoalPresentation {
  *
  * @param goal - The goal. Optional.
  * @returns A new object with `title`, `intro`, and `nextStep`. `repair`,
- *   `undefined`, and any other value give the repair text. The text for each
- *   goal is exactly:
- *   - `reuse`. `title`: 'Help a working item find its next use'. `intro`:
- *     'Reuse or donation can keep a useful product in circulation without
- *     requiring a new owner to buy one.' `nextStep`: 'Compare reuse and
- *     donation providers, then contact one to confirm that they accept your
- *     item’s type and condition before making a trip.'
- *   - `circular`. `title`: 'Keep the item useful through a circular option'.
- *     `intro`: 'Reuse, resale, sharing, or rental may preserve the item’s
- *     useful value.' `nextStep`: 'Compare the available circular options, then
- *     contact the provider to confirm your exact item and current
- *     availability.'
- *   - `recycle`. `title`: 'Find a responsible end-of-life option'. `intro`:
- *     'Recycling is appropriate when repair and reuse are not practical and an
- *     approved material pathway exists.' `nextStep`: 'We will look for
- *     recycling listings for your item. If the preview data has no match, you
- *     will get clear recovery choices instead of an invented recommendation.'
- *   - `repair`. `title`: 'Start by checking whether repair is practical'.
- *     `intro`: 'Repair can keep the product in use and avoid an unnecessary
- *     replacement.' `nextStep`: 'Compare repair providers, then contact one to
- *     confirm they work on your exact item, brand, and model. Do not travel
- *     until price, timing, and acceptance are clear.'
+ *   `undefined`, and any other value give the repair text.
  *
  * @example
  * goalRecommendation('reuse').title; // 'Help a working item find its next use'
