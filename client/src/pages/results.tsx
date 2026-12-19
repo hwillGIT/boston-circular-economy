@@ -41,9 +41,8 @@ export const Route = createFileRoute('/results')({ component: ResultsPage });
 type CostFilter = 'all' | CostGroup;
 type Chip = 'all' | 'free' | 'paid';
 
-/** SHOW MORE loads ten at a time — the S1.3 rule for /search, kept
- * here so the two results pages count the same way (provisional
- * against the redesign's five-at-a-time; see the S4.9 entry). */
+/** SHOW MORE loads ten at a time, the rule for /search, kept
+ * here so the two results pages count the same way. */
 const PAGE_SIZE = 10;
 
 function ResultsPage() {
@@ -53,7 +52,7 @@ function ResultsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [costFilter, setCostFilter] = useState<CostFilter>('all');
-  // S4.9 (decision 47): LIST is the default — no map — and MAP shows
+  // LIST is the default, with no map, and MAP shows
   // the map as the background with the results sheet over it.
   const [view, setView] = useState<ResultsView>('list');
   /**
@@ -97,13 +96,13 @@ function ResultsPage() {
   }
   const [shownCount, setShownCount] = useState(() => restoredCountRef.current ?? PAGE_SIZE);
   const [activeChip, setActiveChip] = useState<Chip>('all');
-  // S4.4: the picked provider, shared by the list and the map. The list
+  // The picked provider, shared by the list and the map. The list
   // and the map both read `filteredOptions` (one response, one order);
   // the pick is a location id, so the two sides match by id, not by row.
   const [selectedLocationId, setSelectedLocationId] = useState<number | null>(null);
   // True once a ZIP-centred fetch succeeded, so the page can say what
   // the distances are based on. A city name has no centroid, so it
-  // keeps the plain list and the honest note (S3.1 city fallback).
+  // keeps the plain list and the honest note for the city fallback.
   const [zipDistances, setZipDistances] = useState(false);
   const presentation = goalPresentation(journey.goal);
   const switchButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -112,7 +111,7 @@ function ResultsPage() {
   // and the switch — its height is measured, not guessed, so the sheet
   // (a percentage of this area) can never cover the header.
   const [mapAreaHeight, setMapAreaHeight] = useState<number | null>(null);
-  // S9.1 — Desktop (wider than 768px; page-redesigns.md "Desktop"): at
+  // Desktop (wider than 768px): at
   // desktop width MAP view is list left, map right, with no sheet.
   // The sheet is a mobile pattern. The breakpoint lives here and in
   // decision.css (`@media (width >= 769px)`); the two must match.
@@ -155,14 +154,12 @@ function ResultsPage() {
       return;
     }
 
-    // One store read for the whole goal (S8.14): the goal's activity
+    // One store read for the whole goal: the goal's activity
     // list goes in a single call, `all=true` so the read returns the
-    // whole set — the old per-activity calls each stopped at the API
-    // maximum, which starved a goal whose set ran past it, and the
-    // client-side dedupe of the overlapping responses goes away with
-    // them. The page caps the list at 100 relevant locations, as the
+    // whole set. A call for each activity would stop at the API
+    // maximum and starve a goal whose set runs past it, and would need a
+    // client-side dedupe of the overlapping responses. The page caps the list at 100 relevant locations, as the
     // notice below says, applied here, after the adapter orders it
-    // (S3.1 rule).
     const activities = resultQueriesForGoal(journey.goal)
       .map((query) => query.activity)
       .join(',');
@@ -177,8 +174,8 @@ function ResultsPage() {
         let usedZip = false;
         if (zip) {
           try {
-            // S3.1: the travel step's ZIP is geocoded server-side
-            // (S1.2 centroid table); no radius is sent, so the server
+            // The travel step's ZIP is geocoded server-side
+            // (centroid table); no radius is sent, so the server
             // works out distances and orders nearest first without
             // filtering — the willing distance orders client-side.
             response = await getLocations({ activity: activities, zipcode: zip, all: true });
@@ -226,7 +223,7 @@ function ResultsPage() {
     paid: filteredOptions.filter((option) => option.costGroup === 'paid'),
     unknown: filteredOptions.filter((option) => option.costGroup === 'unknown'),
   };
-  // Legend counts (S4.7) come from the full set, before the cost
+  // Legend counts come from the full set, before the cost
   // filter, so every entry shows the providers it would show — the
   // same rule as Explore. The displayed groups above stay filtered.
   const groupedAll = {
@@ -235,7 +232,7 @@ function ResultsPage() {
     unknown: options.filter((option) => option.costGroup === 'unknown'),
   };
   const selectedItems = journey.items.map((item) => item.type).join(', ');
-  // S5.4: an item with no category ("Other item") is not filtered —
+  // An item with no category ("Other item") is not filtered —
   // the results can include providers that do not take it — so the
   // page says so and every card carries the unconfirmed note.
   const hasUncategorisedItem = journey.items.some(
@@ -251,7 +248,7 @@ function ResultsPage() {
 
   // A new filter, or a new load, starts the list back at the first 10 —
   // except the first load after a return from a detail page, which keeps
-  // the restored count (S10.1). Without the exception the mount below
+  // the restored count. Without the exception the mount below
   // wipes the restore: the options arrive after the mount, the effect
   // fires on that load, and the count falls back to 10. A filter change
   // still resets at once, even while a restore is pending.
@@ -270,7 +267,7 @@ function ResultsPage() {
     setShownCount(PAGE_SIZE);
   }, [costFilter, options]);
 
-  // S4.4: a pick that leaves the list (cost filter changed) is cleared,
+  // A pick that leaves the list (cost filter changed) is cleared,
   // so no marker or card stays highlighted for a provider that is gone.
   useEffect(() => {
     if (selectedLocationId !== null && !selectedOption) {
@@ -342,7 +339,7 @@ function ResultsPage() {
     void navigate({ to: '/options/$optionId', params: { optionId: option.id } });
   };
 
-  // S4.4: pick a provider from either side. In LIST view "Show on map"
+  // Picks a provider from either side. In LIST view "Show on map"
   // opens MAP view, because the marker lives on the map; in MAP view
   // the map is already beside (desktop) or behind (mobile) the list,
   // so the pick only highlights. A marker pick for a provider past
@@ -365,7 +362,7 @@ function ResultsPage() {
         // 'nearest' would align the row's bottom edge instead and hide
         // its name. The tap does not expand the sheet: the visitor
         // chose the height, and the row's top is what shows.
-        // Focus moves to the row as well (plan §7): selecting a
+        // Focus moves to the row as well: selecting a
         // marker moves focus to its list entry. The article is
         // tabIndex -1, so it takes script focus without joining the
         // Tab order.
@@ -380,9 +377,8 @@ function ResultsPage() {
 
   // The one marker set, shared by the mobile sheet map and the desktop
   // split map: the same providers the list shows, in the same order,
-  // in the same slice (the shown rows, not the whole filtered set —
-  // plan §3.3 same-slice rule), the same colours by cost group
-  // (S4.7), so a marker never disagrees with the card beside it.
+  // in the same slice (the shown rows, not the whole filtered set),
+  // the same colours by cost group, so a marker never disagrees with the card beside it.
   // Unknown cost is grey "Cost to confirm", never blue.
   const mapLocations = shownOptions.map((option) => ({
     id: option.locationId,
@@ -404,7 +400,7 @@ function ResultsPage() {
     if (option) selectOption(option, 'map');
   };
 
-  // Cluster activation at the maximum zoom (plan §3.2, S11.2): the
+  // Cluster activation at the maximum zoom: the
   // cluster cannot expand further, so focus moves to the first list
   // entry in that cluster — selecting it from the map, which scrolls
   // to its row and focuses it.
@@ -439,7 +435,7 @@ function ResultsPage() {
     </section>
   );
 
-  // The chip row (decision 47) navigates the sections inside the
+  // The chip row navigates the sections inside the
   // decided set — it adds no filter. ALL returns to the top of the
   // list; FREE / PAID jump to their heading, loading more first when
   // the section sits past SHOW MORE.
@@ -468,7 +464,7 @@ function ResultsPage() {
 
   const cardResults = (group: RepairOption[]) =>
     group.map((option) => {
-      // S5.1: on a reuse page each card says what the place does, in
+      // On a reuse page each card says what the place does, in
       // plain words, after the accepted-items line.
       const activitySentence =
         journey.goal === 'reuse' ? reuseActivitySentence(option.activities) : undefined;
@@ -509,7 +505,7 @@ function ResultsPage() {
   // same list, not a second copy of the data.
   const listBody = (
     <>
-      {/* S5.4: with an uncategorised item the results are unfiltered —
+      {/* With an uncategorised item the results are unfiltered —
         the page says so here, and every card carries the unconfirmed
         note, so no provider is presented as a match for the item. */}
       {hasUncategorisedItem && (
@@ -519,14 +515,14 @@ function ResultsPage() {
           first before you go.
         </p>
       )}
-      {/* S5.1: on a reuse page the eight reuse ways come first, with
+      {/* On a reuse page the eight reuse ways come first, with
         honest counts — the list is shared by LIST view and the MAP
         sheet, so both show it. */}
       {journey.goal === 'reuse' && <ReuseCoverage options={options} />}
-      {/* S5.2: on a recycle page the recycling coverage comes first —
-        what the data accepts and what it does not, per item. Today
-        the data holds no recycling providers, so this section states
-        the gap; when providers land in the data it counts them. */}
+      {/* On a recycle page the recycling coverage comes first —
+        what the data accepts and what it does not, per item. The
+        data holds no recycling providers, so this section states
+        the gap; with providers in the data it counts them. */}
       {journey.goal === 'recycle' && <RecycleCoverage options={options} />}
       <p className="result-summary-line">
         {resultSummaryLine(journey)}{' '}
@@ -569,7 +565,7 @@ function ResultsPage() {
           );
         })}
       </div>
-      {/* Legend (S4.7): the same filter as the "Cost information"
+      {/* Legend: the same filter as the "Cost information"
         select above — clicking an entry filters the map and the list
         to that cost group, with counts from the full set. */}
       <MapLegend
@@ -727,10 +723,10 @@ function ResultsPage() {
               call first before you go.
             </p>
           )}
-          {/* S5.1: even with no match, the reuse ways are listed so the
+          {/* Even with no match, the reuse ways are listed so the
             visitor sees what was looked for and what the data lacks. */}
           {journey.goal === 'reuse' && <ReuseCoverage options={options} />}
-          {/* S5.2: even with no match, the recycling coverage is
+          {/* Even with no match, the recycling coverage is
             listed so the visitor sees what was looked for, what the
             data lacks, and the nearest real action — repair or reuse
             for the same items — instead of an empty page. */}
@@ -772,10 +768,10 @@ function ResultsPage() {
 
       {view === 'map' && hasResults && isDesktop && (
         <div className="results-desktop-split">
-          {/* S11.4, plan §7: the map precedes the list in Tab order,
+          {/* The map precedes the list in Tab order,
             as on /explore — the list keeps its place on the left by
-            grid `order` (decision.css), so only the DOM order changed,
-            not the visual layout. The page heading sits above the
+            grid `order` (decision.css), so the DOM order differs from the
+            visual layout. The page heading sits above the
             split either way; the count line lives in the list, so it
             still follows the map in Tab order — that much of the
             plan's order is not met on this page, and the backlog says
@@ -799,7 +795,7 @@ function ResultsPage() {
 
       {view === 'map' && hasResults && !isDesktop && (
         <div className="results-mapview">
-          {/* Skip link (S4.6): the map holds the markers before the
+          {/* Skip link: the map holds the markers before the
             sheet in Tab order, so a keyboard user meets this first —
             one Tab, Enter, and focus is on the sheet's count line. */}
           <a
