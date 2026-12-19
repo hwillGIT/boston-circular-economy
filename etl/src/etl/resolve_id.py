@@ -63,5 +63,5 @@ def resolve_location_ids(
                 location_provenance.location_id = previous_lp.location_id
                 break
 
-    # Step 4: hand back the same lists, now carrying the resolved ids.
+    # Step 4: hand back the same lists, carrying the resolved ids.
     return merged_location, merged_location_provenance
