@@ -1,3 +1,9 @@
+"""Public API routes: a ping, the location list from ETL output, and feedback intake.
+
+The routes are relative to the prefix that `main.py` gives the router. Request
+and response bodies come from `schema.py`.
+"""
+
 from config import DATA_DIR
 from data_store import LocalDataStore
 from fastapi import APIRouter, HTTPException, status
@@ -9,6 +15,16 @@ router = APIRouter()
 
 @router.get("/ping")
 async def ping():
+    """Answer `GET /ping` with a fixed body.
+
+    Returns:
+        The dict `{"message": "pong"}`, sent with status 200.
+
+    Example:
+        >>> import asyncio
+        >>> asyncio.run(ping())
+        {'message': 'pong'}
+    """
     return {"message": "pong"}
 
 
@@ -22,7 +38,22 @@ async def ping():
     },
 )
 def search():
+    """List every location that the ETL pipeline wrote.
+
+    The endpoint reads `locations.json` from the `output` directory of
+    `DATA_DIR` on each request.
+
+    Returns:
+        A `SearchResponse` with status 200. The results keep the order of the
+        file. An empty location list gives `{"results": []}`.
+
+    Raises:
+        HTTPException: Status 503 with the detail "Location data is not
+            available yet." when `locations.json` is missing.
+    """
+    # Step 1: bind the store to DATA_DIR for the read in step 2.
     data_store = LocalDataStore(DATA_DIR)
+    # Step 2: a missing file becomes 503, which the route declares in `responses`.
     try:
         locations = data_store.read_output_locations()
     except FileNotFoundError:
@@ -30,8 +61,10 @@ def search():
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Location data is not available yet.",
         )
+    # Step 3: convert the locations that step 2 returned.
     output = [SearchResult.from_location(location) for location in locations]
 
+    # Step 4: wrap the converted list from step 3.
     return SearchResponse(results=output)
 
 
@@ -45,7 +78,30 @@ def search():
     },
 )
 async def submit_user_feedback(feedback: FeedbackInput):
-    # TODO: Store feedback once the backend database is set up, then return 201.
+    """Validate a feedback body, then answer 501.
+
+    FastAPI validates the body against `FeedbackInput` before this function
+    runs. A body that fails validation gets status 422. The route declares 201
+    as its success status.
+
+    Args:
+        feedback: The validated request body.
+
+    Raises:
+        HTTPException: Status 501 with the detail "Feedback submission is not
+            implemented yet." for every valid body.
+
+    Example:
+        >>> import asyncio
+        >>> from fastapi import HTTPException
+        >>> try:
+        ...     asyncio.run(submit_user_feedback(FeedbackInput(reaction="like")))
+        ... except HTTPException as error:
+        ...     print(error.status_code, error.detail)
+        501 Feedback submission is not implemented yet.
+    """
+    # Storage waits for the backend database, so the handler answers 501 until
+    # then.
     raise HTTPException(
         status_code=status.HTTP_501_NOT_IMPLEMENTED,
         detail="Feedback submission is not implemented yet.",
