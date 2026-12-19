@@ -190,7 +190,7 @@ export function buildRepairNote(details: RepairNoteDetails): string {
  *
  * @example
  * splitRegistrationName('First Last'); // { firstName: 'First', lastName: 'Last' }
- * splitRegistrationName('  Mary  Ann   Smith '); // { firstName: 'Mary', lastName: 'Ann Smith' }
+ * splitRegistrationName('  First  Middle   Last '); // { firstName: 'First', lastName: 'Middle Last' }
  * splitRegistrationName('   '); // { firstName: '', lastName: '' }
  */
 export function splitRegistrationName(name: string): { firstName: string; lastName: string } {
