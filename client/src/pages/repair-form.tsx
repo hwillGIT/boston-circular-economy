@@ -1,26 +1,48 @@
+/**
+ * The repair form page at `/repair-form`.
+ *
+ * The page collects a repair request in three form steps and ends on a preview note that the
+ * visitor copies, edits, or prints.
+ */
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { ChoiceCards, DecisionEmptyState, DecisionLayout, StickyActionBar, useJourneyState } from '../decision';
 import { getLocation, listRegistrations } from '../lib/api';
 
+/**
+ * The route for `/repair-form`.
+ *
+ * `validateSearch` runs {@link parseRepairFormSearchParams}. The page component is
+ * {@link RepairFormPage}.
+ */
 export const Route = createFileRoute('/repair-form')({
   validateSearch: (search) => parseRepairFormSearchParams(search),
   component: RepairFormPage,
 });
 
 /**
- * The repair form's search params. It carries the same two ids as
- * /confirmation (S3.3), so the note can name the provider and a reload
- * keeps the form's context. The router coerces numeric-looking values
- * to numbers, so each id is `string | number` here (the S1.2 lesson).
- * The registration id is optional: without it the form still works,
- * with the name and contact fields starting blank.
+ * The search params of `/repair-form`.
+ *
+ * `location` is the provider id, and the note names that provider. `registration` is the optional
+ * registration id that fills the name and contact fields. The router coerces a numeric-looking
+ * value to a number, so each id is a `string` or a `number`.
  */
 export interface RepairFormSearchParams {
   registration?: string | number;
   location?: string | number;
 }
 
+/**
+ * Keeps each id that has an id shape and drops every other value.
+ *
+ * @param raw - The search object from the router.
+ * @returns A new object with `registration` and `location`. A key holds its value when the value
+ *   is a `string` or an integer `number`. Any other value gives `undefined`.
+ *
+ * @example
+ * parseRepairFormSearchParams({ location: '24' });
+ * // { registration: undefined, location: '24' }
+ */
 export function parseRepairFormSearchParams(
   raw: Record<string, unknown>,
 ): RepairFormSearchParams {
@@ -34,16 +56,32 @@ export function parseRepairFormSearchParams(
   };
 }
 
+/** The result of {@link checkRepairFormParams}: the numeric ids, or the list of problems. */
 export type RepairFormCheck =
   | { valid: true; params: { registrationId?: number; locationId: number } }
   | { valid: false; problems: string[] };
 
 /**
- * The provider id must be present and a positive whole number — without
- * it the note cannot name a provider. A registration id, when present,
- * must also be a positive whole number; when absent the form starts
- * with blank name and contact fields. A bad value is a problem, not a
- * crash — the page shows the designed error state instead.
+ * Converts the ids to positive whole numbers, or lists what is wrong.
+ *
+ * @param search - The parsed search params.
+ * @returns `{ valid: true, params: { registrationId, locationId } }` when the checks pass.
+ *   `registrationId` is `undefined` when the `registration` param is absent. Otherwise
+ *   `{ valid: false, problems }`, with one sentence for each bad id.
+ * @remarks
+ * 1. The provider id is required. A `number` stays as it is, and any other value goes through
+ *    `Number(value)`. An id is valid when it is defined and converts to an integer above 0.
+ * 2. The registration id is checked only when `search.registration` is not `undefined`, with the
+ *    same rule.
+ * 3. A bad provider id or a bad present registration id makes the result invalid.
+ *
+ * @example
+ * checkRepairFormParams({ location: 24 });
+ * // { valid: true, params: { registrationId: undefined, locationId: 24 } }
+ * checkRepairFormParams({ registration: 'x', location: 24 });
+ * // { valid: false, problems: ['Registration is missing or not a valid number.'] }
+ * checkRepairFormParams({ registration: 3 });
+ * // { valid: false, problems: ['Provider is missing or not a valid number.'] }
  */
 export function checkRepairFormParams(search: RepairFormSearchParams): RepairFormCheck {
   const problems: string[] = [];
@@ -69,6 +107,13 @@ export function checkRepairFormParams(search: RepairFormSearchParams): RepairFor
   return { valid: true, params: { registrationId, locationId } };
 }
 
+/**
+ * The answers that {@link buildRepairNote} formats.
+ *
+ * `tried`, `triedDetail`, `brand`, `model`, `year`, and `phone` are optional. `tried` is `'yes'` or
+ * `'no'`. The required fields are `provider`, `item`, `problem`, `firstName`, `lastName`, and
+ * `email`.
+ */
 export interface RepairNoteDetails {
   provider: string;
   item: string;
@@ -85,10 +130,34 @@ export interface RepairNoteDetails {
 }
 
 /**
- * The preview note, built client-side from the form answers. It is a
- * note to take along, not a record: nothing is sent to the server and
- * no endpoint exists for it, so the form works without an account and
- * without a submission. Optional answers appear only when given.
+ * Formats the form answers as a plain-text note that the visitor takes to the provider.
+ *
+ * @param details - The answers. The object stays unchanged.
+ * @returns The note as lines joined by `\n`. Lines appear in this order.
+ *   1. The title `Repair note — <provider>`, then `Item:` and `What is wrong:`.
+ *   2. `Tried to fix it before:` when `tried` is `'yes'` (with ` — <detail>` when the trimmed
+ *      detail has text) or `'no'`.
+ *   3. `Brand:` and `Model:` when the trimmed text has a character, then `Year bought:` when `year`
+ *      is truthy.
+ *   4. `Name:` from the trimmed first and last names joined by a space, when the result has text.
+ *   5. `Email:` and `Phone:` when the trimmed text has a character.
+ *   6. A blank line and `Bring this note with you to <provider>.`
+ *
+ * @example
+ * buildRepairNote({ provider: 'Fixit Clinic', item: 'Jacket', problem: 'Zipper stuck',
+ *   tried: 'yes', triedDetail: ' Pliers ', brand: ' Levi ', model: '', year: '2019',
+ *   firstName: 'Denise', lastName: 'Carter', email: 'd@x.org', phone: ' 617-555-0100 ' });
+ * // Repair note — Fixit Clinic
+ * // Item: Jacket
+ * // What is wrong: Zipper stuck
+ * // Tried to fix it before: Yes — Pliers
+ * // Brand: Levi
+ * // Year bought: 2019
+ * // Name: Denise Carter
+ * // Email: d@x.org
+ * // Phone: 617-555-0100
+ * //
+ * // Bring this note with you to Fixit Clinic.
  */
 export function buildRepairNote(details: RepairNoteDetails): string {
   const lines = [
@@ -113,27 +182,52 @@ export function buildRepairNote(details: RepairNoteDetails): string {
   return lines.join('\n');
 }
 
-/** Split a registration name ("Denise Carter") into first and last names. */
+/**
+ * Splits a registration name into a first name and a last name.
+ *
+ * @param name - The registration name.
+ * @returns `firstName` is the first word. `lastName` is the remaining words joined by one space.
+ *   Both are `''` for a blank name.
+ *
+ * @example
+ * splitRegistrationName('Denise Carter'); // { firstName: 'Denise', lastName: 'Carter' }
+ * splitRegistrationName('  Mary  Ann   Smith '); // { firstName: 'Mary', lastName: 'Ann Smith' }
+ * splitRegistrationName('   '); // { firstName: '', lastName: '' }
+ */
 export function splitRegistrationName(name: string): { firstName: string; lastName: string } {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   return { firstName: parts[0] ?? '', lastName: parts.slice(1).join(' ') };
 }
 
-/** A registration contact is an email when it holds an @, otherwise a phone number. */
+/**
+ * Sorts a registration contact into an email or a phone number.
+ *
+ * @param contact - The contact text of a registration.
+ * @returns The trimmed text goes to `email` when it holds an `@`, and to `phone` otherwise. The
+ *   other field is `''`.
+ *
+ * @example
+ * splitRegistrationContact(' d@x.org '); // { email: 'd@x.org', phone: '' }
+ * splitRegistrationContact('617-555-0100'); // { email: '', phone: '617-555-0100' }
+ */
 export function splitRegistrationContact(contact: string): { email: string; phone: string } {
   const trimmed = contact.trim();
   return trimmed.includes('@') ? { email: trimmed, phone: '' } : { email: '', phone: trimmed };
 }
 
+/** The visible step: the three form steps, then the finished `note`. */
 type FormStep = 1 | 2 | 3 | 'note';
 
+/** The load progress of the provider. `ready` carries the provider name and phone. */
 type LoadState =
   | { status: 'loading' }
   | { status: 'load-error' }
   | { status: 'ready'; providerName: string; providerPhone?: string };
 
+/** The names of steps 1 to 3, indexed from 0. */
 const STEP_LABELS = ['Your item', 'About you', 'Agreement'] as const;
 
+/** Lists the years for the purchase-year select: this year down to 1950, then an unknown-year choice. */
 function yearOptions(): string[] {
   const current = new Date().getFullYear();
   const years: string[] = [];
@@ -143,24 +237,25 @@ function yearOptions(): string[] {
 }
 
 /**
- * Repair request / intake form (S3.4). Three short steps in the shape
- * the redesign specifies (page-redesigns.md §12, component-system.md
- * §14): 01 Your item, 02 About you, 03 Agreement — then a preview note
- * with Copy / Edit / Print (the ChatGPT R2 option in decision 61,
- * merged with the standing three-step form).
+ * Renders the three form steps and the final note.
  *
- * This is distinct from ActivityLogForm, which logs a repair that
- * already happened (action chips, CO₂ saved, credits) from the explore
- * page and posts to the server. This form describes what needs fixing
- * before a visit, produces a note to take along, and sends nothing
- * anywhere. The two components stay separate.
+ * @remarks
+ * 1. The page reads the search params, runs {@link checkRepairFormParams}, and reads the journey.
+ *    The first journey item gives the starting `item`, `brand`, and `model`.
+ * 2. For valid ids, an effect calls `getLocation(locationId)`.
+ * 3. With a registration id, the effect then calls `listRegistrations(locationId)` and finds the
+ *    row with that id.
+ * 4. {@link splitRegistrationName} and {@link splitRegistrationContact} fill the first name,
+ *    last name, email, and phone from that row.
+ * 5. The state becomes `ready`. A rejection of either call sets `load-error`.
+ * 6. Step 1 needs a non-blank item and problem. Step 2 needs a first name, a last name, and an
+ *    email. Each `Next` button stays disabled until its step is ready.
+ * 7. Step 3 needs the waiver box ticked. Submit with the box clear sets the error and moves focus
+ *    to the box. Submit with the box ticked moves to the `note` step.
+ * 8. The `note` step shows the text from {@link buildRepairNote}, with Copy, Edit, and Print.
  *
- * Pre-fill: the item, brand, and model come from the decide journey
- * (session state, no account); the name and contact come from the
- * registration named in the URL. The problem has no earlier source —
- * the decide flow never asks what is wrong — so it starts blank.
- * The waiver text is the redesign's plain-words placeholder; exact
- * legal wording still needs Dev / counsel (open question 5).
+ * The page keeps every answer in component state. The note leaves the page through the clipboard
+ * or the print dialog.
  */
 function RepairFormPage() {
   const navigate = useNavigate();
@@ -172,7 +267,7 @@ function RepairFormPage() {
   const [state, setState] = useState<LoadState>({ status: 'loading' });
   const [step, setStep] = useState<FormStep>(1);
 
-  // Step 1 — Your item. Pre-filled from the journey where it has one.
+  // Step 1, Your item. The journey supplies `item`, `brand`, and `model`.
   const [item, setItem] = useState(firstItem?.type ?? '');
   const [problem, setProblem] = useState('');
   const [tried, setTried] = useState<'' | 'yes' | 'no'>('');
@@ -181,20 +276,22 @@ function RepairFormPage() {
   const [model, setModel] = useState(firstItem?.model ?? '');
   const [year, setYear] = useState('');
 
-  // Step 2 — About you. Pre-filled from the registration once it loads.
+  // Step 2, About you. The registration fills these fields once it loads.
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
 
-  // Step 3 — Agreement.
+  // Step 3, Agreement.
   const [waiver, setWaiver] = useState(false);
   const [photos, setPhotos] = useState(false);
   const [waiverError, setWaiverError] = useState(false);
 
-  // The preview note.
+  // The note step. `copied` is `true` for 3 seconds after a successful copy.
   const [copied, setCopied] = useState(false);
 
+  // Load sequence: the provider first, then the registration when the URL names one. The
+  // cancelled flag drops the result of a request that finished after the ids changed.
   useEffect(() => {
     if (!check.valid) return;
     const { registrationId, locationId } = check.params;
@@ -215,8 +312,8 @@ function RepairFormPage() {
             setEmail(contact.email);
             setPhone(contact.phone);
           }
-          // A registration id that names no recorded row leaves the
-          // name and contact fields blank instead of blocking the form.
+          // A registration id with no matching row leaves the name and contact fields blank, and
+          // the form continues to `ready`.
         }
         setState({ status: 'ready', providerName: location.name, providerPhone: location.phone });
       } catch {
@@ -230,6 +327,8 @@ function RepairFormPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [JSON.stringify(search)]);
 
+  // Back target for step 1, the loading and load-error views, `Cancel`, and the `note` step:
+  // `/confirmation` with the same ids, or the first decision step when the ids are invalid.
   const backToConfirmation = () =>
     check.valid
       ? void navigate({
@@ -243,6 +342,7 @@ function RepairFormPage() {
         })
       : void navigate({ to: '/decision/goal' });
 
+  // Step readiness. Each `Reason` is the text of the disabled-button strip in its step.
   const step1Ready = item.trim().length > 0 && problem.trim().length > 0;
   const step1Reason = !item.trim()
     ? 'Enter your item first.'
@@ -253,6 +353,8 @@ function RepairFormPage() {
     firstName.trim().length > 0 && lastName.trim().length > 0 && email.trim().length > 0;
   const step2Reason = !step2Ready ? 'Add your name and email first.' : '';
 
+  // The note input: trimmed item and problem, empty choices as `undefined`, and `your provider`
+  // before the provider loads.
   const noteDetails = (): RepairNoteDetails => ({
     provider: state.status === 'ready' ? state.providerName : 'your provider',
     item: item.trim(),
@@ -270,13 +372,14 @@ function RepairFormPage() {
 
   const noteText = buildRepairNote(noteDetails());
 
+  // Copy sequence: the clipboard API first. When it rejects, a temporary textarea with
+  // `document.execCommand('copy')` is the second attempt. `copied` shows the outcome for 3 seconds.
   async function copyNote() {
     try {
       await navigator.clipboard.writeText(noteText);
       setCopied(true);
     } catch {
-      // Clipboard permission denied (or unavailable): fall back to a
-      // selected textarea, which copies without the permission.
+      // The clipboard API rejected, so the textarea route copies the same text.
       const area = document.createElement('textarea');
       area.value = noteText;
       document.body.appendChild(area);
@@ -292,6 +395,7 @@ function RepairFormPage() {
     window.setTimeout(() => setCopied(false), 3000);
   }
 
+  // View 1: invalid ids list each problem and offer links out of the page.
   if (!check.valid) {
     return (
       <DecisionLayout
@@ -332,6 +436,7 @@ function RepairFormPage() {
     );
   }
 
+  // Views 2 and 3: the loading notice, then the load-error notice with a reload action.
   if (state.status === 'loading') {
     return (
       <DecisionLayout
@@ -375,6 +480,7 @@ function RepairFormPage() {
 
   const { providerName, providerPhone } = state;
 
+  // Step navigation: Back moves one step down, and `note` returns to step 3.
   const onBack =
     step === 1
       ? backToConfirmation
@@ -386,9 +492,8 @@ function RepairFormPage() {
   const backLabel =
     step === 1 ? 'Back to confirmation' : step === 'note' ? 'Back to form' : 'Back';
 
-  // S10.4: steps 1–3 carry the sticky action bar (§11), so the main
-  // clears it (bar height + safe area + 16px). The note step is a done
-  // screen — no bar, no clearance.
+  // Steps 1 to 3 render a sticky action bar, so their layout class `decision-main--has-bar`
+  // reserves room for it. The `note` step uses `decision-main--wide` alone.
   return (
     <DecisionLayout
       mainClassName={step === 'note' ? 'decision-main--wide' : 'decision-main--wide decision-main--has-bar'}
@@ -564,10 +669,8 @@ function RepairFormPage() {
                   </label>
                 </details>
               </div>
-              {/* S10.4: Next lives in the sticky action bar (§11), inside
-                  this form so it still submits it. The disabled reason
-                  is the bar's strip above the button, not a line in the
-                  content. Moved, not copied. */}
+              {/* `Next` sits in the sticky action bar, inside the form, so it submits the form. The
+                  disabled reason shows in the bar strip above the button. */}
               <StickyActionBar ariaLabel="Next" disabledReason={step1Ready ? undefined : step1Reason}>
                 <button className="decision-button" type="submit" disabled={!step1Ready}>
                   Next
@@ -631,9 +734,8 @@ function RepairFormPage() {
                 </label>
               </div>
               <p>We use this only for your repair. We do not share it.</p>
-              {/* S10.4: Next lives in the sticky action bar (§11), inside
-                  this form so it still submits it. The disabled reason
-                  is the bar's strip above the button. */}
+              {/* `Next` sits in the sticky action bar, inside the form, so it submits the form. The
+                  disabled reason shows in the bar strip above the button. */}
               <StickyActionBar ariaLabel="Next" disabledReason={step2Ready ? undefined : step2Reason}>
                 <button className="decision-button" type="submit" disabled={!step2Ready}>
                   Next
@@ -648,9 +750,8 @@ function RepairFormPage() {
                 event.preventDefault();
                 if (!waiver) {
                   setWaiverError(true);
-                  // §11: tapping SUBMIT with the waiver unticked shows
-                  // the checkbox error and scrolls to the checkbox — the
-                  // bar never hides a submit error.
+                  // The waiver box is required: the error shows, and the view scrolls to the box
+                  // and focuses it, so the sticky bar leaves the error visible.
                   const box = document.getElementById('repair-waiver');
                   box?.scrollIntoView({ block: 'center' });
                   box?.focus({ preventScroll: true });
@@ -701,9 +802,8 @@ function RepairFormPage() {
                 />
                 I agree to be in photos at the clinic.
               </label>
-              {/* S10.4: SUBMIT lives in the sticky action bar (§11), inside
-                  this form so it still submits it. It stays enabled, per
-                  the disabled rule — the waiver error shows on tap. */}
+              {/* `Submit repair form` sits in the sticky action bar, inside the form. The button
+                  stays enabled, so a tap with the waiver clear shows the waiver error. */}
               <StickyActionBar ariaLabel="Submit repair form">
                 <button className="decision-button" type="submit">
                   Submit repair form
