@@ -71,6 +71,8 @@ Routes are files under [`client/src/pages/`](../client/src/pages/). TanStack Rou
 
 [`main.tsx`](../client/src/main.tsx) rewrites a hash link such as `/#/search?...` to the plain path before the router starts.
 
+The build copies `index.html` to `404.html`, so a reload or a shared link loads the app at every route path. [`vite.config.ts`](../client/vite.config.ts) states the contract.
+
 The decision journey runs in this order:
 
 1. `/decision/goal`, `/decision/items`, `/decision/recommendation`, `/decision/preferences`, `/decision/travel`.
@@ -96,7 +98,7 @@ A page renders [`MapView`](../client/src/components/MapView.tsx). `MapView` call
 
 [`cameraMotion.ts`](../client/src/lib/map/cameraMotion.ts) sets a camera move to zero duration when the visitor prefers reduced motion or the style has not loaded. [`clusterActivation.ts`](../client/src/lib/map/clusterActivation.ts) decides what a cluster does when a visitor activates it.
 
-Pages that show a map: `/explore`, `/results`, and `pages/search.tsx`. The committed route tree serves `/search/` from `pages/search/index.tsx`, which has no map. The regenerated tree serves `/search` from `pages/search.tsx`. `search.tsx` lacks an `<Outlet />`, so the index page has no slot inside it. `/results` also shows a bottom sheet with three detents. [`sheetHeights.ts`](../client/src/components/sheetHeights.ts) sets their heights.
+Pages that show a map: `/explore`, `/results`, and `/search`. `/results` also shows a bottom sheet with three detents. [`sheetHeights.ts`](../client/src/components/sheetHeights.ts) sets their heights.
 
 ## Which action types exist, and where are they listed?
 
