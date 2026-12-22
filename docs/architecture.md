@@ -32,7 +32,7 @@ The journey is the set of answers a visitor gives in the decision steps. Two fil
 
 The URL is the form a visitor can share. Storage belongs to one browser tab and ends with the tab.
 
-Each decision route runs `hydrateJourneyFromSearch` in `beforeLoad`, before the page renders. A valid URL value replaces the stored value for that field. A missing or invalid URL value leaves the stored value alone, with one exception for `items`, stated in [`journeySearchParams.ts`](../client/src/decision/journeySearchParams.ts). Each field is decided on its own.
+Each decision route and `/results` run `hydrateJourneyFromSearch` in `beforeLoad`, before the page renders. A valid URL value replaces the stored value for that field. A missing or invalid URL value leaves the stored value alone, with one exception for `items`, stated in [`journeySearchParams.ts`](../client/src/decision/journeySearchParams.ts). Each field is decided on its own.
 
 | Field | URL parameter | A URL value is valid when | Stored value is kept when |
 | --- | --- | --- | --- |
@@ -77,7 +77,7 @@ The build copies `index.html` to `404.html`, so a reload or a shared link loads 
 The decision journey runs in this order:
 
 1. `/decision/goal`, `/decision/items`, `/decision/recommendation`, `/decision/preferences`, `/decision/travel`.
-2. The travel step opens `/results`, which reads the whole journey. `/results` sends a visitor to the first incomplete step when an answer is missing.
+2. The travel step opens `/results`, which reads the whole journey. The `/results` URL holds the journey, so a shared link opens the same list. A link carries item types and the ZIP code or city, and leaves out brand and model. `/results` sends a visitor to the first incomplete step when an answer is missing.
 
 `/search` opens from a link that carries its four search parameters.
 

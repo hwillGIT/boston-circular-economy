@@ -27,7 +27,8 @@ import { DECISION_STEPS } from '../../decision/steps';
  * 3. `TravelPage` creates its form state from the stored journey and redirects an incomplete
  *    journey.
  * 4. Each answer change updates the form state, the stored journey, and the URL.
- * 5. Show my options validates the three answers, stores them, and navigates to `/results`.
+ * 5. Show my options validates the three answers, stores them, and navigates to `/results` with the
+ *    journey in the URL.
  */
 export const Route = createFileRoute('/decision/travel')({
   validateSearch: (search) => parseDecisionSearchParams(search),
@@ -100,10 +101,15 @@ function TravelPage() {
       setShowError(true);
       return;
     }
-    updateJourneyState({ travelMode, locationInput: locationInput.trim(), willingDistance });
+    const next = updateJourneyState({
+      travelMode,
+      locationInput: locationInput.trim(),
+      willingDistance,
+    });
     // `/results` reads the whole journey: every item category and the priority. The willing
-    // distance orders the list there, so a farther provider stays listed.
-    void navigate({ to: '/results' });
+    // distance orders the list there, so a farther provider stays listed. The URL carries the
+    // journey, so a shared link opens the same list.
+    void navigate({ to: '/results', search: searchParamsFromJourney(next) });
   };
 
   // Render: `currentStep` 5 is the fifth entry of `DECISION_STEPS`, which is `travel`. The error

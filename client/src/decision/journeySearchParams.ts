@@ -13,6 +13,7 @@
 
 import {
   createRepairItem,
+  firstIncompleteRoute,
   getJourneyState,
   updateJourneyState,
   type DecisionGoal,
@@ -281,6 +282,27 @@ export function searchParamsFromJourney(state: JourneyState): DecisionSearchPara
   if (state.locationInput.trim().length > 0) params.location = state.locationInput.trim();
   if (state.willingDistance !== undefined) params.distance = state.willingDistance;
   return params;
+}
+
+/**
+ * Gives the search parameters that put the journey in a bare `/results` address.
+ *
+ * @param search - The parameters of the page URL. The object stays unchanged.
+ * @param journey - The stored journey. The object stays unchanged.
+ * @returns {@link searchParamsFromJourney} of `journey` when every value of `search` is `undefined`
+ *   and `journey` has every answer. Otherwise `undefined`.
+ *
+ * @example
+ * sharedResultsSearch({}, { items: [], locationInput: '' }); // undefined
+ */
+export function sharedResultsSearch(
+  search: DecisionSearchParams,
+  journey: JourneyState,
+): DecisionSearchParams | undefined {
+  const bare = Object.values(search).every((value) => value === undefined);
+  return bare && firstIncompleteRoute(journey) === null
+    ? searchParamsFromJourney(journey)
+    : undefined;
 }
 
 // The URL holds item types only. Each stored item serves one URL item, so two items of one type

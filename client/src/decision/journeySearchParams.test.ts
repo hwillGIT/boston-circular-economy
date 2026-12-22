@@ -4,6 +4,7 @@ import {
   journeyFromSearchParams,
   parseDecisionSearchParams,
   searchParamsFromJourney,
+  sharedResultsSearch,
   type DecisionSearchParams,
 } from './journeySearchParams';
 import type { JourneyState } from './journeyState';
@@ -226,5 +227,23 @@ describe('hydrateJourneyFromSearch', () => {
     seed([item('a', 'Television', 'Sony'), item('b', 'Tool', 'Acme')]);
     hydrateJourneyFromSearch({ items: 'tools' });
     expect(items()).toEqual([item('b', 'Tool', 'Acme')]);
+  });
+});
+
+describe('sharedResultsSearch', () => {
+  it('gives the journey parameters to a bare address with a complete journey', () => {
+    expect(sharedResultsSearch(parseDecisionSearchParams({}), completeJourney)).toEqual(
+      searchParamsFromJourney(completeJourney),
+    );
+  });
+
+  it('keeps an address that holds a parameter', () => {
+    const search = parseDecisionSearchParams({ goal: 'reuse' });
+    expect(sharedResultsSearch(search, completeJourney)).toBeUndefined();
+  });
+
+  it('keeps a bare address with an incomplete journey', () => {
+    const search = parseDecisionSearchParams({});
+    expect(sharedResultsSearch(search, { ...completeJourney, priority: undefined })).toBeUndefined();
   });
 });

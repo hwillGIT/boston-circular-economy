@@ -4,27 +4,35 @@
  * The page sends a visitor with an incomplete journey to the first incomplete step. Otherwise it
  * loads the options for the journey goal and lists them. The map view shows the same list on a map.
  *
+ * The URL holds the journey, so a shared link opens the same list. Each valid URL value replaces the
+ * stored value before the page renders. A bare `/results` visit with a complete journey redirects to
+ * the address that holds it.
+ *
  * Storage: when a visitor opens a provider, the page writes
  * `results-shown-count` and `results-scroll-y` to `sessionStorage`. The next
  * mount of the page reads the count back and removes it. The page passes
  * `results-scroll-y` to `DecisionLayout` as `restoreScrollKey`.
  */
-import { createFileRoute, useNavigate } from '@tanstack/react-router';
+import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   adaptRepairOptions,
   DecisionEmptyState,
   DecisionLayout,
   firstIncompleteRoute,
+  getJourneyState,
   goalPresentation,
+  hydrateJourneyFromSearch,
   itemCategory,
   optionFacts,
+  parseDecisionSearchParams,
   resultQueriesForGoal,
   ResultCards,
   resultSummaryLine,
   RecycleCoverage,
   ReuseCoverage,
   reuseActivitySentence,
+  sharedResultsSearch,
   useJourneyState,
   type CostGroup,
   type RepairOption,
@@ -36,7 +44,15 @@ import ViewSwitch, { type ResultsView } from '../components/ViewSwitch';
 import { COST_GROUP_WORDS, MARKER_COLORS, MARKER_LABELS } from '../lib/types';
 import { getLocations } from '../lib/api';
 
-export const Route = createFileRoute('/results')({ component: ResultsPage });
+export const Route = createFileRoute('/results')({
+  validateSearch: (search) => parseDecisionSearchParams(search),
+  beforeLoad: ({ search }) => {
+    hydrateJourneyFromSearch(search);
+    const shared = sharedResultsSearch(search, getJourneyState());
+    if (shared) throw redirect({ to: '/results', search: shared, replace: true });
+  },
+  component: ResultsPage,
+});
 
 type CostFilter = 'all' | CostGroup;
 type Chip = 'all' | 'free' | 'paid';
