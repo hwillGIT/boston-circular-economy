@@ -47,7 +47,13 @@ import { getLocations } from '../lib/api';
 export const Route = createFileRoute('/results')({
   validateSearch: (search) => parseDecisionSearchParams(search),
   beforeLoad: ({ search }) => {
-    hydrateJourneyFromSearch(search);
+    // Blocked storage throws on the write. The page then reads an empty journey and opens the goal
+    // step.
+    try {
+      hydrateJourneyFromSearch(search);
+    } catch {
+      return;
+    }
     const shared = sharedResultsSearch(search, getJourneyState());
     if (shared) throw redirect({ to: '/results', search: shared, replace: true });
   },
