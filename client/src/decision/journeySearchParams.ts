@@ -5,8 +5,8 @@
  * The URL is the form that a visitor can share.
  *
  * - A valid URL value replaces the stored value of that field. Each field is
- *   decided on its own. `items` is one field: a valid list replaces the whole
- *   stored list.
+ *   decided on its own. `items` is one field: a valid list sets the item types,
+ *   and each item keeps the stored details of its type.
  * - A missing or invalid URL value is ignored, and the stored value stays.
  *   One exception, for `items`, is stated in `journeyFromSearchParams`.
  */
@@ -283,6 +283,16 @@ export function searchParamsFromJourney(state: JourneyState): DecisionSearchPara
   return params;
 }
 
+// The URL holds item types only. Each stored item serves one URL item, so two items of one type
+// keep their own details.
+function keepItemDetails(fromUrl: RepairItem[], stored: RepairItem[]): RepairItem[] {
+  const unused = [...stored];
+  return fromUrl.map((item) => {
+    const index = unused.findIndex((candidate) => candidate.type === item.type);
+    return index < 0 ? item : unused.splice(index, 1)[0];
+  });
+}
+
 /**
  * Merges the valid URL fields into the stored journey.
  *
@@ -300,18 +310,16 @@ export function searchParamsFromJourney(state: JourneyState): DecisionSearchPara
  *   3. {@link getJourneyState} reads the stored journey. Damaged storage, as
  *      that function defines it, and a `sessionStorage.getItem` throw both read
  *      as the empty journey.
- *   4. The patch is merged over the read journey.
+ *   4. Each URL item takes the first unused stored item of the same type, with
+ *      its `id`, `brand`, and `model`. The patch is then merged over the read
+ *      journey.
  *   5. When the merged journey and the read journey give the same JSON, the
  *      function returns without a write.
  *   6. Otherwise {@link updateJourneyState} writes the patch, and the event
  *      fires once.
  *
- *   `items` writes on every call, because each URL item has a new random `id`.
- *   The URL list replaces the stored list, including the `id`, `brand`, and
- *   `model` of each stored item. A stored `brand` of `Acme` is lost when the
- *   URL has `items=tools`. Without `crypto.randomUUID`, a repeated
- *   `items=tools` in one millisecond over an identical stored list skips the
- *   write.
+ *   A URL item with no unused stored item of its type is new, with an empty
+ *   `brand` and `model`. A stored item that the URL leaves out is dropped.
  *
  *   Step 3 reads damaged or unreadable storage as the empty journey, so a
  *   valid URL field is written into an empty journey. The write replaces the
@@ -345,11 +353,13 @@ export function searchParamsFromJourney(state: JourneyState): DecisionSearchPara
  * hydrateJourneyFromSearch({ goal: 'reuse', priority: 'fast' });
  * // storage holds {"goal":"reuse","items":[],"locationInput":"","willingDistance":5}
  * // `priority: 'fast'` is not valid, so it is ignored. The distance stays.
+ * // With a stored `Tool` of brand `Acme`, `{ items: 'tools' }` keeps the brand.
  */
 export function hydrateJourneyFromSearch(search: DecisionSearchParams): void {
   const patch = journeyFromSearchParams(search);
   if (Object.keys(patch).length === 0) return;
   const current = getJourneyState();
+  if (patch.items) patch.items = keepItemDetails(patch.items, current.items);
   const merged: JourneyState = { ...current, ...patch };
   if (JSON.stringify(merged) !== JSON.stringify(current)) {
     updateJourneyState(patch);

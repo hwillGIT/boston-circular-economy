@@ -29,7 +29,7 @@ import {
  *    It then replaces the URL with the stored journey as search parameters: `repairMode=`,
  *    `priority=`, and `distance=`.
  * 6. Continue navigates to `/decision/travel`, which asks for the location and then navigates to
- *    `/search` or `/results`.
+ *    `/results`.
  * 7. Back navigates to `/decide/service-type`.
  *
  * The page component owns the three values so that the URL and the store follow each answer.

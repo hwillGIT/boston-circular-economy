@@ -40,7 +40,7 @@ The client is a repair and reuse decision tool for Boston residents. It has thes
 
 | Area | Routes | What it does |
 | --- | --- | --- |
-| Decision journey | `/decide`, `/decision/goal` to `/decision/travel` | Asks for a goal, the items, priorities, and travel limits. Then it opens `/search` or `/results`. |
+| Decision journey | `/decide`, `/decision/goal` to `/decision/travel` | Asks for a goal, the items, priorities, and travel limits. Then it opens `/results`. |
 | Results | `/search`, `/results`, `/options/$optionId` | Lists providers as cards, with an optional map. A card opens the provider page. |
 | Explore | `/explore` | Shows all providers as a list and a map. |
 | Follow-up | `/confirmation`, `/repair-form`, `/feedback`, `/faq` | Takes a registration for a provider, then shows a confirmation and a repair note form. Takes feedback on a listing or on the tool. Answers common questions. |
