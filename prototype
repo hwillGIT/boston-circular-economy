@@ -43,6 +43,19 @@ wait_ready() {
   return 1
 }
 
+# Runs a shell line beside the saved data. The image entrypoint is replaced,
+# so its messages stay out of the output. -T passes the bytes unchanged.
+in_data() {
+  docker compose run --rm --no-deps -T --entrypoint sh prototype -c "$1"
+}
+
+abort_reset() {
+  echo "$1"
+  echo "Your saved data was not removed."
+  echo "Start the prototype again with: ./prototype start"
+  exit 1
+}
+
 case "${1:-}" in
   start)
     need_docker
@@ -115,10 +128,37 @@ case "${1:-}" in
     printf "Type yes to continue: "
     read -r answer
     if [ "$answer" != "yes" ]; then echo "Nothing was changed."; exit 0; fi
-    backup="prototype-data-backup-$(date +%Y%m%d-%H%M%S).db"
-    docker compose run --rm --no-deps prototype sh -c 'cat /app/data/dev.db' > "$backup" 2>/dev/null \
-      && echo "Backup saved: $backup" || echo "No saved data found to back up."
-    docker compose down -v
+    # A stopped server writes nothing while the copy runs.
+    docker compose stop || abort_reset "The prototype did not stop."
+    state="$(in_data 'files="$(ls -A /app/data)" || exit 1; if [ -n "$files" ]; then echo data; else echo empty; fi')" \
+      || abort_reset "The saved data could not be read."
+    case "$state" in
+      empty)
+        echo "No saved data found."
+        ;;
+      data)
+        # The whole folder: the database needs its write-ahead log.
+        backup="prototype-data-backup-$(date +%Y%m%d-%H%M%S).tar"
+        partial="$backup.partial"
+        # The data goes only when the copy succeeds and the archive reads back.
+        if in_data 'tar -C /app/data -cf - .' >"$partial" \
+          && names="$(tar -tf "$partial")" \
+          && grep -q '^\./.' <<<"$names" \
+          && mv "$partial" "$backup"; then
+          echo "Backup saved: $backup"
+        else
+          rm -f "$partial"
+          abort_reset "The backup failed."
+        fi
+        ;;
+      *)
+        abort_reset "The saved data could not be read."
+        ;;
+    esac
+    if ! docker compose down -v; then
+      echo "The data was not reset. See ./prototype status."
+      exit 1
+    fi
     echo "Data reset. Run ./prototype start for a fresh copy."
     ;;
   *)
