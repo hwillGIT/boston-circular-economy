@@ -89,3 +89,21 @@ describe('isServiceMissing', () => {
     expect(isServiceMissing(new TypeError('Failed to fetch'))).toBe(false);
   });
 });
+
+describe('isServiceMissing on a fetched failure', () => {
+  const failure = async (body: unknown) => {
+    stubFailedFetch(404, body, null);
+    vi.stubGlobal('localStorage', { getItem: () => null });
+    return isServiceMissing(await fetchJSON('/x').catch((err: unknown) => err));
+  };
+
+  it.each([{ detail: 'Not Found' }, '', 'Not Found', '<h1>404</h1>'])(
+    'reads the 404 body %j as a missing route',
+    async (body) => expect(await failure(body)).toBe(true),
+  );
+
+  it.each([{ detail: 'Location not found' }, { detail: [{ msg: 'no such row' }] }])(
+    'reads the 404 body %j as a missing record',
+    async (body) => expect(await failure(body)).toBe(false),
+  );
+});

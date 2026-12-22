@@ -215,19 +215,38 @@ export async function fetchJSON<T>(url: string, options?: RequestInit): Promise<
 /** Tells the visitor that the server has no provider list. A page with this message offers no retry. */
 export const NO_PROVIDER_LIST = 'This server does not give a provider list yet.';
 
+/** Tells whether the message of a 404 ends in a `detail` body that names a missing record. */
+function namesMissingRecord(message: string): boolean {
+  const at = message.indexOf(' — ');
+  if (at < 0) return false;
+  try {
+    const body = JSON.parse(message.slice(at + 3)) as { detail?: unknown } | null;
+    return body?.detail !== undefined && body.detail !== 'Not Found';
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Tells whether a failed call reached a server that lacks the route.
  *
  * @param err - The rejection of a `fetchJSON` call. Any value is accepted.
  * @returns `true` for an {@link ApiError} with status 404, 405, or 501 and without the server error
- *   body, so its message starts with `API `. `false` for a network failure and any other value.
+ *   body, so its message starts with `API `. A 404 whose JSON body holds a `detail` other than
+ *   `'Not Found'` names a missing record and gives `false`. So do a network failure and any other
+ *   value.
  *
  * @example
- * isServiceMissing(new ApiError(404, 'UNKNOWN', 'API 404: Not Found', null)); // true
+ * isServiceMissing(new ApiError(404, 'UNKNOWN', 'API 404: Not Found — {"detail":"Not Found"}', null));
+ * // true
+ * isServiceMissing(new ApiError(404, 'UNKNOWN', 'API 404: Not Found — {"detail":"No such row"}', null));
+ * // false
  * isServiceMissing(new TypeError('Failed to fetch')); // false
  */
 export function isServiceMissing(err: unknown): boolean {
-  return err instanceof ApiError && [404, 405, 501].includes(err.status) && err.message.startsWith('API ');
+  if (!(err instanceof ApiError) || !err.message.startsWith('API ')) return false;
+  if (err.status === 404) return !namesMissingRecord(err.message);
+  return err.status === 405 || err.status === 501;
 }
 
 /**
