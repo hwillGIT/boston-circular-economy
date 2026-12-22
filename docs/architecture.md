@@ -77,7 +77,7 @@ The build copies `index.html` to `404.html`, so a reload or a shared link loads 
 The decision journey runs in this order:
 
 1. `/decision/goal`, `/decision/items`, `/decision/recommendation`, `/decision/preferences`, `/decision/travel`.
-2. The travel step opens `/results`, which reads the whole journey. The `/results` URL holds the journey, so a shared link opens the same list. A link carries item types and the ZIP code or city, and leaves out brand and model. `/results` sends a visitor to the first incomplete step when an answer is missing.
+2. The travel step opens `/results`, which reads the whole journey. The `/results` URL holds the journey, so a shared link opens the same list. A link carries item types and the ZIP code or city, and leaves out brand and model. When the browser rejects the write of a link's answers, `/results` shows a message and no list. `/results` sends a visitor to the first incomplete step when an answer is missing.
 
 `/search` opens from a link that carries its four search parameters.
 

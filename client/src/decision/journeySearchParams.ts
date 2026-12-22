@@ -387,3 +387,25 @@ export function hydrateJourneyFromSearch(search: DecisionSearchParams): void {
     updateJourneyState(patch);
   }
 }
+
+/**
+ * Saves the valid URL fields to the stored journey and reports a rejected write.
+ *
+ * @param search - The parameters, as {@link parseDecisionSearchParams} gives them. The input stays
+ *   unchanged.
+ * @returns `false` when {@link hydrateJourneyFromSearch} throws, such as when a full or blocked store
+ *   rejects the write. Otherwise `true`, which includes a link that needs no write.
+ *
+ * @example
+ * // storage holds a goal of 'repair' and rejects each write
+ * saveSharedSearch({ goal: 'reuse' }); // false
+ * saveSharedSearch({ goal: 'repair' }); // true
+ */
+export function saveSharedSearch(search: DecisionSearchParams): boolean {
+  try {
+    hydrateJourneyFromSearch(search);
+    return true;
+  } catch {
+    return false;
+  }
+}

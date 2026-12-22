@@ -6,7 +6,8 @@
  *
  * The URL holds the journey, so a shared link opens the same list. Each valid URL value replaces the
  * stored value before the page renders. A bare `/results` visit with a complete journey redirects to
- * the address that holds it.
+ * the address that holds it. When the browser rejects the write of a link's values, the page shows a
+ * message and no list. A new journey starts a new list, with its own loading and error state.
  *
  * Storage: when a visitor opens a provider, the page writes
  * `results-shown-count` and `results-scroll-y` to `sessionStorage`. The next
@@ -22,7 +23,6 @@ import {
   firstIncompleteRoute,
   getJourneyState,
   goalPresentation,
-  hydrateJourneyFromSearch,
   itemCategory,
   optionFacts,
   parseDecisionSearchParams,
@@ -32,6 +32,7 @@ import {
   RecycleCoverage,
   ReuseCoverage,
   reuseActivitySentence,
+  saveSharedSearch,
   sharedResultsSearch,
   useJourneyState,
   type CostGroup,
@@ -47,18 +48,42 @@ import { getLocations } from '../lib/api';
 export const Route = createFileRoute('/results')({
   validateSearch: (search) => parseDecisionSearchParams(search),
   beforeLoad: ({ search }) => {
-    // Blocked storage throws on the write. The page then reads an empty journey and opens the goal
-    // step.
-    try {
-      hydrateJourneyFromSearch(search);
-    } catch {
-      return;
-    }
+    // The router keeps the context of an earlier load when this function returns nothing, so each
+    // return sets `linkNotSaved`.
+    if (!saveSharedSearch(search)) return { linkNotSaved: true };
     const shared = sharedResultsSearch(search, getJourneyState());
     if (shared) throw redirect({ to: '/results', search: shared, replace: true });
+    return { linkNotSaved: false };
   },
-  component: ResultsPage,
+  component: ResultsRoute,
 });
+
+function ResultsRoute() {
+  const navigate = useNavigate();
+  const journey = useJourneyState();
+  const { linkNotSaved } = Route.useRouteContext();
+
+  // The stored journey differs from the link, so a list from it would answer another search.
+  if (linkNotSaved) {
+    return (
+      <DecisionLayout onBack={() => void navigate({ to: '/' })} backLabel="Back to start">
+        <DecisionEmptyState
+          title="This link did not open"
+          actionLabel="Try again"
+          onAction={() => window.location.reload()}
+        >
+          <p>
+            This browser did not save the answers in the link, so this page shows no list. Free some
+            browser storage, or allow storage for this site, then try again.
+          </p>
+        </DecisionEmptyState>
+      </DecisionLayout>
+    );
+  }
+
+  // Back and Forward keep this route mounted. The key gives each journey its own list state.
+  return <ResultsPage key={JSON.stringify(journey)} />;
+}
 
 type CostFilter = 'all' | CostGroup;
 type Chip = 'all' | 'free' | 'paid';

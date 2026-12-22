@@ -3,6 +3,7 @@ import {
   hydrateJourneyFromSearch,
   journeyFromSearchParams,
   parseDecisionSearchParams,
+  saveSharedSearch,
   searchParamsFromJourney,
   sharedResultsSearch,
   type DecisionSearchParams,
@@ -227,6 +228,33 @@ describe('hydrateJourneyFromSearch', () => {
     seed([item('a', 'Television', 'Sony'), item('b', 'Tool', 'Acme')]);
     hydrateJourneyFromSearch({ items: 'tools' });
     expect(items()).toEqual([item('b', 'Tool', 'Acme')]);
+  });
+});
+
+describe('saveSharedSearch', () => {
+  const stored = JSON.stringify(completeJourney);
+  const rejectWrites = () =>
+    vi.stubGlobal('window', {
+      sessionStorage: {
+        getItem: () => stored,
+        setItem: () => {
+          throw new DOMException('full', 'QuotaExceededError');
+        },
+      },
+      dispatchEvent: () => true,
+    });
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('reports a rejected write of another journey', () => {
+    rejectWrites();
+    expect(saveSharedSearch({ goal: 'reuse' })).toBe(false);
+  });
+
+  it('accepts a link that needs no write', () => {
+    rejectWrites();
+    expect(saveSharedSearch({ goal: 'repair' })).toBe(true);
+    expect(saveSharedSearch({})).toBe(true);
   });
 });
 
