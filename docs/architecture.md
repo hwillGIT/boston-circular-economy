@@ -80,7 +80,7 @@ The decision journey runs in this order:
 1. `/decision/goal`, `/decision/items`, `/decision/recommendation`, `/decision/preferences`, `/decision/travel`.
 2. The travel step opens `/results`, which reads the whole journey. The `/results` URL holds the journey, so a shared link opens the same list. A link carries item types and the ZIP code or city, and leaves out brand and model. When the browser rejects the write of a link's answers, `/results` shows a message and no list. `/results` sends a visitor to the first incomplete step when an answer is missing.
 
-`/search` opens from a link that carries its four search parameters.
+`/search` opens from a link that carries its four search parameters. After a registration from such a link, `/confirmation` and `/repair-form` keep those parameters, and the back actions return to that search.
 
 `/options/$optionId` shows one provider. A `/search` link filters it by the search params, and a complete journey filters it by the journey. With neither, the page shows the provider with no item filter. [`providerDetail.ts`](../client/src/decision/providerDetail.ts) states the rule.
 
