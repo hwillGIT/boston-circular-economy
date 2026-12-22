@@ -59,3 +59,38 @@ export function resultSummaryLine(journey: JourneyState): string {
   // Step 6: join the parts and close the line with a period.
   return parts.join('. ') + '.';
 }
+
+/** Holds the four counts that the `/search` notice reads. */
+export interface SearchCounts {
+  /** Counts the cards on screen. */
+  shown: number;
+  /** Counts the providers that the list holds after the cost filter. */
+  listed: number;
+  /** Counts the listing rows of the response. */
+  loaded: number;
+  /** Counts the listing rows that the search matched, from `meta.total`. */
+  total: number;
+  /** Counts the cards of one page. */
+  pageSize: number;
+}
+
+/**
+ * Writes the count sentence of the `/search` notice.
+ *
+ * @param counts - The counts. The object stays unchanged.
+ * @returns A sentence that counts the listed providers, and names the listing rows when `total` is
+ *   above `loaded`. `''` when `listed` is 0, or when the whole result fits one page.
+ *
+ * @example
+ * searchCountSentence({ shown: 10, listed: 96, loaded: 100, total: 130, pageSize: 10 });
+ * // 'Showing the first 10 of 96 providers from the first 100 of 130 matching listings.'
+ */
+export function searchCountSentence(counts: SearchCounts): string {
+  const { shown, listed, loaded, total, pageSize } = counts;
+  const partial = total > loaded;
+  if (listed === 0 || (!partial && listed <= pageSize)) return '';
+  const lead = shown < listed ? `Showing the first ${shown} of ${listed}` : `Showing all ${listed}`;
+  return partial
+    ? `${lead} providers from the first ${loaded} of ${total} matching listings.`
+    : `${lead} matching providers.`;
+}

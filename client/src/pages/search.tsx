@@ -22,6 +22,7 @@ import {
   type CostGroup,
   type RepairOption,
   type ValidSearchParams,
+  searchCountSentence,
 } from '../decision';
 import MapView from '../components/MapView';
 import MapLegend from '../components/MapLegend';
@@ -55,7 +56,8 @@ type CostFilter = 'all' | CostGroup;
  *    serialized form changes.
  * 2. For valid params, an effect resets the shown count to 10. It then calls `getLocations` with
  *    `service-type`, `category`, `zipcode`, `radius`, and `limit: 100`.
- * 3. A response sets `total` from `meta.total` and `options` from {@link adaptSearchOptions}.
+ * 3. A response sets `loaded` from the row count, `total` from `meta.total`, and `options` from
+ *    {@link adaptSearchOptions}. {@link searchCountSentence} writes the count in the notice.
  *    A rejection sets `error`. A message that matches `not covered by the listings` gets a
  *    ZIP-specific sentence. Any other rejection gets the generic load sentence.
  * 4. `filteredOptions` is `options` narrowed by the cost filter. `shown` is the first
@@ -73,6 +75,8 @@ function SearchPage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const check = useMemo(() => checkSearchParams(search), [searchKey]);
   const [options, setOptions] = useState<RepairOption[]>([]);
+  // The listing rows of the response, and the rows that the search matched.
+  const [loaded, setLoaded] = useState(0);
   const [total, setTotal] = useState(0);
   const [shownCount, setShownCount] = useState(FIRST_PAGE_SIZE);
   const [loading, setLoading] = useState(true);
@@ -126,6 +130,7 @@ function SearchPage() {
     })
       .then((response) => {
         if (cancelled) return;
+        setLoaded(response.data.length);
         setTotal(response.meta.total);
         setOptions(adaptSearchOptions(response.data, params.serviceType, params.category));
       })
@@ -260,8 +265,13 @@ function SearchPage() {
     paid: options.filter((option) => option.costGroup === 'paid'),
     unknown: options.filter((option) => option.costGroup === 'unknown'),
   };
-  // The notice total: the server total with no filter, or the filtered row count.
-  const displayTotal = costFilter === 'all' ? total : filteredOptions.length;
+  const countSentence = searchCountSentence({
+    shown: shown.length,
+    listed: filteredOptions.length,
+    loaded,
+    total,
+    pageSize: FIRST_PAGE_SIZE,
+  });
   // The intro sentence: ZIP, radius with its unit, and the category or `all item types`.
   const searchContext = `Near ZIP ${params.zipcode}, within ${params.radius} ${
     params.radius === 1 ? 'mile' : 'miles'
@@ -482,12 +492,7 @@ function SearchPage() {
       <div className="preview-notice" role="note">
         <strong>Preview data:</strong> Listings are not endorsements. Distances are straight-line
         distances from the centre of your ZIP.
-        {displayTotal > FIRST_PAGE_SIZE && !allShown
-          ? ` Showing the first ${shown.length} of ${displayTotal} matching providers.`
-          : ''}
-        {displayTotal > FIRST_PAGE_SIZE && allShown
-          ? ` Showing all ${displayTotal} matching providers.`
-          : ''}
+        {countSentence && ` ${countSentence}`}
         {` Unknown details stay clearly marked.`}
       </div>
 

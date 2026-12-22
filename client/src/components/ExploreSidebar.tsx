@@ -32,6 +32,8 @@ interface ExploreSidebarProps {
   activeMBTA: string;
   /** Receives the `key` of the line picked in the select. */
   setActiveMBTA: (mbta: string) => void;
+  /** Fires on the `Clear all filters` button of the empty list. */
+  onClearFilters: () => void;
   /** Lists the activity chips in display order. The sidebar renders the first 8 after the `All` chip. */
   activityFilters: { key: string; count: number }[];
   /** `true` selects the loading state, which takes precedence over the error and empty states. */
@@ -65,8 +67,7 @@ const formatActivity = (a: string) => a.replace(/_/g, ' ').replace(/\b\w/g, (c) 
  * 2. `error`: the message `Could not load locations`, the error text, the optional reference and
  *    the optional `Try again` button.
  * 3. An empty `filteredLocations`: the message `No locations match your filters in this area` and
- *    the `Clear all filters` button. That button sets the search text to `''`, the activity to `null`
- *    and the MBTA line to `all`.
+ *    the `Clear all filters` button, which fires `onClearFilters`.
  * 4. A `LocationCard` for each entry of `filteredLocations`.
  */
 export default function ExploreSidebar({
@@ -79,6 +80,7 @@ export default function ExploreSidebar({
   setActiveActivity,
   activeMBTA,
   setActiveMBTA,
+  onClearFilters,
   activityFilters,
   loading,
   error,
@@ -199,11 +201,7 @@ export default function ExploreSidebar({
             <p className="sidebar-empty-sub">Try broadening your search</p>
             <button
               className="clear-filters-btn"
-              onClick={() => {
-                setSearchQuery('');
-                setActiveActivity(null);
-                setActiveMBTA('all');
-              }}
+              onClick={onClearFilters}
               style={{
                 marginTop: '16px',
                 padding: '8px 16px',
