@@ -6,9 +6,5 @@
   ],
   "scripts": {
     "dev": "npm run dev -w client"
-  },
-  "devDependencies": {
-    "typedoc": "^0.28.20",
-    "typedoc-plugin-markdown": "^4.12.0"
   }
 }
