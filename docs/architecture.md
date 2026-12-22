@@ -32,7 +32,7 @@ The journey is the set of answers a visitor gives in the decision steps. Two fil
 
 The URL is the form a visitor can share. Storage belongs to one browser tab and ends with the tab.
 
-Each decision route runs `hydrateJourneyFromSearch` in `beforeLoad`, before the page renders. A valid URL value replaces the stored value for that field. A missing or invalid URL value leaves the stored value alone, with one exception for `items`, stated in [`journeySearchParams.ts`](../client/src/decision/journeySearchParams.ts). Each field is decided on its own.
+Each decision route and `/results` run `hydrateJourneyFromSearch` in `beforeLoad`, before the page renders. A valid URL value replaces the stored value for that field. A missing or invalid URL value leaves the stored value alone, with one exception for `items`, stated in [`journeySearchParams.ts`](../client/src/decision/journeySearchParams.ts). Each field is decided on its own.
 
 | Field | URL parameter | A URL value is valid when | Stored value is kept when |
 | --- | --- | --- | --- |
@@ -46,9 +46,10 @@ Each decision route runs `hydrateJourneyFromSearch` in `beforeLoad`, before the 
 | `locationInput` | `location` | Text with a non-space character, cut to 100 characters | It is a string, cut to 100 characters. |
 | `willingDistance` | `distance` | The integer 1, 3, 5, 10, or 20 | It is one of the same five numbers. |
 
-Three details follow from the code.
+Four details follow from the code.
 
 - A list with no known slug leaves the stored list alone, with the exception stated in [`journeySearchParams.ts`](../client/src/decision/journeySearchParams.ts).
+- A URL item takes the stored `brand` and `model` of the same type, because the URL holds types only.
 - The router turns a value such as `distance=5` into a number. The parser accepts the number and the string.
 - The state reader drops a stored value that fails its check. A damaged `sessionStorage` entry reads as an empty journey.
 
@@ -76,8 +77,9 @@ The build copies `index.html` to `404.html`, so a reload or a shared link loads 
 The decision journey runs in this order:
 
 1. `/decision/goal`, `/decision/items`, `/decision/recommendation`, `/decision/preferences`, `/decision/travel`.
-2. The travel step opens `/search` when the goal is not `recycle` and the location is a five-digit ZIP code. The goal `repair` maps to the service type `repair`. Every other goal maps to `reuse`.
-3. Otherwise the travel step opens `/results`. `/results` sends a visitor to the first incomplete step when an answer is missing.
+2. The travel step opens `/results`, which reads the whole journey. The `/results` URL holds the journey, so a shared link opens the same list. A link carries item types and the ZIP code or city, and leaves out brand and model. When the browser rejects the write of a link's answers, `/results` shows a message and no list. `/results` sends a visitor to the first incomplete step when an answer is missing.
+
+`/search` opens from a link that carries its four search parameters.
 
 `/options/$optionId` shows one provider. A `/search` link filters it by the search params, and a complete journey filters it by the journey. With neither, the page shows the provider with no item filter. [`providerDetail.ts`](../client/src/decision/providerDetail.ts) states the rule.
 

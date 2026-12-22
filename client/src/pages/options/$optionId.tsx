@@ -14,6 +14,7 @@ import {
   OptionDetail,
   parseSearchParams,
   RegistrationForm,
+  searchParamsFromJourney,
   serviceTypeLabel,
   StickyActionBar,
   useJourneyState,
@@ -86,7 +87,9 @@ function OptionPage() {
 
   const goBack = () => {
     if (context.kind === 'search') void navigate({ to: '/search', search });
-    else void navigate({ to: context.kind === 'journey' ? '/results' : '/' });
+    else if (context.kind === 'journey')
+      void navigate({ to: '/results', search: searchParamsFromJourney(journey) });
+    else void navigate({ to: '/' });
   };
   const destination = context.kind === 'listing' ? 'start' : 'results';
 

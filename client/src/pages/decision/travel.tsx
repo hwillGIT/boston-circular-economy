@@ -5,9 +5,7 @@ import {
   DecisionLayout,
   StickyActionBar,
   hydrateJourneyFromSearch,
-  isItemCategory,
   isValidLocationInput,
-  itemCategory,
   parseDecisionSearchParams,
   searchParamsFromJourney,
   updateJourneyState,
@@ -18,7 +16,7 @@ import { DECISION_STEPS } from '../../decision/steps';
 
 /**
  * Serves route `/decision/travel`, step 5 of the five-step decision flow. It collects the travel
- * mode, the location, and the willing distance, and then opens the search results.
+ * mode, the location, and the willing distance, and then opens the results.
  *
  * @remarks
  * The route runs in these steps:
@@ -29,8 +27,8 @@ import { DECISION_STEPS } from '../../decision/steps';
  * 3. `TravelPage` creates its form state from the stored journey and redirects an incomplete
  *    journey.
  * 4. Each answer change updates the form state, the stored journey, and the URL.
- * 5. Show my options validates the three answers and stores them. It then navigates to `/search`
- *    or to `/results`.
+ * 5. Show my options validates the three answers, stores them, and navigates to `/results` with the
+ *    journey in the URL.
  */
 export const Route = createFileRoute('/decision/travel')({
   validateSearch: (search) => parseDecisionSearchParams(search),
@@ -103,29 +101,15 @@ function TravelPage() {
       setShowError(true);
       return;
     }
-    const zipcode = locationInput.trim();
-    updateJourneyState({ travelMode, locationInput: zipcode, willingDistance });
-    // `/search` takes a five-digit ZIP and a service type of `repair`, `reuse`, or `donate`.
-    // A ZIP in any goal other than `recycle` goes to `/search`. A city name, and the `recycle`
-    // goal, which has no service type, go to `/results`.
-    if (journey.goal !== 'recycle' && /^\d{5}$/.test(zipcode)) {
-      // The `repair` goal gives `repair`. The `reuse` and `circular` goals give `reuse`.
-      const serviceType = journey.goal === 'repair' ? 'repair' : 'reuse';
-      // The category is the first item type that maps to a valid category. `/search` receives
-      // `category` only when an item type maps to one.
-      const category = journey.items
-        .map((item) => itemCategory(item.type))
-        .find((value): value is string => value !== null && isItemCategory(value));
-      void navigate({
-        to: '/search',
-        search:
-          category === undefined
-            ? { zipcode, radius: willingDistance, 'service-type': serviceType }
-            : { zipcode, radius: willingDistance, category, 'service-type': serviceType },
-      });
-      return;
-    }
-    void navigate({ to: '/results' });
+    const next = updateJourneyState({
+      travelMode,
+      locationInput: locationInput.trim(),
+      willingDistance,
+    });
+    // `/results` reads the whole journey: every item category and the priority. The willing
+    // distance orders the list there, so a farther provider stays listed. The URL carries the
+    // journey, so a shared link opens the same list.
+    void navigate({ to: '/results', search: searchParamsFromJourney(next) });
   };
 
   // Render: `currentStep` 5 is the fifth entry of `DECISION_STEPS`, which is `travel`. The error

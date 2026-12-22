@@ -1,8 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  hydrateJourneyFromSearch,
   journeyFromSearchParams,
   parseDecisionSearchParams,
+  saveSharedSearch,
   searchParamsFromJourney,
+  sharedResultsSearch,
   type DecisionSearchParams,
 } from './journeySearchParams';
 import type { JourneyState } from './journeyState';
@@ -183,5 +186,92 @@ describe('searchParamsFromJourney', () => {
   it('keeps distance as a number so the URL stays clean', () => {
     const params: DecisionSearchParams = searchParamsFromJourney(completeJourney);
     expect(typeof params.distance).toBe('number');
+  });
+});
+
+describe('hydrateJourneyFromSearch', () => {
+  const stored = new Map<string, string>();
+  const item = (id: string, type: string, brand: string) => ({ id, type, brand, model: '' });
+  const seed = (items: JourneyState['items']) =>
+    stored.set('boston-repair-journey', JSON.stringify({ items, locationInput: '' }));
+  const items = () => JSON.parse(stored.get('boston-repair-journey') ?? '{}').items;
+
+  beforeEach(() => {
+    stored.clear();
+    vi.stubGlobal('window', {
+      sessionStorage: {
+        getItem: (key: string) => stored.get(key) ?? null,
+        setItem: (key: string, value: string) => stored.set(key, value),
+      },
+      dispatchEvent: () => true,
+    });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('keeps the brand and model of the items that the URL names', () => {
+    seed([item('a', 'Television', 'Sony')]);
+    hydrateJourneyFromSearch({ items: 'television' });
+    expect(items()).toEqual([item('a', 'Television', 'Sony')]);
+  });
+
+  it('gives items of one type their own details, in order', () => {
+    seed([item('a', 'Television', 'Sony'), item('b', 'Television', 'LG')]);
+    hydrateJourneyFromSearch({ items: 'television,shoes,television' });
+    expect(items().map((entry: { type: string; brand: string }) => [entry.type, entry.brand])).toEqual([
+      ['Television', 'Sony'],
+      ['Shoes', ''],
+      ['Television', 'LG'],
+    ]);
+  });
+
+  it('drops the stored items that the URL does not name', () => {
+    seed([item('a', 'Television', 'Sony'), item('b', 'Tool', 'Acme')]);
+    hydrateJourneyFromSearch({ items: 'tools' });
+    expect(items()).toEqual([item('b', 'Tool', 'Acme')]);
+  });
+});
+
+describe('saveSharedSearch', () => {
+  const stored = JSON.stringify(completeJourney);
+  const rejectWrites = () =>
+    vi.stubGlobal('window', {
+      sessionStorage: {
+        getItem: () => stored,
+        setItem: () => {
+          throw new DOMException('full', 'QuotaExceededError');
+        },
+      },
+      dispatchEvent: () => true,
+    });
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('reports a rejected write of another journey', () => {
+    rejectWrites();
+    expect(saveSharedSearch({ goal: 'reuse' })).toBe(false);
+  });
+
+  it('accepts a link that needs no write', () => {
+    rejectWrites();
+    expect(saveSharedSearch({ goal: 'repair' })).toBe(true);
+    expect(saveSharedSearch({})).toBe(true);
+  });
+});
+
+describe('sharedResultsSearch', () => {
+  it('gives the journey parameters to a bare address with a complete journey', () => {
+    expect(sharedResultsSearch(parseDecisionSearchParams({}), completeJourney)).toEqual(
+      searchParamsFromJourney(completeJourney),
+    );
+  });
+
+  it('keeps an address that holds a parameter', () => {
+    const search = parseDecisionSearchParams({ goal: 'reuse' });
+    expect(sharedResultsSearch(search, completeJourney)).toBeUndefined();
+  });
+
+  it('keeps a bare address with an incomplete journey', () => {
+    const search = parseDecisionSearchParams({});
+    expect(sharedResultsSearch(search, { ...completeJourney, priority: undefined })).toBeUndefined();
   });
 });

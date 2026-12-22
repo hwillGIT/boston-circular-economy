@@ -4,27 +4,36 @@
  * The page sends a visitor with an incomplete journey to the first incomplete step. Otherwise it
  * loads the options for the journey goal and lists them. The map view shows the same list on a map.
  *
+ * The URL holds the journey, so a shared link opens the same list. Each valid URL value replaces the
+ * stored value before the page renders. A bare `/results` visit with a complete journey redirects to
+ * the address that holds it. When the browser rejects the write of a link's values, the page shows a
+ * message and no list. A new journey starts a new list, with its own loading and error state.
+ *
  * Storage: when a visitor opens a provider, the page writes
  * `results-shown-count` and `results-scroll-y` to `sessionStorage`. The next
  * mount of the page reads the count back and removes it. The page passes
  * `results-scroll-y` to `DecisionLayout` as `restoreScrollKey`.
  */
-import { createFileRoute, useNavigate } from '@tanstack/react-router';
+import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   adaptRepairOptions,
   DecisionEmptyState,
   DecisionLayout,
   firstIncompleteRoute,
+  getJourneyState,
   goalPresentation,
   itemCategory,
   optionFacts,
+  parseDecisionSearchParams,
   resultQueriesForGoal,
   ResultCards,
   resultSummaryLine,
   RecycleCoverage,
   ReuseCoverage,
   reuseActivitySentence,
+  saveSharedSearch,
+  sharedResultsSearch,
   useJourneyState,
   type CostGroup,
   type RepairOption,
@@ -36,7 +45,45 @@ import ViewSwitch, { type ResultsView } from '../components/ViewSwitch';
 import { COST_GROUP_WORDS, MARKER_COLORS, MARKER_LABELS } from '../lib/types';
 import { getLocations } from '../lib/api';
 
-export const Route = createFileRoute('/results')({ component: ResultsPage });
+export const Route = createFileRoute('/results')({
+  validateSearch: (search) => parseDecisionSearchParams(search),
+  beforeLoad: ({ search }) => {
+    // The router keeps the context of an earlier load when this function returns nothing, so each
+    // return sets `linkNotSaved`.
+    if (!saveSharedSearch(search)) return { linkNotSaved: true };
+    const shared = sharedResultsSearch(search, getJourneyState());
+    if (shared) throw redirect({ to: '/results', search: shared, replace: true });
+    return { linkNotSaved: false };
+  },
+  component: ResultsRoute,
+});
+
+function ResultsRoute() {
+  const navigate = useNavigate();
+  const journey = useJourneyState();
+  const { linkNotSaved } = Route.useRouteContext();
+
+  // The stored journey differs from the link, so a list from it would answer another search.
+  if (linkNotSaved) {
+    return (
+      <DecisionLayout onBack={() => void navigate({ to: '/' })} backLabel="Back to start">
+        <DecisionEmptyState
+          title="This link did not open"
+          actionLabel="Try again"
+          onAction={() => window.location.reload()}
+        >
+          <p>
+            This browser did not save the answers in the link, so this page shows no list. Free some
+            browser storage, or allow storage for this site, then try again.
+          </p>
+        </DecisionEmptyState>
+      </DecisionLayout>
+    );
+  }
+
+  // Back and Forward keep this route mounted. The key gives each journey its own list state.
+  return <ResultsPage key={JSON.stringify(journey)} />;
+}
 
 type CostFilter = 'all' | CostGroup;
 type Chip = 'all' | 'free' | 'paid';
