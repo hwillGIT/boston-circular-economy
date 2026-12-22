@@ -12,11 +12,8 @@ import {
   DecisionLayout,
   parseSearchParams,
   searchContext,
-  searchParamsFromJourney,
-  useJourneyState,
   type SearchParams,
 } from '../decision';
-import { providerContext } from '../decision/providerDetail';
 import { getLocation } from '../lib/api';
 import { readRegistration, type SavedRegistration } from '../lib/registrationStore';
 
@@ -139,15 +136,14 @@ type LoadState =
  *    held in memory stays.
  * 5. The render picks one view in this order: invalid ids, `loading`, `not-found`, `load-error`,
  *    then the registration record.
- * 6. `providerContext` picks the last actions of the record view: Back to results goes to the
- *    `/search` list or to `/results`. A registration from a listing alone gets Back to start.
+ * 6. The context in the record picks the last actions of the record view: Back to results goes to
+ *    the `/search` list or to `/results`. A registration from a listing alone gets Back to start.
  *
  * The page words a registration as a request that the provider confirms by phone.
  */
 function ConfirmationPage() {
   const navigate = useNavigate();
   const search = Route.useSearch();
-  const journey = useJourneyState();
   const check = checkConfirmationParams(search);
   const [state, setState] = useState<LoadState>({ status: 'loading' });
   // Try again raises the count, which runs the effect again.
@@ -185,9 +181,6 @@ function ConfirmationPage() {
 
   // Holds the `/search` params, or `{}` for a visitor who came another way.
   const link = searchContext(search);
-  // Names where the registration came from: a search link, the journey, or the listing alone.
-  const { kind } = providerContext(search, journey);
-
   // Back target: the provider page for valid ids, the first decision step otherwise.
   const backToProvider = () =>
     check.valid
@@ -319,6 +312,8 @@ function ConfirmationPage() {
   // View 5: the found registration. `View repair form` carries the registration id, the provider
   // id, and the `/search` params to `/repair-form`.
   const { registration, providerName, providerPhone } = state;
+  // Names where the registration came from: a search link, a journey, or the listing alone.
+  const { context } = registration;
 
   return (
     <DecisionLayout
@@ -389,14 +384,14 @@ function ConfirmationPage() {
         </button>
       </div>
       <div className="decision-actions">
-        {kind !== 'listing' && (
+        {context.kind !== 'listing' && (
           <button
             className="decision-button decision-button--secondary"
             type="button"
             onClick={() =>
-              void (kind === 'search'
-                ? navigate({ to: '/search', search: link })
-                : navigate({ to: '/results', search: searchParamsFromJourney(journey) }))
+              void (context.kind === 'search'
+                ? navigate({ to: '/search', search: context.link })
+                : navigate({ to: '/results', search: context.results }))
             }
           >
             Back to results
@@ -408,7 +403,7 @@ function ConfirmationPage() {
           type="button"
           onClick={() => void navigate({ to: '/' })}
         >
-          {kind === 'listing' ? 'Back to start' : 'Start over'}
+          {context.kind === 'listing' ? 'Back to start' : 'Start over'}
         </button>
       </div>
     </DecisionLayout>

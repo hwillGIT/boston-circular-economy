@@ -253,9 +253,10 @@ function yearOptions(): string[] {
  * Renders the three form steps and the final note.
  *
  * @remarks
- * 1. The page reads the search params, runs {@link checkRepairFormParams}, and reads the journey.
- *    When `providerContext` gives `journey`, the first journey item gives the starting `item`,
- *    `brand`, and `model`. Otherwise the three fields start empty.
+ * 1. The page reads the search params and runs {@link checkRepairFormParams}. With a registration
+ *    id, the record from `readRegistration` gives the starting `item`, `brand`, and `model`: the
+ *    item of a `journey` context. Without a registration id, the first item of the stored journey
+ *    gives them when `providerContext` gives `journey`. Otherwise the three fields start empty.
  * 2. For valid ids, an effect calls `getLocation(locationId)`.
  * 3. With a registration id, the effect then reads the record with `readRegistration`.
  * 4. {@link splitRegistrationName} and {@link splitRegistrationContact} fill the first name,
@@ -276,16 +277,24 @@ function RepairFormPage() {
   const search = Route.useSearch();
   const check = checkRepairFormParams(search);
   const journey = useJourneyState();
-  // A journey that led to this registration describes the item. Any other journey is unrelated.
-  const firstItem =
-    providerContext(search, journey).kind === 'journey' ? journey.items[0] : undefined;
+  // The record holds the item of its own journey. A later journey describes another item, so a URL
+  // that names a registration reads the record alone.
+  const startingItem = () => {
+    if (!check.valid || check.params.registrationId === undefined) {
+      return providerContext(search, journey).kind === 'journey' ? journey.items[0] : undefined;
+    }
+    const { registrationId, locationId } = check.params;
+    const context = readRegistration(registrationId, locationId)?.context;
+    return context?.kind === 'journey' ? context.item : undefined;
+  };
+  const firstItem = startingItem();
 
   const [state, setState] = useState<LoadState>({ status: 'loading' });
   const [step, setStep] = useState<FormStep>(1);
   // Try again raises the count, which runs the load effect again.
   const [attempt, setAttempt] = useState(0);
 
-  // Step 1, Your item. The journey supplies `item`, `brand`, and `model`.
+  // Step 1, Your item. `firstItem` supplies `item`, `brand`, and `model`.
   const [item, setItem] = useState(firstItem?.type ?? '');
   const [problem, setProblem] = useState('');
   const [tried, setTried] = useState<'' | 'yes' | 'no'>('');

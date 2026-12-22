@@ -10,6 +10,8 @@ import { useState, type FormEvent } from 'react';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { createRegistration } from '../lib/api';
 import { saveRegistration } from '../lib/registrationStore';
+import { useJourneyState } from './journeyState';
+import { registrationContext } from './providerDetail';
 import { searchContext } from './searchParams';
 import './decision.css';
 
@@ -126,9 +128,10 @@ export interface RegistrationFormProps {
  * 5. Call `createRegistration`, defined in `lib/api/registrations.ts` and re-exported by `lib/api`.
  *    It sends one `POST` to `${API_BASE}/registrations` with `location_id`, the trimmed `name`, and
  *    the trimmed `contact`.
- * 6. On success, save the name and contact for this tab with `saveRegistration`. Then navigate to
- *    `/confirmation` with the new registration `id` as `registration`, `locationId` as `location`,
- *    and the params of a `/search` link. The confirmation page reads the saved record.
+ * 6. On success, save the name, contact, and `registrationContext` for this tab with
+ *    `saveRegistration`. Then navigate to `/confirmation` with the new registration `id` as
+ *    `registration`, `locationId` as `location`, and the params of a `/search` link. The
+ *    confirmation page reads the saved record.
  * 7. On any throw in steps 5 and 6, show one fixed sentence. The cause is dropped, and the typed
  *    values stay in the fields for another try.
  * 8. Clear the sending flag. The step runs after success too.
@@ -145,6 +148,7 @@ export function RegistrationForm({ locationId, providerName }: RegistrationFormP
   const navigate = useNavigate();
   // Holds the params of a `/search` link from the provider page URL, for step 6.
   const link = searchContext(useSearch({ strict: false }));
+  const journey = useJourneyState();
   // The two typed values start empty. The field messages and the request message are separate state,
   // because a new submit replaces both.
   const [name, setName] = useState('');
@@ -171,13 +175,14 @@ export function RegistrationForm({ locationId, providerName }: RegistrationFormP
         name: name.trim(),
         contact: contact.trim(),
       });
-      // Step 6: the tab keeps the name and contact for the confirmation page, and the URL carries
-      // the response id, the provider id, and the `/search` params.
+      // Step 6: the tab keeps the record for the follow-up pages, and the URL carries the response
+      // id, the provider id, and the `/search` params.
       saveRegistration({
         id: registration.id,
         locationId,
         name: name.trim(),
         contact: contact.trim(),
+        context: registrationContext(link, journey),
       });
       void navigate({
         to: '/confirmation',

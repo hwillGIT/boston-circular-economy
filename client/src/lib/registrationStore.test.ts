@@ -9,7 +9,17 @@ async function loadPage() {
   ({ readRegistration, saveRegistration } = await import('./registrationStore'));
 }
 
-const record = { id: 2, locationId: 1, name: 'Sample Visitor', contact: '617-555-0100' };
+const record = {
+  id: 2,
+  locationId: 1,
+  name: 'Sample Visitor',
+  contact: '617-555-0100',
+  context: {
+    kind: 'journey' as const,
+    results: { goal: 'repair', items: 'electronics' },
+    item: { type: 'Computer or phone', brand: 'Sony', model: 'X1' },
+  },
+};
 const stored = new Map<string, string>();
 
 beforeEach(async () => {
@@ -49,6 +59,31 @@ describe('registrationStore', () => {
     expect(readRegistration(2, 1)).toBeUndefined();
     for (const key of stored.keys()) stored.set(key, 'not json');
     expect(readRegistration(2, 1)).toBeUndefined();
+  });
+
+  it('reads back a search context after a reload', async () => {
+    const context = { kind: 'search' as const, link: { zipcode: '02124', radius: 5 } };
+    saveRegistration({ ...record, context });
+    await loadPage();
+    expect(readRegistration(2, 1)?.context).toEqual(context);
+  });
+
+  it('reads a missing or damaged context as the listing alone', async () => {
+    saveRegistration(record);
+    await loadPage();
+    const [key] = stored.keys();
+    const damaged = [
+      undefined,
+      null,
+      { kind: 'other' },
+      { kind: 'search' },
+      { kind: 'journey', results: null },
+      { kind: 'journey', results: {}, item: { type: 1 } },
+    ];
+    for (const context of damaged) {
+      stored.set(key, JSON.stringify({ ...record, context }));
+      expect(readRegistration(2, 1)).toEqual({ ...record, context: { kind: 'listing' } });
+    }
   });
 
   it('reads back the record of a failed write until the page reloads', async () => {
