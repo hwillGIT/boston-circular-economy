@@ -32,11 +32,8 @@ const STREAK_KEY = 'bce_eco_streak';
  *   `2026-W2`. A week starts on Monday at 00:00 UTC, whatever the time zone of
  *   the device. Early January and late December can belong to the neighbour
  *   year: `2027-01-01` is in `2026-W53`.
- * @remarks It follows ISO 8601 week numbering, with one fault. The fault
- *   depends on the year of the Thursday of the week. If that year starts on a
- *   Friday (UTC), the number is one too high at any time after 00:00:00.000
- *   UTC. Those years include 2021 and 2027. In them `W1` appears only at
- *   exactly 00:00:00.000 UTC, and the last week of a 52-week year reads `W53`.
+ * @remarks It follows ISO 8601 week numbering. The time of day is dropped first, so each instant of
+ *   a UTC day gives the same label.
  *
  *   Clock cases: `YYYY` is the UTC year as a plain number, with a `-` sign when
  *   negative: `999-W24`, `-1-W25`, `10000-W24`. A valid `Date` runs from
@@ -54,8 +51,6 @@ const STREAK_KEY = 'bce_eco_streak';
  * // Clock set to 2026-01-05T12:00:00Z
  * getCurrentWeek(); // '2026-W2'
  * // Clock set to 2027-01-04T12:00:00Z (ISO 8601 week 1 of 2027)
- * getCurrentWeek(); // '2027-W2'
- * // Clock set to 2027-01-04T00:00:00.000Z
  * getCurrentWeek(); // '2027-W1'
  * // Clock set to -271821-04-20T00:00:00.000Z
  * getCurrentWeek(); // '-271821-WNaN'
@@ -68,6 +63,8 @@ const STREAK_KEY = 'bce_eco_streak';
  */
 export function getCurrentWeek(): string {
   const d = new Date();
+  // The count below is in whole days. A time of day would round it up into the next week.
+  d.setUTCHours(0, 0, 0, 0);
   d.setUTCDate(d.getUTCDate() + 4 - (d.getUTCDay() || 7));
   const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
   const weekNo = Math.ceil(((d.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
