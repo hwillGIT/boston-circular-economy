@@ -16,6 +16,7 @@ import {
   useJourneyState,
   type SearchParams,
 } from '../decision';
+import { providerContext } from '../decision/providerDetail';
 import { getLocation } from '../lib/api';
 import { readRegistration } from '../lib/registrationStore';
 
@@ -253,12 +254,14 @@ function yearOptions(): string[] {
  *
  * @remarks
  * 1. The page reads the search params, runs {@link checkRepairFormParams}, and reads the journey.
- *    The first journey item gives the starting `item`, `brand`, and `model`.
+ *    When `providerContext` gives `journey`, the first journey item gives the starting `item`,
+ *    `brand`, and `model`. Otherwise the three fields start empty.
  * 2. For valid ids, an effect calls `getLocation(locationId)`.
  * 3. With a registration id, the effect then reads the record with `readRegistration`.
  * 4. {@link splitRegistrationName} and {@link splitRegistrationContact} fill the first name,
  *    last name, email, and phone from that record.
- * 5. The state becomes `ready`. A rejection of `getLocation` sets `load-error`.
+ * 5. The state becomes `ready`. A rejection of `getLocation` sets `load-error`, and Try again
+ *    repeats steps 2 to 5 in the same page.
  * 6. Step 1 needs a non-blank item and problem. Step 2 needs a first name, a last name, and an
  *    email. Each `Next` button stays disabled until its step is ready.
  * 7. Step 3 needs the waiver box ticked. Submit with the box clear sets the error and moves focus
@@ -273,10 +276,14 @@ function RepairFormPage() {
   const search = Route.useSearch();
   const check = checkRepairFormParams(search);
   const journey = useJourneyState();
-  const firstItem = journey.items[0];
+  // A journey that led to this registration describes the item. Any other journey is unrelated.
+  const firstItem =
+    providerContext(search, journey).kind === 'journey' ? journey.items[0] : undefined;
 
   const [state, setState] = useState<LoadState>({ status: 'loading' });
   const [step, setStep] = useState<FormStep>(1);
+  // Try again raises the count, which runs the load effect again.
+  const [attempt, setAttempt] = useState(0);
 
   // Step 1, Your item. The journey supplies `item`, `brand`, and `model`.
   const [item, setItem] = useState(firstItem?.type ?? '');
@@ -302,7 +309,8 @@ function RepairFormPage() {
   const [copied, setCopied] = useState(false);
 
   // Load sequence: the provider first, then the registration when the URL names one. The
-  // cancelled flag drops the result of a request that finished after the ids changed.
+  // cancelled flag drops the result of a request that finished after the ids changed. A new attempt
+  // count runs the sequence again.
   useEffect(() => {
     if (!check.valid) return;
     const { registrationId, locationId } = check.params;
@@ -333,7 +341,7 @@ function RepairFormPage() {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [JSON.stringify(search)]);
+  }, [JSON.stringify(search), attempt]);
 
   // Returns to `/confirmation` with the same ids and `/search` params, or to the first decision step
   // when the ids are invalid. Step 1, the loading and load-error views, `Cancel`, and the `note` step use it.
@@ -445,7 +453,7 @@ function RepairFormPage() {
     );
   }
 
-  // Views 2 and 3: the loading notice, then the load-error notice with a reload action.
+  // Views 2 and 3: the loading notice, then the load-error notice with a retry action.
   if (state.status === 'loading') {
     return (
       <DecisionLayout
@@ -474,7 +482,10 @@ function RepairFormPage() {
         <DecisionEmptyState
           title="The repair form did not load"
           actionLabel="Try again"
-          onAction={() => window.location.reload()}
+          onAction={() => {
+            setState({ status: 'loading' });
+            setAttempt((count) => count + 1);
+          }}
         >
           <p>We could not load the provider right now. Your answers are not lost.</p>
           <div className="decision-actions decision-actions--centered">

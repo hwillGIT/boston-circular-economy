@@ -12,8 +12,11 @@ import {
   DecisionLayout,
   parseSearchParams,
   searchContext,
+  searchParamsFromJourney,
+  useJourneyState,
   type SearchParams,
 } from '../decision';
+import { providerContext } from '../decision/providerDetail';
 import { getLocation } from '../lib/api';
 import { readRegistration, type SavedRegistration } from '../lib/registrationStore';
 
@@ -132,19 +135,26 @@ type LoadState =
  * 3. A record triggers `getLocation(locationId)`, and the state becomes `found` with the provider
  *    name and phone.
  * 4. A rejection sets `load-error`. A flag set at effect cleanup drops the result of a request that
- *    finished after the ids changed.
+ *    finished after the ids changed. Try again repeats steps 2 and 3 in the same page, so a record
+ *    held in memory stays.
  * 5. The render picks one view in this order: invalid ids, `loading`, `not-found`, `load-error`,
  *    then the registration record.
+ * 6. `providerContext` picks the last actions of the record view: Back to results goes to the
+ *    `/search` list or to `/results`. A registration from a listing alone gets Back to start.
  *
  * The page words a registration as a request that the provider confirms by phone.
  */
 function ConfirmationPage() {
   const navigate = useNavigate();
   const search = Route.useSearch();
+  const journey = useJourneyState();
   const check = checkConfirmationParams(search);
   const [state, setState] = useState<LoadState>({ status: 'loading' });
+  // Try again raises the count, which runs the effect again.
+  const [attempt, setAttempt] = useState(0);
 
-  // Steps 2 to 4 of the component contract. The effect depends on the serialized search params.
+  // Steps 2 to 4 of the component contract. The effect depends on the serialized search params and
+  // the attempt count.
   useEffect(() => {
     if (!check.valid) return;
     const { registrationId, locationId } = check.params;
@@ -171,10 +181,12 @@ function ConfirmationPage() {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [JSON.stringify(search)]);
+  }, [JSON.stringify(search), attempt]);
 
   // Holds the `/search` params, or `{}` for a visitor who came another way.
   const link = searchContext(search);
+  // Names where the registration came from: a search link, the journey, or the listing alone.
+  const { kind } = providerContext(search, journey);
 
   // Back target: the provider page for valid ids, the first decision step otherwise.
   const backToProvider = () =>
@@ -228,7 +240,7 @@ function ConfirmationPage() {
   }
 
   // Views 2 to 4: the load state decides between the loading notice, the not-found notice, and
-  // the load-error notice with a reload action.
+  // the load-error notice with a retry action.
   if (state.status === 'loading') {
     return (
       <DecisionLayout
@@ -288,7 +300,10 @@ function ConfirmationPage() {
         <DecisionEmptyState
           title="The confirmation did not load"
           actionLabel="Try again"
-          onAction={() => window.location.reload()}
+          onAction={() => {
+            setState({ status: 'loading' });
+            setAttempt((count) => count + 1);
+          }}
         >
           <p>We could not load the registration right now. Your request is still recorded.</p>
           <div className="decision-actions decision-actions--centered">
@@ -374,24 +389,26 @@ function ConfirmationPage() {
         </button>
       </div>
       <div className="decision-actions">
-        <button
-          className="decision-button decision-button--secondary"
-          type="button"
-          onClick={() =>
-            // A `/search` visitor returns to that list, and every other visitor to `/results`.
-            void (link.zipcode === undefined
-              ? navigate({ to: '/results' })
-              : navigate({ to: '/search', search: link }))
-          }
-        >
-          Back to results
-        </button>
+        {kind !== 'listing' && (
+          <button
+            className="decision-button decision-button--secondary"
+            type="button"
+            onClick={() =>
+              void (kind === 'search'
+                ? navigate({ to: '/search', search: link })
+                : navigate({ to: '/results', search: searchParamsFromJourney(journey) }))
+            }
+          >
+            Back to results
+          </button>
+        )}
+        {/* A listing alone has no result list, so one button leads to the start. */}
         <button
           className="decision-button decision-button--secondary"
           type="button"
           onClick={() => void navigate({ to: '/' })}
         >
-          Start over
+          {kind === 'listing' ? 'Back to start' : 'Start over'}
         </button>
       </div>
     </DecisionLayout>

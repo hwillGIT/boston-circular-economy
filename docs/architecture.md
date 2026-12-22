@@ -82,6 +82,8 @@ The decision journey runs in this order:
 
 `/search` opens from a link that carries its four search parameters. After a registration from such a link, `/confirmation` and `/repair-form` keep those parameters, and the back actions return to that search.
 
+The journey fills the item fields of `/repair-form` when the journey is the context of the provider page. After a registration from a provider page with no search link and no complete journey, `/confirmation` offers Back to start in place of Back to results.
+
 `/options/$optionId` shows one provider. A `/search` link filters it by the search params, and a complete journey filters it by the journey. With neither, the page shows the provider with no item filter. [`providerDetail.ts`](../client/src/decision/providerDetail.ts) states the rule.
 
 The `/decide` routes form a second entry path. `/decide` shows the goal step and continues to `/decide/service-type`.
