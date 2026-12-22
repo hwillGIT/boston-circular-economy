@@ -81,10 +81,6 @@ The decision journey runs in this order:
 
 The `/decide` routes form a second entry path. `/decide` shows the goal step and continues to `/decide/service-type`.
 
-`routeTree.gen.ts` can differ from the route files. `pages/search.tsx` declares `/search` and `pages/search/index.tsx` declares `/search/`. The committed tree registers only `/search/`. Running `npm test` regenerates the tree, and the new tree adds `/search` as a parent route. Discard that change unless you add or remove a route.
-
-With the committed tree, `npx tsc -b` in `client/` reports two errors in `pages/search.tsx`. They clear after the tree regenerates.
-
 ## How does the map render?
 
 A page renders [`MapView`](../client/src/components/MapView.tsx). `MapView` calls the `MapFacade` module, and the facade holds one provider at a time.
