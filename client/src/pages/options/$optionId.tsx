@@ -1,28 +1,32 @@
 /**
  * Renders the provider detail page at `/options/$optionId`.
  *
- * The route param names one provider as `location-<number>`. The page loads that provider, adapts it
- * with the stored journey, and shows its cost, distance, timing, source, and contact actions. A
- * sticky bar carries the one primary contact action.
+ * The route param names one provider as `location-<number>`. A `/search` link adds the four search
+ * params. The page loads that provider and shows its cost, distance, timing, source, and contact
+ * actions. A sticky bar carries the one primary contact action.
  */
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import {
-  adaptRepairOptions,
   DecisionEmptyState,
   DecisionLayout,
-  firstIncompleteRoute,
   goalPresentation,
   OptionDetail,
+  parseSearchParams,
   RegistrationForm,
+  serviceTypeLabel,
   StickyActionBar,
   useJourneyState,
   type RepairOption,
 } from '../../decision';
+import { adaptProvider, providerContext } from '../../decision/providerDetail';
 import { getLocation } from '../../lib/api';
 
 /** Registers the route for `/options/$optionId`. Its component is {@link OptionPage}. */
-export const Route = createFileRoute('/options/$optionId')({ component: OptionPage });
+export const Route = createFileRoute('/options/$optionId')({
+  validateSearch: (search) => parseSearchParams(search),
+  component: OptionPage,
+});
 
 /**
  * Renders the provider detail, or the notice for an invalid link, loading, or a missing option.
@@ -30,43 +34,44 @@ export const Route = createFileRoute('/options/$optionId')({ component: OptionPa
  * @remarks
  * 1. The page reads `optionId` from the route params. The pattern `^location-(\d+)$` gives the
  *    numeric `locationId`. Any other text gives `null`.
- * 2. An effect checks the journey with `firstIncompleteRoute`. An incomplete journey navigates to
- *    that step with `replace`, and the effect ends.
- * 3. Otherwise, for a numeric id, the effect calls `getLocation(locationId)` and adapts the row
- *    with `adaptRepairOptions([location], journey)`. A result sets `option`. An empty result sets
- *    an error that names a listing which no longer matches the selected items.
+ * 2. `providerContext` picks the context: the search params, the complete journey, or the listing
+ *    alone.
+ * 3. For a numeric id, an effect calls `getLocation(locationId)` and adapts the row with
+ *    `adaptProvider`. A result sets `option`. An empty result sets an error: for a journey, that the
+ *    listing no longer matches the selected items, else that it has no matching service.
  * 4. A rejection sets a load-failure error. The flag `cancelled` drops a result that arrived
  *    after the dependencies changed.
  * 5. The render picks one view in this order: invalid id, loading, missing option or error, then
- *    the detail. Each notice view returns to `/results`.
+ *    the detail. Each view goes back to the source of the context: `/search` with the same params,
+ *    `/results` for a journey, or `/` for a listing alone.
  */
 function OptionPage() {
   const { optionId } = Route.useParams();
+  const search = Route.useSearch();
+  const { zipcode, radius, category, 'service-type': serviceType } = search;
   const navigate = useNavigate();
   const journey = useJourneyState();
   const [option, setOption] = useState<RepairOption | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const presentation = goalPresentation(journey.goal);
+  const context = providerContext(search, journey);
   const optionMatch = /^location-(\d+)$/.exec(optionId);
   const locationId = optionMatch ? Number(optionMatch[1]) : null;
 
   useEffect(() => {
-    const incompleteRoute = firstIncompleteRoute(journey);
-    if (incompleteRoute) {
-      void navigate({ to: incompleteRoute, replace: true });
-      return;
-    }
-
     if (locationId === null) return;
 
     let cancelled = false;
     getLocation(locationId)
       .then((location) => {
         if (cancelled) return;
-        const adapted = adaptRepairOptions([location], journey)[0];
+        const linkSearch = { zipcode, radius, category, 'service-type': serviceType };
+        const linkContext = providerContext(linkSearch, journey);
+        const adapted = adaptProvider(location, linkContext, journey);
         if (adapted) setOption(adapted);
-        else setError('This listing no longer matches the selected items.');
+        else if (linkContext.kind === 'journey')
+          setError('This listing no longer matches the selected items.');
+        else setError('This listing has no matching service.');
       })
       .catch(() => {
         if (!cancelled) setError('This preview listing could not be loaded.');
@@ -77,15 +82,21 @@ function OptionPage() {
     return () => {
       cancelled = true;
     };
-  }, [journey, locationId, navigate]);
+  }, [journey, locationId, zipcode, radius, category, serviceType]);
+
+  const goBack = () => {
+    if (context.kind === 'search') void navigate({ to: '/search', search });
+    else void navigate({ to: context.kind === 'journey' ? '/results' : '/' });
+  };
+  const destination = context.kind === 'listing' ? 'start' : 'results';
 
   if (locationId === null) {
     return (
-      <DecisionLayout onBack={() => void navigate({ to: '/results' })}>
+      <DecisionLayout onBack={goBack}>
         <DecisionEmptyState
           title="Option details are unavailable"
-          actionLabel="Return to results"
-          onAction={() => void navigate({ to: '/results' })}
+          actionLabel={`Return to ${destination}`}
+          onAction={goBack}
         >
           <p>This option link is not valid.</p>
         </DecisionEmptyState>
@@ -95,7 +106,7 @@ function OptionPage() {
 
   if (loading) {
     return (
-      <DecisionLayout onBack={() => void navigate({ to: '/results' })}>
+      <DecisionLayout onBack={goBack}>
         <div className="decision-loading" role="status">
           Loading provider details…
         </div>
@@ -105,11 +116,11 @@ function OptionPage() {
 
   if (!option || error) {
     return (
-      <DecisionLayout onBack={() => void navigate({ to: '/results' })}>
+      <DecisionLayout onBack={goBack}>
         <DecisionEmptyState
           title="Option details are unavailable"
-          actionLabel="Return to results"
-          onAction={() => void navigate({ to: '/results' })}
+          actionLabel={`Return to ${destination}`}
+          onAction={goBack}
         >
           <p>{error || 'We could not find this option.'}</p>
         </DecisionEmptyState>
@@ -134,11 +145,16 @@ function OptionPage() {
       ? { href: option.website, label: 'Visit website', external: true }
       : { href: directionsHref, label: 'Get directions', external: true };
 
+  const optionNoun =
+    context.kind === 'search'
+      ? serviceTypeLabel(context.params.serviceType)
+      : goalPresentation(journey.goal).optionNoun;
+
   return (
     <DecisionLayout
       mainClassName="decision-main--wide decision-main--has-bar"
-      onBack={() => void navigate({ to: '/results' })}
-      backLabel="Back to results"
+      onBack={goBack}
+      backLabel={`Back to ${destination}`}
     >
       <div className="preview-notice" role="note">
         <strong>Preview listing:</strong> Contact the provider to verify every detail before making
@@ -190,7 +206,7 @@ function OptionPage() {
           {!option.phone && !option.website && (
             <p className="detail-unknown">
               Phone and website are not included in this preview listing. Use directions to identify
-              the location, or return to the results for another option.
+              the location.
             </p>
           )}
         </section>
@@ -205,16 +221,17 @@ function OptionPage() {
         <section aria-labelledby="alternatives-detail-heading">
           <h2 id="alternatives-detail-heading">If this option cannot help</h2>
           <p>
-            Return to the results for another {presentation.optionNoun} provider or choose a
-            different goal. Repair, reuse, other circular choices, and responsible recycling remain
-            available.
+            {context.kind === 'listing'
+              ? 'Choose a goal to compare providers. '
+              : `Return to the results for another ${optionNoun} provider or choose a different goal. `}
+            Repair, reuse, other circular choices, and responsible recycling remain available.
           </p>
           <button
             className="decision-text-button"
             type="button"
             onClick={() => void navigate({ to: '/decision/goal' })}
           >
-            Choose a different goal
+            {context.kind === 'listing' ? 'Choose a goal' : 'Choose a different goal'}
           </button>
         </section>
       </OptionDetail>

@@ -38,7 +38,8 @@ export interface DecisionEmptyStateProps {
  *    `button` and takes `onAction` as its click handler.
  *
  * @example
- * // Values of the invalid option link panel in `pages/options/$optionId.tsx`.
+ * // Values of the invalid option link panel in `pages/options/$optionId.tsx`, with a complete
+ * // journey.
  * <DecisionEmptyState
  *   title="Option details are unavailable"
  *   actionLabel="Return to results"
