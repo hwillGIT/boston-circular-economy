@@ -18,7 +18,19 @@ else
   bad "preflight stops with a fix when the source is absent (exit $status)"
 fi
 
-# Each COPY source is in the tree, or the preflight names it.
+# The line that the preflight prints for a COPY source that the prototype
+# supplies. The repository tracks some of these paths, so presence is no guard.
+guard_for() {
+  case "$1" in
+    client | client/*) echo '^  client/' ;;
+    server/*) echo '^  server/' ;;
+    package.json) echo ' in package\.json$' ;;
+    package-lock.json) echo ' in package-lock\.json$' ;;
+    dev.db) echo '^  dev\.db$' ;;
+  esac
+}
+
+# Each prototype COPY source is guarded, and each other source is in the tree.
 while read -r -a words; do
   from=""
   sources=()
@@ -37,12 +49,17 @@ while read -r -a words; do
   esac
   for source in "${sources[@]}"; do
     path="${source#/src/}"
-    if [ -e "$root/$path" ]; then
+    guard="$(guard_for "$path")"
+    if [ -n "$guard" ]; then
+      if [ "$from" = "source" ] && grep -q "$guard" <<<"$message"; then
+        ok "COPY --from=source $source is guarded by the preflight"
+      else
+        bad "COPY ${from:+--from=$from }$source is unguarded"
+      fi
+    elif [ -e "$root/$path" ]; then
       ok "COPY ${from:+--from=$from }$source is in the tree"
-    elif [ "$from" = "source" ] && grep -qx "  $path" <<<"$message"; then
-      ok "COPY --from=source $source is absent and the preflight names it"
     else
-      bad "COPY ${from:+--from=$from }$source is absent and unguarded"
+      bad "COPY ${from:+--from=$from }$source is absent"
     fi
   done
 done < <(grep '^COPY ' "$root/Dockerfile")
@@ -55,14 +72,79 @@ fi
 
 # A tree with the source passes.
 staged="$work/staged"
-mkdir -p "$staged/server/src"
-touch "$staged/server/package.json" "$staged/server/src/index.ts" "$staged/dev.db"
+mkdir -p "$staged/server/src" "$staged/client/src/decision"
+touch "$staged/server/package.json" "$staged/server/src/index.ts" "$staged/dev.db" \
+  "$staged/client/package.json"
 echo '{"workspaces":["client","server"]}' >"$staged/package.json"
-if sh "$root/prototype-preflight.sh" "$staged" >/dev/null 2>&1; then
-  ok "preflight passes a staged tree"
-else
-  bad "preflight passes a staged tree"
-fi
+printf '{\n  "packages": {\n    "server": {\n    }\n  }\n}\n' >"$staged/package-lock.json"
+
+# passes <name>: the preflight accepts the tree in $work/case.
+passes() {
+  if sh "$root/prototype-preflight.sh" "$work/case" >/dev/null 2>&1; then
+    ok "preflight passes $1"
+  else
+    bad "preflight passes $1"
+  fi
+}
+# stops <name> <line>: the preflight rejects $work/case and prints that line.
+stops() {
+  local out status
+  out="$(sh "$root/prototype-preflight.sh" "$work/case" 2>&1)"
+  status=$?
+  if [ "$status" -eq 1 ] && grep -qxF "  $2" <<<"$out"; then
+    ok "preflight stops on $1"
+  else
+    bad "preflight stops on $1 (exit $status)"
+  fi
+}
+fresh() {
+  rm -rf "$work/case"
+  cp -R "$staged" "$work/case"
+}
+
+lock='the "server" entry in package-lock.json'
+workspace='the "server" workspace in package.json'
+marker='client/src/decision/ (the prototype client)'
+
+fresh
+passes "a staged tree"
+fresh
+printf '{\n  "workspaces": [\n    "client",\n    "./server"\n  ]\n}\n' >"$work/case/package.json"
+passes 'a "./server" workspace on its own line'
+fresh
+echo '{"workspaces":{"packages":["client","server"]}}' >"$work/case/package.json"
+passes "workspaces in the object form"
+
+# A partly staged tree stops, and names the part.
+fresh
+cp "$root/package-lock.json" "$work/case/package-lock.json"
+stops "the repository's package-lock.json" "$lock"
+fresh
+rm "$work/case/package-lock.json"
+stops "an absent package-lock.json" "$lock"
+fresh
+rm -rf "$work/case/client"
+mkdir "$work/case/client"
+cp -R "$root/client/src" "$root/client/package.json" "$work/case/client/"
+stops "the repository's client/" "$marker"
+fresh
+rm -rf "$work/case/client"
+stops "an absent client/" "client/package.json"
+fresh
+cp "$root/package.json" "$work/case/package.json"
+stops "the repository's package.json" "$workspace"
+fresh
+echo '{"workspaces":["client"],"scripts":{"server":"x"}}' >"$work/case/package.json"
+stops 'a "server" script with no server workspace' "$workspace"
+
+# COPY . . sends the build context to the source stage.
+for pattern in 'prototype-data-backup-*' '**/.venv' '**/__pycache__'; do
+  if grep -qxF "$pattern" "$root/.dockerignore"; then
+    ok ".dockerignore excludes $pattern"
+  else
+    bad ".dockerignore excludes $pattern"
+  fi
+done
 
 # ./prototype start stops before it builds. The docker on PATH only records calls.
 mkdir -p "$work/bin"

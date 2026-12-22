@@ -4,19 +4,31 @@
 #   sh prototype-preflight.sh [folder]    exit 0: ready, exit 1: names missing
 dir="${1:-.}"
 missing=""
-for file in server/package.json server/src/index.ts dev.db; do
-  [ -f "$dir/$file" ] || missing="$missing
-  $file"
+miss() {
+  missing="$missing
+  $1"
+}
+# The repository tracks its own client/, package.json and package-lock.json,
+# so each of the three is tested for a part that only the prototype has.
+for file in server/package.json server/src/index.ts dev.db client/package.json; do
+  [ -f "$dir/$file" ] || miss "$file"
 done
-# npm installs the server packages only when the root lists the server workspace.
-grep -q '"server"' "$dir/package.json" 2>/dev/null || missing="$missing
-  the \"server\" workspace in package.json"
+[ -d "$dir/client/src/decision" ] || miss 'client/src/decision/ (the prototype client)'
+# npm installs the server packages only when "workspaces" lists the server folder.
+tr -d '[:space:]' 2>/dev/null <"$dir/package.json" |
+  grep -Eo '"workspaces":(\{"packages":)?\[[^]]*\]' |
+  grep -Eq '[[,]"(\./)?(server|\*)/?"[],]' ||
+  miss 'the "server" workspace in package.json'
+# npm ci needs a lockfile entry for the server folder.
+grep -Eq '^[[:space:]]*"server":[[:space:]]*\{' "$dir/package-lock.json" 2>/dev/null ||
+  miss 'the "server" entry in package-lock.json'
 
 [ -z "$missing" ] && exit 0
 
 echo "The prototype cannot build: the local prototype source is not in this folder."
 echo "Missing:$missing"
-echo "Fix: copy the prototype's client/, server/, package.json, package-lock.json"
-echo "and dev.db into a separate copy of this folder. Do not commit them."
-echo "Then run ./prototype start again. Steps: docs/docker.md"
+echo "Fix: make a separate copy of this folder. In that copy, delete client/ and"
+echo "server/. Then copy the prototype's client/, server/, package.json,"
+echo "package-lock.json and dev.db into it. Do not commit them."
+echo "Then run ./prototype start in that copy. Steps: docs/docker.md"
 exit 1

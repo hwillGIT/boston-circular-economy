@@ -57,13 +57,15 @@ Check the Docker terms for your case.
 ## Add the prototype source
 
 The image holds the local prototype. The repository does not.
-Make a separate copy of this repository. Copy these into it:
 
-- client/ and server/
-- package.json and package-lock.json
-- dev.db
+1. Make a separate copy of this repository.
+2. In that copy, delete the client/ and server/ folders.
+3. Copy these from the prototype into that copy:
+   - client/ and server/
+   - package.json and package-lock.json
+   - dev.db
+4. Do not commit these files.
 
-Do not commit these files.
 Until they are there, ./prototype start and docker compose up
 stop and name what is missing.
 
