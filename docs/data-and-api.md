@@ -16,7 +16,7 @@ The server defines three routes. The client calls 9 more paths. Only the first t
 | `getNearbyLocations` | `GET /locations/nearby` | None | No |
 | `geocodeZip` | `GET /locations/geocode` | None | No |
 | `submitFeedback` in [`lib/api/feedback.ts`](../client/src/lib/api/feedback.ts) | `POST /feedback` | Same path as the row above, with another body | Body mismatch |
-| `createRegistration`, `listRegistrations` in [`lib/api/registrations.ts`](../client/src/lib/api/registrations.ts) | `POST /registrations`, `GET /registrations` | None | No |
+| `createRegistration` in [`lib/api/registrations.ts`](../client/src/lib/api/registrations.ts) | `POST /registrations` | None | No |
 | `getActivities`, `logActivity`, `deleteActivity`, `getImpactStats` in [`lib/api/activities.ts`](../client/src/lib/api/activities.ts) | `GET /activities`, `POST /activities`, `DELETE /activities/{id}`, `GET /activities/stats` | None | No |
 
 The paths in the lower rows start with `VITE_API_URL`, or `/api/v1` when that variable is unset. The server also defines `GET /api/v1/ping`. `computeImpactStats` is local.

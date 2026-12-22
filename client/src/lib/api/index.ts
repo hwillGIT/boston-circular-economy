@@ -11,8 +11,7 @@
  * 3. `feedback`: `FeedbackKind`, `CreateFeedbackInput`, `FeedbackRecord` and `submitFeedback`.
  * 4. `activities`: `NewActivityInput`, `getActivities`, `logActivity`, `deleteActivity`,
  *    `getImpactStats` and `computeImpactStats`.
- * 5. `registrations`: `Registration`, `CreateRegistrationInput`, `createRegistration` and
- *    `listRegistrations`.
+ * 5. `registrations`: `Registration`, `CreateRegistrationInput` and `createRegistration`.
  *
  * Each exported name is unique across the five modules, so the barrel is one flat namespace.
  */

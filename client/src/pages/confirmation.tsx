@@ -1,14 +1,21 @@
 /**
  * Renders the registration confirmation page at `/confirmation`.
  *
- * The URL carries a registration id and a provider id. The page loads that registration and
- * its provider, then shows the recorded name and contact. The ids live in the URL, so a reload or
- * a shared link opens the same registration.
+ * The URL carries a registration id, a provider id, and the params of a `/search` link. The page
+ * reads that registration from the tab that sent it, loads its provider, and shows the recorded name
+ * and contact. A reload keeps a stored record. A shared link shows no name and no contact.
  */
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
-import { DecisionEmptyState, DecisionLayout } from '../decision';
-import { getLocation, listRegistrations, type Registration } from '../lib/api';
+import {
+  DecisionEmptyState,
+  DecisionLayout,
+  parseSearchParams,
+  searchContext,
+  type SearchParams,
+} from '../decision';
+import { getLocation } from '../lib/api';
+import { readRegistration, type SavedRegistration } from '../lib/registrationStore';
 
 /**
  * Registers the route for `/confirmation`.
@@ -25,9 +32,10 @@ export const Route = createFileRoute('/confirmation')({
  * Holds the search params of `/confirmation`.
  *
  * The router coerces a numeric-looking value to a number, so each id is a `string` or a `number`.
- * `registration` is the registration id. `location` is the provider id.
+ * `registration` is the registration id. `location` is the provider id. The `SearchParams` keys lead
+ * back to a `/search` list.
  */
-export interface ConfirmationSearchParams {
+export interface ConfirmationSearchParams extends SearchParams {
   registration?: string | number;
   location?: string | number;
 }
@@ -37,7 +45,8 @@ export interface ConfirmationSearchParams {
  *
  * @param raw - The search object from the router.
  * @returns A new object with `registration` and `location`. A key holds its value when the value
- *   is a `string` (including `''`) or an integer `number`. Any other value gives `undefined`.
+ *   is a `string` (including `''`) or an integer `number`. Any other value gives `undefined`. The
+ *   four `/search` params join it when `checkSearchParams` accepts them.
  *
  * @example
  * parseConfirmationSearchParams({ registration: '3', location: 24 });
@@ -53,6 +62,7 @@ export function parseConfirmationSearchParams(
       ? value
       : undefined;
   return {
+    ...searchContext(parseSearchParams(raw)),
     registration: asId(raw.registration),
     location: asId(raw.location),
   };
@@ -110,21 +120,24 @@ type LoadState =
   | { status: 'loading' }
   | { status: 'not-found' }
   | { status: 'load-error' }
-  | { status: 'found'; registration: Registration; providerName: string; providerPhone?: string };
+  | { status: 'found'; registration: SavedRegistration; providerName: string; providerPhone?: string };
 
 /**
  * Renders the confirmation for one registration with one provider.
  *
  * @remarks
  * 1. The page reads the search params and runs {@link checkConfirmationParams}.
- * 2. For valid ids, an effect calls `listRegistrations(locationId)` and picks the row whose `id`
- *    equals the registration id. A missing row sets `not-found`.
- * 3. A found row triggers `getLocation(locationId)`, and the state becomes `found` with the
- *    provider name and phone.
- * 4. A rejection of either call sets `load-error`. A flag set at effect cleanup drops the
- *    result of a request that finished after the ids changed.
+ * 2. For valid ids, an effect reads the record with `readRegistration`. A missing record sets
+ *    `not-found`.
+ * 3. A record triggers `getLocation(locationId)`, and the state becomes `found` with the provider
+ *    name and phone.
+ * 4. A rejection sets `load-error`. A flag set at effect cleanup drops the result of a request that
+ *    finished after the ids changed. Try again repeats steps 2 and 3 in the same page, so a record
+ *    held in memory stays.
  * 5. The render picks one view in this order: invalid ids, `loading`, `not-found`, `load-error`,
  *    then the registration record.
+ * 6. The context in the record picks the last actions of the record view: Back to results goes to
+ *    the `/search` list or to `/results`. A registration from a listing alone gets Back to start.
  *
  * The page words a registration as a request that the provider confirms by phone.
  */
@@ -133,28 +146,28 @@ function ConfirmationPage() {
   const search = Route.useSearch();
   const check = checkConfirmationParams(search);
   const [state, setState] = useState<LoadState>({ status: 'loading' });
+  // Try again raises the count, which runs the effect again.
+  const [attempt, setAttempt] = useState(0);
 
-  // Steps 2 to 4 of the component contract. The effect depends on the serialized search params.
+  // Steps 2 to 4 of the component contract. The effect depends on the serialized search params and
+  // the attempt count.
   useEffect(() => {
     if (!check.valid) return;
     const { registrationId, locationId } = check.params;
+    const registration = readRegistration(registrationId, locationId);
+    if (!registration) {
+      setState({ status: 'not-found' });
+      return;
+    }
     let cancelled = false;
-    listRegistrations(locationId)
-      .then((registrations) => {
-        if (cancelled) return null;
-        const registration = registrations.find((row) => row.id === registrationId);
-        if (!registration) {
-          setState({ status: 'not-found' });
-          return null;
-        }
-        return getLocation(locationId).then((location) => {
-          if (cancelled) return;
-          setState({
-            status: 'found',
-            registration,
-            providerName: location.name,
-            providerPhone: location.phone,
-          });
+    getLocation(locationId)
+      .then((location) => {
+        if (cancelled) return;
+        setState({
+          status: 'found',
+          registration,
+          providerName: location.name,
+          providerPhone: location.phone,
         });
       })
       .catch(() => {
@@ -164,14 +177,17 @@ function ConfirmationPage() {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [JSON.stringify(search)]);
+  }, [JSON.stringify(search), attempt]);
 
+  // Holds the `/search` params, or `{}` for a visitor who came another way.
+  const link = searchContext(search);
   // Back target: the provider page for valid ids, the first decision step otherwise.
   const backToProvider = () =>
     check.valid
       ? void navigate({
           to: '/options/$optionId',
           params: { optionId: `location-${check.params.locationId}` },
+          search: link,
         })
       : void navigate({ to: '/decision/goal' });
 
@@ -217,7 +233,7 @@ function ConfirmationPage() {
   }
 
   // Views 2 to 4: the load state decides between the loading notice, the not-found notice, and
-  // the load-error notice with a reload action.
+  // the load-error notice with a retry action.
   if (state.status === 'loading') {
     return (
       <DecisionLayout
@@ -243,10 +259,10 @@ function ConfirmationPage() {
       >
         <p className="decision-kicker">Registration</p>
         <h1 className="decision-title">Registration received</h1>
-        <DecisionEmptyState title="We could not find this registration">
+        <DecisionEmptyState title="We cannot show this registration here">
           <p>
-            No registration with this number is recorded for this provider. The link may be old,
-            or the registration may have been recorded for a different provider.
+            The name and contact of a registration stay in the browser tab that sent it. Open this
+            page in that tab, or contact the provider.
           </p>
           <div className="decision-actions decision-actions--centered">
             <button className="decision-button" type="button" onClick={backToProvider}>
@@ -277,7 +293,10 @@ function ConfirmationPage() {
         <DecisionEmptyState
           title="The confirmation did not load"
           actionLabel="Try again"
-          onAction={() => window.location.reload()}
+          onAction={() => {
+            setState({ status: 'loading' });
+            setAttempt((count) => count + 1);
+          }}
         >
           <p>We could not load the registration right now. Your request is still recorded.</p>
           <div className="decision-actions decision-actions--centered">
@@ -290,9 +309,11 @@ function ConfirmationPage() {
     );
   }
 
-  // View 5: the found registration. `View repair form` carries the registration id and the
-  // provider id to `/repair-form`.
+  // View 5: the found registration. `View repair form` carries the registration id, the provider
+  // id, and the `/search` params to `/repair-form`.
   const { registration, providerName, providerPhone } = state;
+  // Names where the registration came from: a search link, a journey, or the listing alone.
+  const { context } = registration;
 
   return (
     <DecisionLayout
@@ -342,7 +363,11 @@ function ConfirmationPage() {
           onClick={() =>
             void navigate({
               to: '/repair-form',
-              search: { registration: registration.id, location: check.params.locationId },
+              search: {
+                registration: registration.id,
+                location: check.params.locationId,
+                ...link,
+              },
             })
           }
         >
@@ -359,19 +384,26 @@ function ConfirmationPage() {
         </button>
       </div>
       <div className="decision-actions">
-        <button
-          className="decision-button decision-button--secondary"
-          type="button"
-          onClick={() => void navigate({ to: '/results' })}
-        >
-          Back to results
-        </button>
+        {context.kind !== 'listing' && (
+          <button
+            className="decision-button decision-button--secondary"
+            type="button"
+            onClick={() =>
+              void (context.kind === 'search'
+                ? navigate({ to: '/search', search: context.link })
+                : navigate({ to: '/results', search: context.results }))
+            }
+          >
+            Back to results
+          </button>
+        )}
+        {/* A listing alone has no result list, so one button leads to the start. */}
         <button
           className="decision-button decision-button--secondary"
           type="button"
           onClick={() => void navigate({ to: '/' })}
         >
-          Start over
+          {context.kind === 'listing' ? 'Back to start' : 'Start over'}
         </button>
       </div>
     </DecisionLayout>

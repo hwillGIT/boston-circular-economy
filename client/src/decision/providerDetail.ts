@@ -1,11 +1,19 @@
 /**
  * Chooses how the provider page reads one listing: by the search link, by the journey, or alone.
+ * Records that choice with a registration.
  */
 
+import type { RegistrationContext } from '../lib/registrationStore';
 import type { Location } from '../lib/types';
+import { searchParamsFromJourney } from './journeySearchParams';
 import { firstIncompleteRoute, type JourneyState } from './journeyState';
 import { adaptRepairOptions, adaptSearchOptions, type RepairOption } from './optionAdapter';
-import { checkSearchParams, type SearchParams, type ValidSearchParams } from './searchParams';
+import {
+  checkSearchParams,
+  searchContext,
+  type SearchParams,
+  type ValidSearchParams,
+} from './searchParams';
 
 /** Names what filters the services of a provider page. */
 export type ProviderContext =
@@ -28,6 +36,29 @@ export function providerContext(search: SearchParams, journey: JourneyState): Pr
   const check = checkSearchParams(search);
   if (check.valid) return { kind: 'search', params: check.params };
   return firstIncompleteRoute(journey) === null ? { kind: 'journey' } : { kind: 'listing' };
+}
+
+/**
+ * Records what filtered the provider page, for the follow-up pages of one registration.
+ *
+ * @param search - The search params of the page URL. The object stays unchanged.
+ * @param journey - The stored journey. The object stays unchanged.
+ * @returns A new object with the kind that `providerContext` picks. `search` adds the four link
+ *   params. `journey` adds the `/results` params of the journey, and the type, brand, and model of
+ *   its first item.
+ *
+ * @example
+ * registrationContext({}, { items: [], locationInput: '' }); // { kind: 'listing' }
+ */
+export function registrationContext(
+  search: SearchParams,
+  journey: JourneyState,
+): RegistrationContext {
+  const { kind } = providerContext(search, journey);
+  if (kind === 'search') return { kind, link: searchContext(search) };
+  if (kind === 'listing') return { kind };
+  const [{ type, brand, model }] = journey.items;
+  return { kind, results: searchParamsFromJourney(journey), item: { type, brand, model } };
 }
 
 /**

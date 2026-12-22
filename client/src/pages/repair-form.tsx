@@ -6,8 +6,19 @@
  */
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
-import { ChoiceCards, DecisionEmptyState, DecisionLayout, StickyActionBar, useJourneyState } from '../decision';
-import { getLocation, listRegistrations } from '../lib/api';
+import {
+  ChoiceCards,
+  DecisionEmptyState,
+  DecisionLayout,
+  parseSearchParams,
+  searchContext,
+  StickyActionBar,
+  useJourneyState,
+  type SearchParams,
+} from '../decision';
+import { providerContext } from '../decision/providerDetail';
+import { getLocation } from '../lib/api';
+import { readRegistration } from '../lib/registrationStore';
 
 /**
  * Registers the route for `/repair-form`.
@@ -25,9 +36,10 @@ export const Route = createFileRoute('/repair-form')({
  *
  * `location` is the provider id, and the note names that provider. `registration` is the optional
  * registration id that fills the name and contact fields. The router coerces a numeric-looking
- * value to a number, so each id is a `string` or a `number`.
+ * value to a number, so each id is a `string` or a `number`. The `SearchParams` keys lead back to a
+ * `/search` list.
  */
-export interface RepairFormSearchParams {
+export interface RepairFormSearchParams extends SearchParams {
   registration?: string | number;
   location?: string | number;
 }
@@ -37,7 +49,8 @@ export interface RepairFormSearchParams {
  *
  * @param raw - The search object from the router.
  * @returns A new object with `registration` and `location`. A key holds its value when the value
- *   is a `string` or an integer `number`. Any other value gives `undefined`.
+ *   is a `string` or an integer `number`. Any other value gives `undefined`. The four `/search`
+ *   params join it when `checkSearchParams` accepts them.
  *
  * @example
  * parseRepairFormSearchParams({ location: '24' });
@@ -51,6 +64,7 @@ export function parseRepairFormSearchParams(
       ? value
       : undefined;
   return {
+    ...searchContext(parseSearchParams(raw)),
     registration: asId(raw.registration),
     location: asId(raw.location),
   };
@@ -239,14 +253,16 @@ function yearOptions(): string[] {
  * Renders the three form steps and the final note.
  *
  * @remarks
- * 1. The page reads the search params, runs {@link checkRepairFormParams}, and reads the journey.
- *    The first journey item gives the starting `item`, `brand`, and `model`.
+ * 1. The page reads the search params and runs {@link checkRepairFormParams}. With a registration
+ *    id, the record from `readRegistration` gives the starting `item`, `brand`, and `model`: the
+ *    item of a `journey` context. Without a registration id, the first item of the stored journey
+ *    gives them when `providerContext` gives `journey`. Otherwise the three fields start empty.
  * 2. For valid ids, an effect calls `getLocation(locationId)`.
- * 3. With a registration id, the effect then calls `listRegistrations(locationId)` and finds the
- *    row with that id.
+ * 3. With a registration id, the effect then reads the record with `readRegistration`.
  * 4. {@link splitRegistrationName} and {@link splitRegistrationContact} fill the first name,
- *    last name, email, and phone from that row.
- * 5. The state becomes `ready`. A rejection of either call sets `load-error`.
+ *    last name, email, and phone from that record.
+ * 5. The state becomes `ready`. A rejection of `getLocation` sets `load-error`, and Try again
+ *    repeats steps 2 to 5 in the same page.
  * 6. Step 1 needs a non-blank item and problem. Step 2 needs a first name, a last name, and an
  *    email. Each `Next` button stays disabled until its step is ready.
  * 7. Step 3 needs the waiver box ticked. Submit with the box clear sets the error and moves focus
@@ -261,12 +277,24 @@ function RepairFormPage() {
   const search = Route.useSearch();
   const check = checkRepairFormParams(search);
   const journey = useJourneyState();
-  const firstItem = journey.items[0];
+  // The record holds the item of its own journey. A later journey describes another item, so a URL
+  // that names a registration reads the record alone.
+  const startingItem = () => {
+    if (!check.valid || check.params.registrationId === undefined) {
+      return providerContext(search, journey).kind === 'journey' ? journey.items[0] : undefined;
+    }
+    const { registrationId, locationId } = check.params;
+    const context = readRegistration(registrationId, locationId)?.context;
+    return context?.kind === 'journey' ? context.item : undefined;
+  };
+  const firstItem = startingItem();
 
   const [state, setState] = useState<LoadState>({ status: 'loading' });
   const [step, setStep] = useState<FormStep>(1);
+  // Try again raises the count, which runs the load effect again.
+  const [attempt, setAttempt] = useState(0);
 
-  // Step 1, Your item. The journey supplies `item`, `brand`, and `model`.
+  // Step 1, Your item. `firstItem` supplies `item`, `brand`, and `model`.
   const [item, setItem] = useState(firstItem?.type ?? '');
   const [problem, setProblem] = useState('');
   const [tried, setTried] = useState<'' | 'yes' | 'no'>('');
@@ -290,7 +318,8 @@ function RepairFormPage() {
   const [copied, setCopied] = useState(false);
 
   // Load sequence: the provider first, then the registration when the URL names one. The
-  // cancelled flag drops the result of a request that finished after the ids changed.
+  // cancelled flag drops the result of a request that finished after the ids changed. A new attempt
+  // count runs the sequence again.
   useEffect(() => {
     if (!check.valid) return;
     const { registrationId, locationId } = check.params;
@@ -299,21 +328,18 @@ function RepairFormPage() {
       try {
         const location = await getLocation(locationId);
         if (cancelled) return;
-        if (registrationId !== undefined) {
-          const registrations = await listRegistrations(locationId);
-          if (cancelled) return;
-          const registration = registrations.find((row) => row.id === registrationId);
-          if (registration) {
-            const names = splitRegistrationName(registration.name);
-            const contact = splitRegistrationContact(registration.contact);
-            setFirstName(names.firstName);
-            setLastName(names.lastName);
-            setEmail(contact.email);
-            setPhone(contact.phone);
-          }
-          // A registration id with no matching row leaves the name and contact fields blank, and
-          // the form continues to `ready`.
+        const registration =
+          registrationId === undefined ? undefined : readRegistration(registrationId, locationId);
+        if (registration) {
+          const names = splitRegistrationName(registration.name);
+          const contact = splitRegistrationContact(registration.contact);
+          setFirstName(names.firstName);
+          setLastName(names.lastName);
+          setEmail(contact.email);
+          setPhone(contact.phone);
         }
+        // Without a record, the name and contact fields stay blank, and the form continues to
+        // `ready`.
         setState({ status: 'ready', providerName: location.name, providerPhone: location.phone });
       } catch {
         if (!cancelled) setState({ status: 'load-error' });
@@ -324,10 +350,10 @@ function RepairFormPage() {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [JSON.stringify(search)]);
+  }, [JSON.stringify(search), attempt]);
 
-  // Returns to `/confirmation` with the same ids, or to the first decision step when the ids are
-  // invalid. Step 1, the loading and load-error views, `Cancel`, and the `note` step use it.
+  // Returns to `/confirmation` with the same ids and `/search` params, or to the first decision step
+  // when the ids are invalid. Step 1, the loading and load-error views, `Cancel`, and the `note` step use it.
   const backToConfirmation = () =>
     check.valid
       ? void navigate({
@@ -337,6 +363,7 @@ function RepairFormPage() {
               ? { registration: check.params.registrationId }
               : {}),
             location: check.params.locationId,
+            ...searchContext(search),
           },
         })
       : void navigate({ to: '/decision/goal' });
@@ -435,7 +462,7 @@ function RepairFormPage() {
     );
   }
 
-  // Views 2 and 3: the loading notice, then the load-error notice with a reload action.
+  // Views 2 and 3: the loading notice, then the load-error notice with a retry action.
   if (state.status === 'loading') {
     return (
       <DecisionLayout
@@ -464,7 +491,10 @@ function RepairFormPage() {
         <DecisionEmptyState
           title="The repair form did not load"
           actionLabel="Try again"
-          onAction={() => window.location.reload()}
+          onAction={() => {
+            setState({ status: 'loading' });
+            setAttempt((count) => count + 1);
+          }}
         >
           <p>We could not load the provider right now. Your answers are not lost.</p>
           <div className="decision-actions decision-actions--centered">

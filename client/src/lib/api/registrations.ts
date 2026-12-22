@@ -1,5 +1,5 @@
 /**
- * Sends and lists registration requests.
+ * Sends registration requests.
  *
  * A registration is a request that holds a name and a contact for one provider.
  * The provider confirms a registration by phone. Every call goes through
@@ -110,65 +110,5 @@ export async function createRegistration(input: CreateRegistrationInput): Promis
     method: 'POST',
     body: JSON.stringify(input),
   });
-  return raw.data;
-}
-
-/**
- * Gets the registration requests for one provider as a `GET` and returns the `data` property of the
- * response.
- *
- * The steps run in this order:
- *
- * 1. URL. The URL is `${API_BASE}/registrations?location_id=` and the text of
- *    `locationId`. The id goes into the URL as plain text by template
- *    interpolation. A `Symbol` rejects with `TypeError` before the token read
- *    and before `fetch`. The table below shows the text for each value.
- * 2. Request. One `fetchJSON` call with the URL alone, so the request is a
- *    `GET`.
- * 3. Result. The call returns `raw.data` of the response.
- *
- * | `locationId` | Query text |
- * | --- | --- |
- * | `12` | `location_id=12` |
- * | `0`, `-3`, `1.5` | `location_id=0`, `location_id=-3`, `location_id=1.5` |
- * | `NaN`, `Infinity` | `location_id=NaN`, `location_id=Infinity` |
- * | `'a&b=c#d'` | `location_id=a&b=c#d` |
- * | `'x y'` | `location_id=x y` |
- * | `''` | `location_id=` |
- * | `undefined`, `null` | `location_id=undefined`, `location_id=null` |
- *
- * @param locationId - The provider id. The expected value is a positive whole
- *   number. Any other value goes into the URL as the table shows.
- * @returns A promise of `raw.data`, where `raw` is the parsed response. `data`
- *   is returned as it is, whatever its type. A response without `data`, such as
- *   a bare array, gives `undefined`. Other properties of the response, such as
- *   `meta`, are discarded.
- * @throws A promise rejection, by cause.
- *   - A status outside 200 to 299 rejects with `ApiError`.
- *   - A status of 204 rejects with `TypeError`, because `fetchJSON` gives `undefined`. A JSON `null`
- *     body rejects with `TypeError` in the same way.
- *   - A body that is empty or not JSON on a status from 200 to 299 other than
- *     204 rejects with `SyntaxError`. A `fetch` that rejects, or a token read
- *     that throws, gives that error to the caller.
- * @remarks Failure residue: a second call after a rejection sends a second `GET` with the same
- *   URL.
- *
- *   Overlap: two calls at once send two `GET` requests, and the promises settle
- *   in the order of the responses.
- *
- * @example
- * // Mock fetch answers 200 with {"data":[{"id":7,"location_id":12,"name":"Visitor","contact":"617-555-0100","created_at":"2026-12-01T10:00:00Z"}]}.
- * // The stand-in localStorage returns the token 'tok-1'.
- * await listRegistrations(12);
- * // [{ id: 7, location_id: 12, name: 'Visitor', contact: '617-555-0100', created_at: '2026-12-01T10:00:00Z' }]
- * // The mock fetch received:
- * // ['/api/v1/registrations?location_id=12',
- * //   { headers: { 'Content-Type': 'application/json', Authorization: 'Bearer tok-1' } }]
- * // Mock fetch answers 200 with {"data":[]}: the result is [].
- */
-export async function listRegistrations(locationId: number): Promise<Registration[]> {
-  const raw = await fetchJSON<{ data: Registration[] }>(
-    `${API_BASE}/registrations?location_id=${locationId}`,
-  );
   return raw.data;
 }

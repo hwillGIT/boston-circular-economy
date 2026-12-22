@@ -130,3 +130,20 @@ describe('buildRepairNote', () => {
     expect(plain).not.toContain('Email:');
   });
 });
+
+describe('parseRepairFormSearchParams with a search link', () => {
+  const link = { zipcode: '02124', radius: 5, category: 'electronics', 'service-type': 'repair' };
+
+  it('keeps the four search params', () => {
+    expect(parseRepairFormSearchParams({ registration: 3, location: 24, ...link })).toEqual({
+      registration: 3,
+      location: 24,
+      ...link,
+    });
+  });
+
+  it('drops search params that the search page rejects', () => {
+    const parsed = parseRepairFormSearchParams({ location: 24, zipcode: '02124' });
+    expect(parsed.zipcode).toBeUndefined();
+  });
+});

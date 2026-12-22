@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Location } from '../lib/types';
 import type { JourneyState } from './journeyState';
-import { adaptProvider, providerContext } from './providerDetail';
+import { adaptProvider, providerContext, registrationContext } from './providerDetail';
 
 const empty: JourneyState = { items: [], locationInput: '' };
 const complete: JourneyState = {
@@ -60,5 +60,42 @@ describe('adaptProvider', () => {
   ])('shows a %s listing with no item filter', (activity, optionType) => {
     const option = adaptProvider(provider(activity), { kind: 'listing' }, empty);
     expect(option?.optionType).toBe(optionType);
+  });
+});
+
+describe('registrationContext', () => {
+  const journey = {
+    goal: 'repair' as const,
+    priority: 'money' as const,
+    travelMode: 'walk' as const,
+    locationInput: '02124',
+    willingDistance: 5,
+    items: [{ id: 'a', type: 'Computer or phone', brand: 'Sony', model: 'X1' }],
+  };
+  const link = { zipcode: '02124', radius: 5, category: 'electronics', 'service-type': 'repair' };
+
+  it('keeps the search link, whatever the journey holds', () => {
+    expect(registrationContext(link, journey)).toEqual({ kind: 'search', link });
+  });
+
+  it('keeps the results address and the first item of a complete journey', () => {
+    expect(registrationContext({}, journey)).toEqual({
+      kind: 'journey',
+      results: {
+        goal: 'repair',
+        items: 'electronics',
+        priority: 'money',
+        travelMode: 'walk',
+        location: '02124',
+        distance: 5,
+      },
+      item: { type: 'Computer or phone', brand: 'Sony', model: 'X1' },
+    });
+  });
+
+  it('names the listing alone for an incomplete journey', () => {
+    expect(registrationContext({}, { ...journey, priority: undefined })).toEqual({
+      kind: 'listing',
+    });
   });
 });

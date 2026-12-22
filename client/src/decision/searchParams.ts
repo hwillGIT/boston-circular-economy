@@ -250,3 +250,20 @@ export function serviceTypeTitle(serviceType: ServiceType): string {
       return 'Your donation options';
   }
 }
+
+/**
+ * Keeps the search params that lead back to a `/search` list.
+ *
+ * @param search - The search params of a page URL. The object stays unchanged.
+ * @returns A new object: the four params as given when `checkSearchParams` accepts them, else `{}`.
+ *
+ * @example
+ * searchContext({ zipcode: '02124', radius: 5, 'service-type': 'repair' });
+ * // { zipcode: '02124', radius: 5, category: undefined, 'service-type': 'repair' }
+ * searchContext({ zipcode: '02124' }); // {}
+ */
+export function searchContext(search: SearchParams): SearchParams {
+  if (!checkSearchParams(search).valid) return {};
+  const { zipcode, radius, category, 'service-type': serviceType } = search;
+  return { zipcode, radius, category, 'service-type': serviceType };
+}

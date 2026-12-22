@@ -63,6 +63,7 @@ Other browser storage in the client:
 | --- | --- | --- |
 | `results-shown-count`, `results-scroll-y` | `sessionStorage` | [`pages/results.tsx`](../client/src/pages/results.tsx), to restore the list after a visit to a provider page. |
 | The key a page passes as `restoreScrollKey` | `sessionStorage` | Read and cleared by [`DecisionLayout.tsx`](../client/src/decision/DecisionLayout.tsx). The `/results` page passes `results-scroll-y`. |
+| `boston-repair-registration:<provider>:<number>` | `sessionStorage` | [`lib/registrationStore.ts`](../client/src/lib/registrationStore.ts), for the confirmation and repair-form pages. A record holds the name, contact, and provider page context. A record whose write fails stays in memory until the page reloads. |
 | `bce_token` | `localStorage` | Read by `fetchJSON` and sent as a bearer token. |
 | `bce_eco_streak` | `localStorage` | [`lib/streaks.ts`](../client/src/lib/streaks.ts), through `recordActivity`. |
 
@@ -79,7 +80,9 @@ The decision journey runs in this order:
 1. `/decision/goal`, `/decision/items`, `/decision/recommendation`, `/decision/preferences`, `/decision/travel`.
 2. The travel step opens `/results`, which reads the whole journey. The `/results` URL holds the journey, so a shared link opens the same list. A link carries item types and the ZIP code or city, and leaves out brand and model. When the browser rejects the write of a link's answers, `/results` shows a message and no list. `/results` sends a visitor to the first incomplete step when an answer is missing.
 
-`/search` opens from a link that carries its four search parameters.
+`/search` opens from a link that carries its four search parameters. After a registration from such a link, `/confirmation` and `/repair-form` keep those parameters, and the back actions return to that search.
+
+Each registration record holds the context of its provider page: the search link, the journey, or the listing alone. `/confirmation` and `/repair-form` read that context, so a later journey leaves them unchanged. A journey context sends Back to results to its own journey, which replaces the stored answers. It also fills the item fields of `/repair-form`. After a registration from a listing alone, `/confirmation` offers Back to start in place of Back to results. A `/repair-form` link that names a registration absent from the tab starts with empty item fields.
 
 `/options/$optionId` shows one provider. A `/search` link filters it by the search params, and a complete journey filters it by the journey. With neither, the page shows the provider with no item filter. [`providerDetail.ts`](../client/src/decision/providerDetail.ts) states the rule.
 
