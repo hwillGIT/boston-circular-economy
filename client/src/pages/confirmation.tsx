@@ -1,14 +1,15 @@
 /**
  * Renders the registration confirmation page at `/confirmation`.
  *
- * The URL carries a registration id and a provider id. The page loads that registration and
- * its provider, then shows the recorded name and contact. The ids live in the URL, so a reload or
- * a shared link opens the same registration.
+ * The URL carries a registration id and a provider id. The page reads that registration from the
+ * tab that sent it, loads its provider, and shows the recorded name and contact. A reload keeps the
+ * record. A shared link shows no name and no contact.
  */
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { DecisionEmptyState, DecisionLayout } from '../decision';
-import { getLocation, listRegistrations, type Registration } from '../lib/api';
+import { getLocation } from '../lib/api';
+import { readRegistration, type SavedRegistration } from '../lib/registrationStore';
 
 /**
  * Registers the route for `/confirmation`.
@@ -110,19 +111,19 @@ type LoadState =
   | { status: 'loading' }
   | { status: 'not-found' }
   | { status: 'load-error' }
-  | { status: 'found'; registration: Registration; providerName: string; providerPhone?: string };
+  | { status: 'found'; registration: SavedRegistration; providerName: string; providerPhone?: string };
 
 /**
  * Renders the confirmation for one registration with one provider.
  *
  * @remarks
  * 1. The page reads the search params and runs {@link checkConfirmationParams}.
- * 2. For valid ids, an effect calls `listRegistrations(locationId)` and picks the row whose `id`
- *    equals the registration id. A missing row sets `not-found`.
- * 3. A found row triggers `getLocation(locationId)`, and the state becomes `found` with the
- *    provider name and phone.
- * 4. A rejection of either call sets `load-error`. A flag set at effect cleanup drops the
- *    result of a request that finished after the ids changed.
+ * 2. For valid ids, an effect reads the record with `readRegistration`. A missing record sets
+ *    `not-found`.
+ * 3. A record triggers `getLocation(locationId)`, and the state becomes `found` with the provider
+ *    name and phone.
+ * 4. A rejection sets `load-error`. A flag set at effect cleanup drops the result of a request that
+ *    finished after the ids changed.
  * 5. The render picks one view in this order: invalid ids, `loading`, `not-found`, `load-error`,
  *    then the registration record.
  *
@@ -138,23 +139,20 @@ function ConfirmationPage() {
   useEffect(() => {
     if (!check.valid) return;
     const { registrationId, locationId } = check.params;
+    const registration = readRegistration(registrationId, locationId);
+    if (!registration) {
+      setState({ status: 'not-found' });
+      return;
+    }
     let cancelled = false;
-    listRegistrations(locationId)
-      .then((registrations) => {
-        if (cancelled) return null;
-        const registration = registrations.find((row) => row.id === registrationId);
-        if (!registration) {
-          setState({ status: 'not-found' });
-          return null;
-        }
-        return getLocation(locationId).then((location) => {
-          if (cancelled) return;
-          setState({
-            status: 'found',
-            registration,
-            providerName: location.name,
-            providerPhone: location.phone,
-          });
+    getLocation(locationId)
+      .then((location) => {
+        if (cancelled) return;
+        setState({
+          status: 'found',
+          registration,
+          providerName: location.name,
+          providerPhone: location.phone,
         });
       })
       .catch(() => {
@@ -243,10 +241,10 @@ function ConfirmationPage() {
       >
         <p className="decision-kicker">Registration</p>
         <h1 className="decision-title">Registration received</h1>
-        <DecisionEmptyState title="We could not find this registration">
+        <DecisionEmptyState title="We cannot show this registration here">
           <p>
-            No registration with this number is recorded for this provider. The link may be old,
-            or the registration may have been recorded for a different provider.
+            The name and contact of a registration stay in the browser tab that sent it. Open this
+            page in that tab, or contact the provider.
           </p>
           <div className="decision-actions decision-actions--centered">
             <button className="decision-button" type="button" onClick={backToProvider}>

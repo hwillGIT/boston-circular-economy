@@ -9,6 +9,7 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { createRegistration } from '../lib/api';
+import { saveRegistration } from '../lib/registrationStore';
 import './decision.css';
 
 /**
@@ -124,8 +125,9 @@ export interface RegistrationFormProps {
  * 5. Call `createRegistration`, defined in `lib/api/registrations.ts` and re-exported by `lib/api`.
  *    It sends one `POST` to `${API_BASE}/registrations` with `location_id`, the trimmed `name`, and
  *    the trimmed `contact`.
- * 6. On success, navigate to `/confirmation` with the new registration `id` as `registration` and
- *    `locationId` as `location`. The confirmation page reads the record back from the server.
+ * 6. On success, save the name and contact for this tab with `saveRegistration`. Then navigate to
+ *    `/confirmation` with the new registration `id` as `registration` and `locationId` as
+ *    `location`. The confirmation page reads the saved record.
  * 7. On any throw in steps 5 and 6, show one fixed sentence. The cause is dropped, and the typed
  *    values stay in the fields for another try.
  * 8. Clear the sending flag. The step runs after success too.
@@ -166,7 +168,14 @@ export function RegistrationForm({ locationId, providerName }: RegistrationFormP
         name: name.trim(),
         contact: contact.trim(),
       });
-      // Step 6: the response id and the provider id identify the record for the confirmation page.
+      // Step 6: the tab keeps the name and contact for the confirmation page, and the URL carries
+      // the response id and the provider id.
+      saveRegistration({
+        id: registration.id,
+        locationId,
+        name: name.trim(),
+        contact: contact.trim(),
+      });
       void navigate({
         to: '/confirmation',
         search: { registration: registration.id, location: locationId },

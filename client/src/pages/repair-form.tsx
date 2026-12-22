@@ -7,7 +7,8 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { ChoiceCards, DecisionEmptyState, DecisionLayout, StickyActionBar, useJourneyState } from '../decision';
-import { getLocation, listRegistrations } from '../lib/api';
+import { getLocation } from '../lib/api';
+import { readRegistration } from '../lib/registrationStore';
 
 /**
  * Registers the route for `/repair-form`.
@@ -242,11 +243,10 @@ function yearOptions(): string[] {
  * 1. The page reads the search params, runs {@link checkRepairFormParams}, and reads the journey.
  *    The first journey item gives the starting `item`, `brand`, and `model`.
  * 2. For valid ids, an effect calls `getLocation(locationId)`.
- * 3. With a registration id, the effect then calls `listRegistrations(locationId)` and finds the
- *    row with that id.
+ * 3. With a registration id, the effect then reads the record with `readRegistration`.
  * 4. {@link splitRegistrationName} and {@link splitRegistrationContact} fill the first name,
- *    last name, email, and phone from that row.
- * 5. The state becomes `ready`. A rejection of either call sets `load-error`.
+ *    last name, email, and phone from that record.
+ * 5. The state becomes `ready`. A rejection of `getLocation` sets `load-error`.
  * 6. Step 1 needs a non-blank item and problem. Step 2 needs a first name, a last name, and an
  *    email. Each `Next` button stays disabled until its step is ready.
  * 7. Step 3 needs the waiver box ticked. Submit with the box clear sets the error and moves focus
@@ -299,21 +299,18 @@ function RepairFormPage() {
       try {
         const location = await getLocation(locationId);
         if (cancelled) return;
-        if (registrationId !== undefined) {
-          const registrations = await listRegistrations(locationId);
-          if (cancelled) return;
-          const registration = registrations.find((row) => row.id === registrationId);
-          if (registration) {
-            const names = splitRegistrationName(registration.name);
-            const contact = splitRegistrationContact(registration.contact);
-            setFirstName(names.firstName);
-            setLastName(names.lastName);
-            setEmail(contact.email);
-            setPhone(contact.phone);
-          }
-          // A registration id with no matching row leaves the name and contact fields blank, and
-          // the form continues to `ready`.
+        const registration =
+          registrationId === undefined ? undefined : readRegistration(registrationId, locationId);
+        if (registration) {
+          const names = splitRegistrationName(registration.name);
+          const contact = splitRegistrationContact(registration.contact);
+          setFirstName(names.firstName);
+          setLastName(names.lastName);
+          setEmail(contact.email);
+          setPhone(contact.phone);
         }
+        // Without a record, the name and contact fields stay blank, and the form continues to
+        // `ready`.
         setState({ status: 'ready', providerName: location.name, providerPhone: location.phone });
       } catch {
         if (!cancelled) setState({ status: 'load-error' });
