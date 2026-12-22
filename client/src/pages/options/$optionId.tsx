@@ -37,8 +37,8 @@ export const Route = createFileRoute('/options/$optionId')({
  * 2. `providerContext` picks the context: the search params, the complete journey, or the listing
  *    alone.
  * 3. For a numeric id, an effect calls `getLocation(locationId)` and adapts the row with
- *    `adaptProvider`. A result sets `option`. An empty result sets an error that names a listing
- *    with no matching service.
+ *    `adaptProvider`. A result sets `option`. An empty result sets an error: for a journey, that the
+ *    listing no longer matches the selected items, else that it has no matching service.
  * 4. A rejection sets a load-failure error. The flag `cancelled` drops a result that arrived
  *    after the dependencies changed.
  * 5. The render picks one view in this order: invalid id, loading, missing option or error, then
@@ -66,9 +66,12 @@ function OptionPage() {
       .then((location) => {
         if (cancelled) return;
         const linkSearch = { zipcode, radius, category, 'service-type': serviceType };
-        const adapted = adaptProvider(location, providerContext(linkSearch, journey), journey);
+        const linkContext = providerContext(linkSearch, journey);
+        const adapted = adaptProvider(location, linkContext, journey);
         if (adapted) setOption(adapted);
-        else setError('This listing no longer matches the selected items.');
+        else if (linkContext.kind === 'journey')
+          setError('This listing no longer matches the selected items.');
+        else setError('This listing has no matching service.');
       })
       .catch(() => {
         if (!cancelled) setError('This preview listing could not be loaded.');
