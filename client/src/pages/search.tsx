@@ -190,9 +190,10 @@ function SearchPage() {
     }
   }, [selectedLocationId, selectedOption]);
 
-  // A card selection opens the provider page `/options/<option id>`.
+  // A card selection opens the provider page `/options/<option id>` with the four search params, so
+  // the page reads the listing by this search and can return to it.
   const viewOption = (option: RepairOption) => {
-    void navigate({ to: '/options/$optionId', params: { optionId: option.id } });
+    void navigate({ to: '/options/$optionId', params: { optionId: option.id }, search });
   };
 
   // View 1: invalid params list each problem and offer links out of the page.

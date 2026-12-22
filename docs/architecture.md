@@ -79,6 +79,8 @@ The decision journey runs in this order:
 2. The travel step opens `/search` when the goal is not `recycle` and the location is a five-digit ZIP code. The goal `repair` maps to the service type `repair`. Every other goal maps to `reuse`.
 3. Otherwise the travel step opens `/results`. `/results` sends a visitor to the first incomplete step when an answer is missing.
 
+`/options/$optionId` shows one provider. A `/search` link filters it by the search params, and a complete journey filters it by the journey. With neither, the page shows the provider with no item filter. [`providerDetail.ts`](../client/src/decision/providerDetail.ts) states the rule.
+
 The `/decide` routes form a second entry path. `/decide` shows the goal step and continues to `/decide/service-type`.
 
 ## How does the map render?
