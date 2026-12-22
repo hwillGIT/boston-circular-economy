@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, fetchJSON, requestIdOf } from './client';
+import { ApiError, fetchJSON, isServiceMissing, requestIdOf } from './client';
 
 // S8.3: a failed call throws an ApiError whose message is the server's
 // plain-words message and whose requestId is the id to quote in
@@ -73,5 +73,19 @@ describe('fetchJSON errors (S8.3)', () => {
     expect((caught as ApiError).message).toContain('API 404');
     expect((caught as ApiError).requestId).toBeNull();
     expect(requestIdOf(new Error('plain'))).toBeNull();
+  });
+});
+
+describe('isServiceMissing', () => {
+  const error = (status: number, message: string) => new ApiError(status, 'UNKNOWN', message, null);
+
+  it.each([404, 405, 501])('reads a %i without the error body as a missing service', (status) => {
+    expect(isServiceMissing(error(status, `API ${status}: Not Found`))).toBe(true);
+  });
+
+  it('keeps a server message, another status, and a network failure apart', () => {
+    expect(isServiceMissing(error(404, 'This listing is closed.'))).toBe(false);
+    expect(isServiceMissing(error(500, 'API 500: Server Error'))).toBe(false);
+    expect(isServiceMissing(new TypeError('Failed to fetch'))).toBe(false);
   });
 });

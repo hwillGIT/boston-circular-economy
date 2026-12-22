@@ -28,7 +28,7 @@ import MapView from '../components/MapView';
 import MapLegend from '../components/MapLegend';
 import ViewSwitch, { type ResultsView } from '../components/ViewSwitch';
 import { COST_GROUP_WORDS, MARKER_COLORS, MARKER_LABELS } from '../lib/types';
-import { getLocations } from '../lib/api';
+import { getLocations, isServiceMissing } from '../lib/api';
 
 /**
  * Declares the route for `/search`.
@@ -59,7 +59,8 @@ type CostFilter = 'all' | CostGroup;
  * 3. A response sets `loaded` from the row count, `total` from `meta.total`, and `options` from
  *    {@link adaptSearchOptions}. {@link searchCountSentence} writes the count in the notice.
  *    A rejection sets `error`. A message that matches `not covered by the listings` gets a
- *    ZIP-specific sentence. Any other rejection gets the generic load sentence.
+ *    ZIP-specific sentence. A missing route gets the missing-service sentence. Any other rejection
+ *    gets the generic load sentence.
  * 4. `filteredOptions` is `options` narrowed by the cost filter. `shown` is the first
  *    `shownCount` rows of `filteredOptions`, and `grouped` splits `shown` by `costGroup`.
  * 5. A provider pick, from a card or from a marker, sets `selectedLocationId`. A pick that leaves
@@ -142,6 +143,8 @@ function SearchPage() {
           setError(
             `We do not have listings under ZIP ${params.zipcode} yet, so we cannot work out distances from it. Try a Boston-area ZIP, or go back and choose another search.`,
           );
+        } else if (isServiceMissing(err)) {
+          setError('This server does not give a provider list yet.');
         } else {
           setError('We could not load listings right now.');
         }

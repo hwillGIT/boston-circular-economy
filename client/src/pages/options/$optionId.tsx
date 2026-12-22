@@ -21,7 +21,7 @@ import {
   type RepairOption,
 } from '../../decision';
 import { adaptProvider, providerContext } from '../../decision/providerDetail';
-import { getLocation } from '../../lib/api';
+import { getLocation, isServiceMissing } from '../../lib/api';
 
 /** Registers the route for `/options/$optionId`. Its component is {@link OptionPage}. */
 export const Route = createFileRoute('/options/$optionId')({
@@ -40,8 +40,8 @@ export const Route = createFileRoute('/options/$optionId')({
  * 3. For a numeric id, an effect calls `getLocation(locationId)` and adapts the row with
  *    `adaptProvider`. A result sets `option`. An empty result sets an error: for a journey, that the
  *    listing no longer matches the selected items, else that it has no matching service.
- * 4. A rejection sets a load-failure error. The flag `cancelled` drops a result that arrived
- *    after the dependencies changed.
+ * 4. A rejection sets a load-failure error, or the missing-service sentence for a missing route.
+ *    The flag `cancelled` drops a result that arrived after the dependencies changed.
  * 5. The render picks one view in this order: invalid id, loading, missing option or error, then
  *    the detail. Each view goes back to the source of the context: `/search` with the same params,
  *    `/results` for a journey, or `/` for a listing alone.
@@ -74,8 +74,14 @@ function OptionPage() {
           setError('This listing no longer matches the selected items.');
         else setError('This listing has no matching service.');
       })
-      .catch(() => {
-        if (!cancelled) setError('This preview listing could not be loaded.');
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setError(
+            isServiceMissing(err)
+              ? 'This server does not give provider details yet.'
+              : 'This preview listing could not be loaded.',
+          );
+        }
       })
       .finally(() => {
         if (!cancelled) setLoading(false);

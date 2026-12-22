@@ -43,7 +43,7 @@ import MapLegend from '../components/MapLegend';
 import ResultsSheet from '../components/ResultsSheet';
 import ViewSwitch, { type ResultsView } from '../components/ViewSwitch';
 import { COST_GROUP_WORDS, MARKER_COLORS, MARKER_LABELS } from '../lib/types';
-import { getLocations } from '../lib/api';
+import { getLocations, isServiceMissing } from '../lib/api';
 
 export const Route = createFileRoute('/results')({
   validateSearch: (search) => parseDecisionSearchParams(search),
@@ -238,8 +238,14 @@ function ResultsPage() {
         if (cancelled) return;
         setZipDistances(usedZip);
         setOptions(adaptRepairOptions(response.data, journey).slice(0, 100));
-      } catch {
-        if (!cancelled) setError('We could not load preview listings right now.');
+      } catch (err) {
+        if (!cancelled) {
+          setError(
+            isServiceMissing(err)
+              ? 'This server does not give a provider list yet.'
+              : 'We could not load preview listings right now.',
+          );
+        }
       } finally {
         if (!cancelled) setLoading(false);
       }

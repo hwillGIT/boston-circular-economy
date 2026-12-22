@@ -213,6 +213,21 @@ export async function fetchJSON<T>(url: string, options?: RequestInit): Promise<
 }
 
 /**
+ * Tells whether a failed call reached a server that lacks the route.
+ *
+ * @param err - The rejection of a `fetchJSON` call. Any value is accepted.
+ * @returns `true` for an {@link ApiError} with status 404, 405, or 501 and without the server error
+ *   body, so its message starts with `API `. `false` for a network failure and any other value.
+ *
+ * @example
+ * isServiceMissing(new ApiError(404, 'UNKNOWN', 'API 404: Not Found', null)); // true
+ * isServiceMissing(new TypeError('Failed to fetch')); // false
+ */
+export function isServiceMissing(err: unknown): boolean {
+  return err instanceof ApiError && [404, 405, 501].includes(err.status) && err.message.startsWith('API ');
+}
+
+/**
  * Asks the API server root whether it answers.
  *
  * @returns A promise of `true` when `fetchJSON` returns for the root URL, and

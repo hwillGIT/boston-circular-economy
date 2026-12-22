@@ -8,7 +8,7 @@
 
 import { useState, type FormEvent } from 'react';
 import { useNavigate, useSearch } from '@tanstack/react-router';
-import { createRegistration } from '../lib/api';
+import { createRegistration, isServiceMissing } from '../lib/api';
 import { saveRegistration } from '../lib/registrationStore';
 import { useJourneyState } from './journeyState';
 import { registrationContext } from './providerDetail';
@@ -132,8 +132,9 @@ export interface RegistrationFormProps {
  *    `saveRegistration`. Then navigate to `/confirmation` with the new registration `id` as
  *    `registration`, `locationId` as `location`, and the params of a `/search` link. The
  *    confirmation page reads the saved record.
- * 7. On any throw in steps 5 and 6, show one fixed sentence. The cause is dropped, and the typed
- *    values stay in the fields for another try.
+ * 7. On any throw in steps 5 and 6, show one sentence: that the server takes no registrations when
+ *    `isServiceMissing` accepts the error, else that the request was not recorded. The typed values
+ *    stay in the fields.
  * 8. Clear the sending flag. The step runs after success too.
  *
  * Failure residue: a request that failed after the server accepted it leaves one recorded
@@ -188,10 +189,12 @@ export function RegistrationForm({ locationId, providerName }: RegistrationFormP
         to: '/confirmation',
         search: { registration: registration.id, location: locationId, ...link },
       });
-    } catch {
-      // Step 7: show one fixed sentence.
+    } catch (err) {
+      // Step 7: a server without the route gets its own sentence, so the visitor does not retry.
       setSubmitError(
-        'Your request could not be recorded. Check your connection and try again.',
+        isServiceMissing(err)
+          ? 'This server does not accept registrations yet. Contact the provider directly.'
+          : 'Your request could not be recorded. Check your connection and try again.',
       );
     } finally {
       // Step 8: clear the sending flag.

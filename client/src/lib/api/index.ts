@@ -5,7 +5,7 @@
  * Each `export *` re-exports one sibling module, in this order:
  *
  * 1. `client`: `API_BASE`, `REQUEST_ID_HEADER`, `PaginatedResponse`, `ApiError`, `requestIdOf`,
- *    `fetchJSON` and `healthCheck`.
+ *    `fetchJSON`, `isServiceMissing` and `healthCheck`.
  * 2. `locations`: `LocationFilters`, `getLocations`, `getAllLocations`, `getLocation`,
  *    `getNearbyLocations` and `geocodeZip`.
  * 3. `feedback`: `FeedbackKind`, `CreateFeedbackInput`, `FeedbackRecord` and `submitFeedback`.

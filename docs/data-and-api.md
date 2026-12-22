@@ -45,7 +45,7 @@ The `lib/api` wrapper `fetchJSON` throws an `ApiError` for any status outside 20
 
 The `openapi-fetch` layer throws its own `ApiError`, with `status` and `body`. Its message is the `detail` string, or `Request failed with status {status}`.
 
-Most pages show a fixed sentence and not the thrown message. Three places use the message. `/search` matches the text `not covered by the listings` in the message to show a ZIP-specific sentence, and no server code produces that text. `/feedback` shows the message when it is not empty and does not start with `API `. `ActivityLogForm` always shows the message. With this server, every error status gives a message that starts with `API `, so `/feedback` shows its fixed sentence and `ActivityLogForm` shows the `API {status}` text.
+Most pages show a fixed sentence and not the thrown message. `isServiceMissing` in [`lib/api/client.ts`](../client/src/lib/api/client.ts) accepts a 404, 405, or 501 without the client error body. `/explore`, `/results`, `/search`, the provider page, the registration form, `/feedback`, and `ActivityLogForm` then say that the server does not give the service. Three places use the thrown message. `/search` matches the text `not covered by the listings` to show a ZIP-specific sentence, and no server code produces that text. `/feedback` shows the message when it is not empty and does not start with `API `. It treats a 422 as a refused report form, which is what this server answers. `ActivityLogForm` shows the message for every other failure.
 
 An `Error` that is not an `ApiError` follows the same `/feedback` rule.
 
