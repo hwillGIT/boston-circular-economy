@@ -9,6 +9,7 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './pages/__root'
+import { Route as SearchRouteImport } from './pages/search'
 import { Route as ResultsRouteImport } from './pages/results'
 import { Route as RepairFormRouteImport } from './pages/repair-form'
 import { Route as FeedbackRouteImport } from './pages/feedback'
@@ -16,7 +17,6 @@ import { Route as FaqRouteImport } from './pages/faq'
 import { Route as ExploreRouteImport } from './pages/explore'
 import { Route as ConfirmationRouteImport } from './pages/confirmation'
 import { Route as IndexRouteImport } from './pages/index'
-import { Route as SearchIndexRouteImport } from './pages/search/index'
 import { Route as DevIndexRouteImport } from './pages/dev/index'
 import { Route as DecideIndexRouteImport } from './pages/decide/index'
 import { Route as OptionsOptionIdRouteImport } from './pages/options/$optionId'
@@ -33,6 +33,11 @@ import { Route as DevPrototypeFolderExampleIndexRouteImport } from './pages/dev/
 import { Route as DevFuzzySearchIndexRouteImport } from './pages/dev/fuzzy-search/index'
 import { Route as DecideServiceTypeIndexRouteImport } from './pages/decide/service-type/index'
 
+const SearchRoute = SearchRouteImport.update({
+  id: '/search',
+  path: '/search',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ResultsRoute = ResultsRouteImport.update({
   id: '/results',
   path: '/results',
@@ -66,11 +71,6 @@ const ConfirmationRoute = ConfirmationRouteImport.update({
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SearchIndexRoute = SearchIndexRouteImport.update({
-  id: '/search/',
-  path: '/search/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DevIndexRoute = DevIndexRouteImport.update({
@@ -158,6 +158,7 @@ export interface FileRoutesByFullPath {
   '/feedback': typeof FeedbackRoute
   '/repair-form': typeof RepairFormRoute
   '/results': typeof ResultsRoute
+  '/search': typeof SearchRoute
   '/decide/join': typeof DecideJoinRoute
   '/decide/recycle': typeof DecideRecycleRoute
   '/decide/repair': typeof DecideRepairRoute
@@ -170,7 +171,6 @@ export interface FileRoutesByFullPath {
   '/options/$optionId': typeof OptionsOptionIdRoute
   '/decide/': typeof DecideIndexRoute
   '/dev/': typeof DevIndexRoute
-  '/search/': typeof SearchIndexRoute
   '/decide/service-type/': typeof DecideServiceTypeIndexRoute
   '/dev/fuzzy-search/': typeof DevFuzzySearchIndexRoute
   '/dev/prototype-folder-example/': typeof DevPrototypeFolderExampleIndexRoute
@@ -183,6 +183,7 @@ export interface FileRoutesByTo {
   '/feedback': typeof FeedbackRoute
   '/repair-form': typeof RepairFormRoute
   '/results': typeof ResultsRoute
+  '/search': typeof SearchRoute
   '/decide/join': typeof DecideJoinRoute
   '/decide/recycle': typeof DecideRecycleRoute
   '/decide/repair': typeof DecideRepairRoute
@@ -195,7 +196,6 @@ export interface FileRoutesByTo {
   '/options/$optionId': typeof OptionsOptionIdRoute
   '/decide': typeof DecideIndexRoute
   '/dev': typeof DevIndexRoute
-  '/search': typeof SearchIndexRoute
   '/decide/service-type': typeof DecideServiceTypeIndexRoute
   '/dev/fuzzy-search': typeof DevFuzzySearchIndexRoute
   '/dev/prototype-folder-example': typeof DevPrototypeFolderExampleIndexRoute
@@ -209,6 +209,7 @@ export interface FileRoutesById {
   '/feedback': typeof FeedbackRoute
   '/repair-form': typeof RepairFormRoute
   '/results': typeof ResultsRoute
+  '/search': typeof SearchRoute
   '/decide/join': typeof DecideJoinRoute
   '/decide/recycle': typeof DecideRecycleRoute
   '/decide/repair': typeof DecideRepairRoute
@@ -221,7 +222,6 @@ export interface FileRoutesById {
   '/options/$optionId': typeof OptionsOptionIdRoute
   '/decide/': typeof DecideIndexRoute
   '/dev/': typeof DevIndexRoute
-  '/search/': typeof SearchIndexRoute
   '/decide/service-type/': typeof DecideServiceTypeIndexRoute
   '/dev/fuzzy-search/': typeof DevFuzzySearchIndexRoute
   '/dev/prototype-folder-example/': typeof DevPrototypeFolderExampleIndexRoute
@@ -236,6 +236,7 @@ export interface FileRouteTypes {
     | '/feedback'
     | '/repair-form'
     | '/results'
+    | '/search'
     | '/decide/join'
     | '/decide/recycle'
     | '/decide/repair'
@@ -248,7 +249,6 @@ export interface FileRouteTypes {
     | '/options/$optionId'
     | '/decide/'
     | '/dev/'
-    | '/search/'
     | '/decide/service-type/'
     | '/dev/fuzzy-search/'
     | '/dev/prototype-folder-example/'
@@ -261,6 +261,7 @@ export interface FileRouteTypes {
     | '/feedback'
     | '/repair-form'
     | '/results'
+    | '/search'
     | '/decide/join'
     | '/decide/recycle'
     | '/decide/repair'
@@ -273,7 +274,6 @@ export interface FileRouteTypes {
     | '/options/$optionId'
     | '/decide'
     | '/dev'
-    | '/search'
     | '/decide/service-type'
     | '/dev/fuzzy-search'
     | '/dev/prototype-folder-example'
@@ -286,6 +286,7 @@ export interface FileRouteTypes {
     | '/feedback'
     | '/repair-form'
     | '/results'
+    | '/search'
     | '/decide/join'
     | '/decide/recycle'
     | '/decide/repair'
@@ -298,7 +299,6 @@ export interface FileRouteTypes {
     | '/options/$optionId'
     | '/decide/'
     | '/dev/'
-    | '/search/'
     | '/decide/service-type/'
     | '/dev/fuzzy-search/'
     | '/dev/prototype-folder-example/'
@@ -312,6 +312,7 @@ export interface RootRouteChildren {
   FeedbackRoute: typeof FeedbackRoute
   RepairFormRoute: typeof RepairFormRoute
   ResultsRoute: typeof ResultsRoute
+  SearchRoute: typeof SearchRoute
   DecideJoinRoute: typeof DecideJoinRoute
   DecideRecycleRoute: typeof DecideRecycleRoute
   DecideRepairRoute: typeof DecideRepairRoute
@@ -324,7 +325,6 @@ export interface RootRouteChildren {
   OptionsOptionIdRoute: typeof OptionsOptionIdRoute
   DecideIndexRoute: typeof DecideIndexRoute
   DevIndexRoute: typeof DevIndexRoute
-  SearchIndexRoute: typeof SearchIndexRoute
   DecideServiceTypeIndexRoute: typeof DecideServiceTypeIndexRoute
   DevFuzzySearchIndexRoute: typeof DevFuzzySearchIndexRoute
   DevPrototypeFolderExampleIndexRoute: typeof DevPrototypeFolderExampleIndexRoute
@@ -332,6 +332,13 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/search': {
+      id: '/search'
+      path: '/search'
+      fullPath: '/search'
+      preLoaderRoute: typeof SearchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/results': {
       id: '/results'
       path: '/results'
@@ -379,13 +386,6 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/search/': {
-      id: '/search/'
-      path: '/search'
-      fullPath: '/search/'
-      preLoaderRoute: typeof SearchIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/dev/': {
@@ -504,6 +504,7 @@ const rootRouteChildren: RootRouteChildren = {
   FeedbackRoute: FeedbackRoute,
   RepairFormRoute: RepairFormRoute,
   ResultsRoute: ResultsRoute,
+  SearchRoute: SearchRoute,
   DecideJoinRoute: DecideJoinRoute,
   DecideRecycleRoute: DecideRecycleRoute,
   DecideRepairRoute: DecideRepairRoute,
@@ -516,7 +517,6 @@ const rootRouteChildren: RootRouteChildren = {
   OptionsOptionIdRoute: OptionsOptionIdRoute,
   DecideIndexRoute: DecideIndexRoute,
   DevIndexRoute: DevIndexRoute,
-  SearchIndexRoute: SearchIndexRoute,
   DecideServiceTypeIndexRoute: DecideServiceTypeIndexRoute,
   DevFuzzySearchIndexRoute: DevFuzzySearchIndexRoute,
   DevPrototypeFolderExampleIndexRoute: DevPrototypeFolderExampleIndexRoute,

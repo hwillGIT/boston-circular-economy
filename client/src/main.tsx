@@ -12,6 +12,8 @@ import './index.css';
  *
  * 1. Base path. `BASEPATH` is the path under which GitHub Pages serves the site, which matches the
  *    `base` option of `vite.config.ts`. Route paths in the app leave it out, and the router adds it.
+ *    The build also writes `404.html`, so this module runs at every route path. See
+ *    `pagesFallback` in `vite.config.ts`.
  * 2. Hash link. A shared link can carry a hash path such as `/#/search?zip=02131`. When the hash
  *    starts with `#/`, `replaceState` sets the URL to `BASEPATH` plus the hash without its `#`.
  *    The link then opens the page it names. The existing path and query are replaced.

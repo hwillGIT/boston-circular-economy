@@ -144,7 +144,7 @@ Code that talks to the backend lives in `src/api/`, with one file per backend en
 | `src/api/queryClient.ts` | Shared TanStack Query client and defaults |
 | `src/api/openapi.json`, `src/api/schema.d.ts` | Generated from the FastAPI code. Don't edit by hand. |
 
-Pages load data in their route `loader` and read it with `useSuspenseQuery`. See `src/pages/search/index.tsx` for an example with loading, error, and empty states.
+See `src/pages/search.tsx` for an example page with loading, error, and empty states.
 
 ### After changing the API
 
