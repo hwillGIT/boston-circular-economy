@@ -1,13 +1,19 @@
 /**
  * Renders the registration confirmation page at `/confirmation`.
  *
- * The URL carries a registration id and a provider id. The page reads that registration from the
- * tab that sent it, loads its provider, and shows the recorded name and contact. A reload keeps the
- * record. A shared link shows no name and no contact.
+ * The URL carries a registration id, a provider id, and the params of a `/search` link. The page
+ * reads that registration from the tab that sent it, loads its provider, and shows the recorded name
+ * and contact. A reload keeps a stored record. A shared link shows no name and no contact.
  */
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
-import { DecisionEmptyState, DecisionLayout } from '../decision';
+import {
+  DecisionEmptyState,
+  DecisionLayout,
+  parseSearchParams,
+  searchContext,
+  type SearchParams,
+} from '../decision';
 import { getLocation } from '../lib/api';
 import { readRegistration, type SavedRegistration } from '../lib/registrationStore';
 
@@ -26,9 +32,10 @@ export const Route = createFileRoute('/confirmation')({
  * Holds the search params of `/confirmation`.
  *
  * The router coerces a numeric-looking value to a number, so each id is a `string` or a `number`.
- * `registration` is the registration id. `location` is the provider id.
+ * `registration` is the registration id. `location` is the provider id. The `SearchParams` keys lead
+ * back to a `/search` list.
  */
-export interface ConfirmationSearchParams {
+export interface ConfirmationSearchParams extends SearchParams {
   registration?: string | number;
   location?: string | number;
 }
@@ -38,7 +45,8 @@ export interface ConfirmationSearchParams {
  *
  * @param raw - The search object from the router.
  * @returns A new object with `registration` and `location`. A key holds its value when the value
- *   is a `string` (including `''`) or an integer `number`. Any other value gives `undefined`.
+ *   is a `string` (including `''`) or an integer `number`. Any other value gives `undefined`. The
+ *   four `/search` params join it when `checkSearchParams` accepts them.
  *
  * @example
  * parseConfirmationSearchParams({ registration: '3', location: 24 });
@@ -54,6 +62,7 @@ export function parseConfirmationSearchParams(
       ? value
       : undefined;
   return {
+    ...searchContext(parseSearchParams(raw)),
     registration: asId(raw.registration),
     location: asId(raw.location),
   };
@@ -164,12 +173,16 @@ function ConfirmationPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [JSON.stringify(search)]);
 
+  // Holds the `/search` params, or `{}` for a visitor who came another way.
+  const link = searchContext(search);
+
   // Back target: the provider page for valid ids, the first decision step otherwise.
   const backToProvider = () =>
     check.valid
       ? void navigate({
           to: '/options/$optionId',
           params: { optionId: `location-${check.params.locationId}` },
+          search: link,
         })
       : void navigate({ to: '/decision/goal' });
 
@@ -288,8 +301,8 @@ function ConfirmationPage() {
     );
   }
 
-  // View 5: the found registration. `View repair form` carries the registration id and the
-  // provider id to `/repair-form`.
+  // View 5: the found registration. `View repair form` carries the registration id, the provider
+  // id, and the `/search` params to `/repair-form`.
   const { registration, providerName, providerPhone } = state;
 
   return (
@@ -340,7 +353,11 @@ function ConfirmationPage() {
           onClick={() =>
             void navigate({
               to: '/repair-form',
-              search: { registration: registration.id, location: check.params.locationId },
+              search: {
+                registration: registration.id,
+                location: check.params.locationId,
+                ...link,
+              },
             })
           }
         >
@@ -360,7 +377,12 @@ function ConfirmationPage() {
         <button
           className="decision-button decision-button--secondary"
           type="button"
-          onClick={() => void navigate({ to: '/results' })}
+          onClick={() =>
+            // A `/search` visitor returns to that list, and every other visitor to `/results`.
+            void (link.zipcode === undefined
+              ? navigate({ to: '/results' })
+              : navigate({ to: '/search', search: link }))
+          }
         >
           Back to results
         </button>

@@ -1,10 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { readRegistration, saveRegistration } from './registrationStore';
+
+let readRegistration: typeof import('./registrationStore').readRegistration;
+let saveRegistration: typeof import('./registrationStore').saveRegistration;
+
+// A fresh module stands for a fresh page load, which keeps the stored entries.
+async function loadPage() {
+  vi.resetModules();
+  ({ readRegistration, saveRegistration } = await import('./registrationStore'));
+}
 
 const record = { id: 2, locationId: 1, name: 'Sample Visitor', contact: '617-555-0100' };
 const stored = new Map<string, string>();
 
-beforeEach(() => {
+beforeEach(async () => {
+  await loadPage();
   stored.clear();
   vi.stubGlobal('window', {
     sessionStorage: {
@@ -27,15 +36,22 @@ describe('registrationStore', () => {
     expect(readRegistration(2, 3)).toBeUndefined();
   });
 
-  it('gives nothing for a damaged entry', () => {
+  it('reads back the record after a reload', async () => {
     saveRegistration(record);
+    await loadPage();
+    expect(readRegistration(2, 1)).toEqual(record);
+  });
+
+  it('gives nothing for a damaged entry', async () => {
+    saveRegistration(record);
+    await loadPage();
     for (const key of stored.keys()) stored.set(key, '{"name":1}');
     expect(readRegistration(2, 1)).toBeUndefined();
     for (const key of stored.keys()) stored.set(key, 'not json');
     expect(readRegistration(2, 1)).toBeUndefined();
   });
 
-  it('keeps a failed write inside the store', () => {
+  it('reads back the record of a failed write until the page reloads', async () => {
     vi.stubGlobal('window', {
       sessionStorage: {
         getItem: () => null,
@@ -45,5 +61,8 @@ describe('registrationStore', () => {
       },
     });
     expect(() => saveRegistration(record)).not.toThrow();
+    expect(readRegistration(2, 1)).toEqual(record);
+    await loadPage();
+    expect(readRegistration(2, 1)).toBeUndefined();
   });
 });

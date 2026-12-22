@@ -6,7 +6,16 @@
  */
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
-import { ChoiceCards, DecisionEmptyState, DecisionLayout, StickyActionBar, useJourneyState } from '../decision';
+import {
+  ChoiceCards,
+  DecisionEmptyState,
+  DecisionLayout,
+  parseSearchParams,
+  searchContext,
+  StickyActionBar,
+  useJourneyState,
+  type SearchParams,
+} from '../decision';
 import { getLocation } from '../lib/api';
 import { readRegistration } from '../lib/registrationStore';
 
@@ -26,9 +35,10 @@ export const Route = createFileRoute('/repair-form')({
  *
  * `location` is the provider id, and the note names that provider. `registration` is the optional
  * registration id that fills the name and contact fields. The router coerces a numeric-looking
- * value to a number, so each id is a `string` or a `number`.
+ * value to a number, so each id is a `string` or a `number`. The `SearchParams` keys lead back to a
+ * `/search` list.
  */
-export interface RepairFormSearchParams {
+export interface RepairFormSearchParams extends SearchParams {
   registration?: string | number;
   location?: string | number;
 }
@@ -38,7 +48,8 @@ export interface RepairFormSearchParams {
  *
  * @param raw - The search object from the router.
  * @returns A new object with `registration` and `location`. A key holds its value when the value
- *   is a `string` or an integer `number`. Any other value gives `undefined`.
+ *   is a `string` or an integer `number`. Any other value gives `undefined`. The four `/search`
+ *   params join it when `checkSearchParams` accepts them.
  *
  * @example
  * parseRepairFormSearchParams({ location: '24' });
@@ -52,6 +63,7 @@ export function parseRepairFormSearchParams(
       ? value
       : undefined;
   return {
+    ...searchContext(parseSearchParams(raw)),
     registration: asId(raw.registration),
     location: asId(raw.location),
   };
@@ -323,8 +335,8 @@ function RepairFormPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [JSON.stringify(search)]);
 
-  // Returns to `/confirmation` with the same ids, or to the first decision step when the ids are
-  // invalid. Step 1, the loading and load-error views, `Cancel`, and the `note` step use it.
+  // Returns to `/confirmation` with the same ids and `/search` params, or to the first decision step
+  // when the ids are invalid. Step 1, the loading and load-error views, `Cancel`, and the `note` step use it.
   const backToConfirmation = () =>
     check.valid
       ? void navigate({
@@ -334,6 +346,7 @@ function RepairFormPage() {
               ? { registration: check.params.registrationId }
               : {}),
             location: check.params.locationId,
+            ...searchContext(search),
           },
         })
       : void navigate({ to: '/decision/goal' });
