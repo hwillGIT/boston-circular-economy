@@ -43,7 +43,7 @@ import MapLegend from '../components/MapLegend';
 import ResultsSheet from '../components/ResultsSheet';
 import ViewSwitch, { type ResultsView } from '../components/ViewSwitch';
 import { COST_GROUP_WORDS, MARKER_COLORS, MARKER_LABELS } from '../lib/types';
-import { getLocations, isServiceMissing } from '../lib/api';
+import { getLocations, isServiceMissing, NO_PROVIDER_LIST } from '../lib/api';
 
 export const Route = createFileRoute('/results')({
   validateSearch: (search) => parseDecisionSearchParams(search),
@@ -242,7 +242,7 @@ function ResultsPage() {
         if (!cancelled) {
           setError(
             isServiceMissing(err)
-              ? 'This server does not give a provider list yet.'
+              ? NO_PROVIDER_LIST
               : 'We could not load preview listings right now.',
           );
         }
@@ -757,7 +757,7 @@ function ResultsPage() {
       {error && (
         <DecisionEmptyState
           title="The listings did not load"
-          actionLabel="Try again"
+          actionLabel={error === NO_PROVIDER_LIST ? undefined : 'Try again'}
           onAction={() => window.location.reload()}
         >
           <p>{error} Your answers are still saved for this browser session.</p>

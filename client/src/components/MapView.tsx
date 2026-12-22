@@ -53,7 +53,8 @@ interface MapViewProps {
   /** Holds the request id of the failed load, when the server gave one. It shows under the
    * failure message as `Reference`. */
   providersRequestId?: string | null;
-  /** Fires on the `Try again` button of the providers failure message. The page owns the fetch and its retry. */
+  /** Fires on the `Try again` button of the providers failure message. The page owns the fetch and its
+   * retry. Absent, the message shows `providersError` and no button. */
   onRetryProviders?: () => void;
   /** `true` when the fetch finished with no matching provider. The map stops and the empty message shows in the map area. */
   noResults?: boolean;
@@ -298,7 +299,7 @@ export default function MapView({
       {providersError ? (
         <div className="map-view-error" role="alert">
           <p className="map-view-error-title">{PROVIDERS_FAILURE_TITLE}</p>
-          <p>{PROVIDERS_FAILURE_BODY}</p>
+          <p>{onRetryProviders ? PROVIDERS_FAILURE_BODY : providersError}</p>
           {providersRequestId && <p>Reference: {providersRequestId}</p>}
           {onRetryProviders && (
             <button type="button" className="map-view-retry" onClick={onRetryProviders}>

@@ -14,6 +14,7 @@ import LocationDetail from '../components/LocationDetail';
 import ActivityLogForm from '../components/ActivityLogForm';
 import ExploreSidebar from '../components/ExploreSidebar';
 import { useExploreLocations } from '../hooks/useExploreLocations';
+import { NO_PROVIDER_LIST } from '../lib/api';
 import '../styles/forms.css';
 import './Explore.css';
 
@@ -63,6 +64,9 @@ function ExplorePage() {
     [hook.handleMarkerClick],
   );
 
+  // A server without the route gives the same answer to a second call, so that failure has no retry.
+  const retry = hook.error === NO_PROVIDER_LIST ? undefined : hook.retry;
+
   return (
     <div className="explore-page">
       {/* The skip link focuses the map container, `#explore-map .map-view-container`. */}
@@ -109,7 +113,7 @@ function ExplorePage() {
           // A provider fetch failure shows as text in the map area, with the request id and a retry.
           providersError={hook.error}
           providersRequestId={hook.errorRequestId}
-          onRetryProviders={hook.retry}
+          onRetryProviders={retry}
           // After the fetch finishes, a query that matches no location shows as text in the map
           // area. During loading the map shows its loading state.
           noResults={!hook.loading && !hook.error && hook.filteredLocations.length === 0}
@@ -162,7 +166,7 @@ function ExplorePage() {
         loading={hook.loading}
         error={hook.error}
         errorRequestId={hook.errorRequestId}
-        onRetry={hook.retry}
+        onRetry={retry}
         hoveredId={hook.hoveredId}
         setHoveredId={hook.setHoveredId}
         selectedId={hook.selectedId}

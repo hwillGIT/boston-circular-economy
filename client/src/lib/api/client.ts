@@ -212,6 +212,9 @@ export async function fetchJSON<T>(url: string, options?: RequestInit): Promise<
   return res.json();
 }
 
+/** Tells the visitor that the server has no provider list. A page with this message offers no retry. */
+export const NO_PROVIDER_LIST = 'This server does not give a provider list yet.';
+
 /**
  * Tells whether a failed call reached a server that lacks the route.
  *

@@ -28,7 +28,7 @@ import MapView from '../components/MapView';
 import MapLegend from '../components/MapLegend';
 import ViewSwitch, { type ResultsView } from '../components/ViewSwitch';
 import { COST_GROUP_WORDS, MARKER_COLORS, MARKER_LABELS } from '../lib/types';
-import { getLocations, isServiceMissing } from '../lib/api';
+import { getLocations, isServiceMissing, NO_PROVIDER_LIST } from '../lib/api';
 
 /**
  * Declares the route for `/search`.
@@ -144,7 +144,7 @@ function SearchPage() {
             `We do not have listings under ZIP ${params.zipcode} yet, so we cannot work out distances from it. Try a Boston-area ZIP, or go back and choose another search.`,
           );
         } else if (isServiceMissing(err)) {
-          setError('This server does not give a provider list yet.');
+          setError(NO_PROVIDER_LIST);
         } else {
           setError('We could not load listings right now.');
         }
@@ -509,7 +509,7 @@ function SearchPage() {
       {error && (
         <DecisionEmptyState
           title="The listings did not load"
-          actionLabel="Try again"
+          actionLabel={error === NO_PROVIDER_LIST ? undefined : 'Try again'}
           onAction={() => window.location.reload()}
         >
           <p>{error}</p>
