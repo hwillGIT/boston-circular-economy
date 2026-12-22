@@ -46,6 +46,7 @@ wait_ready() {
 case "${1:-}" in
   start)
     need_docker
+    sh ./prototype-preflight.sh . || exit 1
     echo "Building the prototype from your latest code in this folder..."
     if ! PROTOTYPE_PORT="$PORT" docker compose up --build -d; then
       echo ""
