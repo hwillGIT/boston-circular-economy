@@ -157,6 +157,7 @@ function ExplorePage() {
         setActiveActivity={hook.setActiveActivity}
         activeMBTA={hook.activeMBTA}
         setActiveMBTA={hook.setActiveMBTA}
+        onClearFilters={hook.clearFilters}
         activityFilters={hook.activityFilters}
         loading={hook.loading}
         error={hook.error}

@@ -53,6 +53,8 @@ export const EXPLORE_PROVIDERS_ERROR =
  * - Handlers: `handleMarkerClick(id)` and `handleCardClick(location)` select a row.
  *   `handleCloseDetail()` clears the selection.
  * - Map: `mapMoved` (`false`), `handleMapMove(bounds)`, and `handleSearchArea()`.
+ * - Reset: `clearFilters()` sets each filter to its default, drops the bounds filter, and sets
+ *   `mapMoved` to `false`.
  *
  * @example
  * // getAllLocations resolves three rows: id 1 at the Park Street coordinates (42.3564, -71.0624),
@@ -259,6 +261,17 @@ export function useExploreLocations() {
     }
   }, [mapBounds]);
 
+  // Resets each filter at once. After an empty area search, the search text, activity, and MBTA line
+  // can already hold their defaults, so the effect below would leave the bounds filter in place.
+  const clearFilters = useCallback(() => {
+    setSearchQuery('');
+    setActiveActivity(null);
+    setActiveMBTA('all');
+    setActiveCostKind(null);
+    setBoundsFilter(null);
+    setMapMoved(false);
+  }, []);
+
   // A change of search text, activity, or MBTA line starts a new search, so the bounds filter and
   // the button clear. The legend pick leaves the bounds filter in place.
   useEffect(() => {
@@ -278,6 +291,7 @@ export function useExploreLocations() {
     setActiveActivity,
     activeMBTA,
     setActiveMBTA,
+    clearFilters,
     activeCostKind,
     setActiveCostKind,
     costKindCounts,
