@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, fetchJSON, requestIdOf } from './client';
+import { ApiError, fetchJSON, isServiceMissing, requestIdOf } from './client';
 
 // S8.3: a failed call throws an ApiError whose message is the server's
 // plain-words message and whose requestId is the id to quote in
@@ -74,4 +74,36 @@ describe('fetchJSON errors (S8.3)', () => {
     expect((caught as ApiError).requestId).toBeNull();
     expect(requestIdOf(new Error('plain'))).toBeNull();
   });
+});
+
+describe('isServiceMissing', () => {
+  const error = (status: number, message: string) => new ApiError(status, 'UNKNOWN', message, null);
+
+  it.each([404, 405, 501])('reads a %i without the error body as a missing service', (status) => {
+    expect(isServiceMissing(error(status, `API ${status}: Not Found`))).toBe(true);
+  });
+
+  it('keeps a server message, another status, and a network failure apart', () => {
+    expect(isServiceMissing(error(404, 'This listing is closed.'))).toBe(false);
+    expect(isServiceMissing(error(500, 'API 500: Server Error'))).toBe(false);
+    expect(isServiceMissing(new TypeError('Failed to fetch'))).toBe(false);
+  });
+});
+
+describe('isServiceMissing on a fetched failure', () => {
+  const failure = async (body: unknown) => {
+    stubFailedFetch(404, body, null);
+    vi.stubGlobal('localStorage', { getItem: () => null });
+    return isServiceMissing(await fetchJSON('/x').catch((err: unknown) => err));
+  };
+
+  it.each([{ detail: 'Not Found' }, '', 'Not Found', '<h1>404</h1>'])(
+    'reads the 404 body %j as a missing route',
+    async (body) => expect(await failure(body)).toBe(true),
+  );
+
+  it.each([{ detail: 'Location not found' }, { detail: [{ msg: 'no such row' }] }])(
+    'reads the 404 body %j as a missing record',
+    async (body) => expect(await failure(body)).toBe(false),
+  );
 });

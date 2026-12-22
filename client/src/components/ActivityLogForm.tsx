@@ -8,7 +8,7 @@
  */
 import React, { useState, useEffect } from 'react';
 import type { Location } from '../lib/types';
-import { logActivity } from '../lib/api';
+import { isServiceMissing, logActivity } from '../lib/api';
 import { recordActivity } from '../lib/streaks';
 import { estimateMultiImpact } from '../lib/co2';
 import '../styles/forms.css';
@@ -59,8 +59,9 @@ interface ActivityLogFormProps {
  * 3. `logActivity` sends the payload as a `POST` to the activities endpoint under `API_BASE`.
  * 4. On success, `recordActivity` updates the weekly streak and the success view replaces the form.
  *    After 3000 ms the form calls `onSuccess` and then `onClose`.
- * 5. On failure, `error` holds the error message, or `Failed to log activity` for a value that is
- *    not an `Error`. The form stays open with the entered values.
+ * 5. On failure, a missing route sets `error` to the missing-service sentence. Otherwise `error`
+ *    holds the error message, or `Failed to log activity` for a value that is not an `Error`. The
+ *    form stays open with the entered values.
  * 6. `isSubmitting` returns to `false` in both cases.
  *
  * The success view shows the CO₂ figure and the equivalency of the estimate, and the credits when
@@ -160,7 +161,8 @@ const ActivityLogForm: React.FC<ActivityLogFormProps> = ({ location, onClose, on
         onClose();
       }, 3000);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to log activity');
+      if (isServiceMissing(err)) setError('This server does not record activities yet.');
+      else setError(err instanceof Error ? err.message : 'Failed to log activity');
     } finally {
       setIsSubmitting(false);
     }

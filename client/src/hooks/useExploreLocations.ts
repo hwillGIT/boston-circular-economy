@@ -5,7 +5,7 @@
  * same filtered set.
  */
 import { useState, useEffect, useMemo, useCallback } from 'react';
-import { getAllLocations } from '../lib/api';
+import { getAllLocations, isServiceMissing, NO_PROVIDER_LIST } from '../lib/api';
 import { requestIdOf } from '../lib/api/client';
 import type { Location } from '../lib/types';
 import { findNearestStation, getNearbyLines } from '../lib/mbta';
@@ -28,7 +28,8 @@ export const EXPLORE_PROVIDERS_ERROR =
  *    `getAllLocations()`. The first render runs it from an effect, and `retry` runs it again.
  * 3. Enrich. A provider with a station within 800 m gains `mbta_line`, `mbta_station`, and
  *    `walk_minutes` from `findNearestStation`. Any other provider passes through unchanged.
- * 4. Failure. A rejection sets `error` to `EXPLORE_PROVIDERS_ERROR` and `errorRequestId` to the
+ * 4. Failure. A rejection sets `error` to `NO_PROVIDER_LIST` when `isServiceMissing`
+ *    accepts it, else to `EXPLORE_PROVIDERS_ERROR`. It sets `errorRequestId` to the
  *    request id of an `ApiError`, else `null`. The rows of an earlier load stay in `locations`.
  * 5. Filter. `filteredLocations` applies the map bounds, the search text, the activity, the
  *    Massachusetts Bay Transportation Authority (MBTA) line, and the cost kind, in that order.
@@ -139,7 +140,7 @@ export function useExploreLocations() {
       })
       // Step 4: the failure view shows the fixed message, and the request id when the error has one.
       .catch((err: unknown) => {
-        setError(EXPLORE_PROVIDERS_ERROR);
+        setError(isServiceMissing(err) ? NO_PROVIDER_LIST : EXPLORE_PROVIDERS_ERROR);
         setErrorRequestId(requestIdOf(err));
         setLoading(false);
       });

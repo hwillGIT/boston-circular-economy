@@ -8,7 +8,7 @@
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { StickyActionBar } from '../decision';
-import { getLocation, submitFeedback, type FeedbackKind } from '../lib/api';
+import { ApiError, getLocation, isServiceMissing, submitFeedback, type FeedbackKind } from '../lib/api';
 import './Feedback.css';
 
 /**
@@ -250,13 +250,14 @@ function FeedbackPage() {
     } catch (err) {
       // `fetchJSON` sets the error message to the server's message when the response body has one,
       // and to `API <status>: ...` otherwise. The form shows any non-empty message that does not
-      // start with `API `, and shows a retry line for every other case.
+      // start with `API `. A missing route, or a 422 from a server with another report body, gets
+      // the service sentence. Every other case gets a retry line.
       const text = err instanceof Error ? err.message : '';
-      setSubmitError(
-        text !== '' && !text.startsWith('API ')
-          ? text
-          : 'We could not send your feedback. Try again.',
-      );
+      const refused = isServiceMissing(err) || (err instanceof ApiError && err.status === 422);
+      if (text !== '' && !text.startsWith('API ')) setSubmitError(text);
+      else if (refused)
+        setSubmitError('This server does not accept feedback reports yet. Your text stays in the form.');
+      else setSubmitError('We could not send your feedback. Try again.');
     } finally {
       setSending(false);
     }
