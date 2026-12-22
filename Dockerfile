@@ -5,15 +5,22 @@
 # Boundary: the build needs the internet. Running needs it only for
 # the map background (OpenFreeMap tiles).
 
+# ---- Stage 0: stop with a plain message when the source is absent ----
+# Later stages copy from this one, so this check runs before them.
+FROM node:24-bookworm@sha256:2eff7bfe375e165896a9398f15ec98647a1882909c9fb31fca16dd3e1dfe3624 AS source
+WORKDIR /src
+COPY . .
+RUN sh prototype-preflight.sh
+
 # ---- Stage 1: install and build ----
 FROM node:24-bookworm@sha256:2eff7bfe375e165896a9398f15ec98647a1882909c9fb31fca16dd3e1dfe3624 AS build
 WORKDIR /app
-COPY package.json package-lock.json ./
-COPY client/package.json client/
-COPY server/package.json server/
+COPY --from=source /src/package.json /src/package-lock.json ./
+COPY --from=source /src/client/package.json client/
+COPY --from=source /src/server/package.json server/
 RUN --mount=type=cache,target=/root/.npm npm ci --include=dev
-COPY client/ client/
-COPY server/ server/
+COPY --from=source /src/client/ client/
+COPY --from=source /src/server/ server/
 RUN cd client && ../node_modules/.bin/vite build \
  && cd ../server && ../node_modules/.bin/esbuild src/index.ts \
       --bundle --platform=node --format=esm \
@@ -29,11 +36,11 @@ ENV NODE_ENV=production \
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/client/dist ./client/dist
 COPY --from=build /app/server/dist ./server/dist
-COPY package.json ./
+COPY --from=source /src/package.json ./
 # Read-only seed. First start copies it to the data volume.
 # Rebuilds never touch the volume. See docker-entrypoint.sh.
-COPY dev.db ./seed/dev.db
-COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+COPY --from=source /src/dev.db ./seed/dev.db
+COPY --from=source /src/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 RUN chmod 755 /usr/local/bin/docker-entrypoint.sh \
  && chmod 444 /app/seed/dev.db \
  && sha256sum /app/seed/dev.db | cut -d' ' -f1 > /app/seed/dev.db.sha256 \

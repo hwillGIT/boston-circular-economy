@@ -54,6 +54,21 @@ Licence note: Docker Desktop is free for personal use and for
 small businesses. Large organisations may need a paid plan.
 Check the Docker terms for your case.
 
+## Add the prototype source
+
+The image holds the local prototype. The repository does not.
+
+1. Make a separate copy of this repository.
+2. In that copy, delete the client/ and server/ folders.
+3. Copy these from the prototype into that copy:
+   - client/ and server/
+   - package.json and package-lock.json
+   - dev.db
+4. Do not commit these files.
+
+Until they are there, ./prototype start and docker compose up
+stop and name what is missing.
+
 ## Run it
 
 From the project folder:
