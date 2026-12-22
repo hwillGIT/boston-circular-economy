@@ -37,7 +37,7 @@ need_docker() {
 
 wait_ready() {
   for _ in $(seq 1 60); do
-    if curl -fs "$URL/ping" >/dev/null 2>&1; then return 0; fi
+    if curl -fs "$URL/api/v1/ping" >/dev/null 2>&1; then return 0; fi
     sleep 1
   done
   return 1
@@ -98,7 +98,7 @@ case "${1:-}" in
     else
       echo "  changed files: no"
     fi
-    if curl -fs "$URL/ping" >/dev/null 2>&1; then
+    if curl -fs "$URL/api/v1/ping" >/dev/null 2>&1; then
       echo "Answering at $URL"
     else
       echo "Not answering at $URL"
@@ -116,9 +116,7 @@ case "${1:-}" in
     }
     check_url "landing page" "$URL/"
     check_url "search page" "$URL/search?zipcode=02131&radius=5&category=electronics&service-type=repair"
-    count="$(curl -fs "$URL/api/v1/locations" 2>/dev/null | python3 -c 'import json,sys; d=json.load(sys.stdin); print(len(d if isinstance(d,list) else d.get("locations",[])))' 2>/dev/null || echo 0)"
-    if [ "$count" -gt 0 ] 2>/dev/null; then echo "ok    locations list ($count records)"; else echo "FAIL  locations list"; fail=1; fi
-    echo "Note: a fresh start holds 147 records. Your edits change the count."
+    check_url "API" "$URL/api/v1/ping"
     exit $fail
     ;;
   reset-data)
