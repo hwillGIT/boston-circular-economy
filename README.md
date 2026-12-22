@@ -66,7 +66,7 @@ Run each command from the repository root unless the line says otherwise.
 | Fetch source data | `uv run scrape-to-local` |
 | Merge source data | `uv run merge-process-to-local` |
 
-Two commands fail. `npm run build -w client` stops on two type errors in `pages/search.tsx`, because the committed `client/src/routeTree.gen.ts` is stale. `npm test` and `npm run dev` regenerate that file, and the build then succeeds. `npm run lint -w client` reports errors in existing files.
+`npm run lint -w client` reports errors in existing files.
 
 Tests marked `network` are skipped by default. `uv run pytest -m network` runs them against live services.
 The client dev server forwards `/api` requests to `http://127.0.0.1:8000`.
