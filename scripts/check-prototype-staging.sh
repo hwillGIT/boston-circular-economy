@@ -72,9 +72,9 @@ fi
 
 # A tree with the source passes.
 staged="$work/staged"
-mkdir -p "$staged/server/src" "$staged/client/src/decision"
+mkdir -p "$staged/server/src" "$staged/client/src/lib/api"
 touch "$staged/server/package.json" "$staged/server/src/index.ts" "$staged/dev.db" \
-  "$staged/client/package.json"
+  "$staged/client/package.json" "$staged/client/src/lib/api/eventRegistrations.ts"
 echo '{"workspaces":["client","server"]}' >"$staged/package.json"
 printf '{\n  "packages": {\n    "server": {\n    }\n  }\n}\n' >"$staged/package-lock.json"
 
@@ -104,7 +104,7 @@ fresh() {
 
 lock='the "server" entry in package-lock.json'
 workspace='the "server" workspace in package.json'
-marker='client/src/decision/ (the prototype client)'
+marker='client/src/lib/api/eventRegistrations.ts (the prototype client)'
 
 fresh
 passes "a staged tree"
@@ -127,6 +127,9 @@ rm -rf "$work/case/client"
 mkdir "$work/case/client"
 cp -R "$root/client/src" "$root/client/package.json" "$work/case/client/"
 stops "the repository's client/" "$marker"
+# Ported prototype folders reach the repository, so one folder is no proof.
+mkdir -p "$work/case/client/src/decision"
+stops "the repository's client/ with a decision folder" "$marker"
 fresh
 rm -rf "$work/case/client"
 stops "an absent client/" "client/package.json"

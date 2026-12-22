@@ -10,10 +10,12 @@ miss() {
 }
 # The repository tracks its own client/, package.json and package-lock.json,
 # so each of the three is tested for a part that only the prototype has.
+# Event registration is a prototype feature that marks the prototype client.
 for file in server/package.json server/src/index.ts dev.db client/package.json; do
   [ -f "$dir/$file" ] || miss "$file"
 done
-[ -d "$dir/client/src/decision" ] || miss 'client/src/decision/ (the prototype client)'
+marker=client/src/lib/api/eventRegistrations.ts
+[ -f "$dir/$marker" ] || miss "$marker (the prototype client)"
 # npm installs the server packages only when "workspaces" lists the server folder.
 tr -d '[:space:]' 2>/dev/null <"$dir/package.json" |
   grep -Eo '"workspaces":(\{"packages":)?\[[^]]*\]' |
