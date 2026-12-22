@@ -37,6 +37,9 @@ __pycache__/
 # Prototype seed database, added by hand for a Docker build
 /dev.db*
 
+# Backups from ./prototype reset-data
+/prototype-data-backup-*
+
 # Local data store
 etl/data/
 etl/src/etl/data/

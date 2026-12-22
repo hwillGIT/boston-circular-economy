@@ -100,7 +100,11 @@ First start copies the seed data into a Docker volume.
 The app writes only there.
 Rebuilds never touch the volume. Your changes survive.
 A new seed prints a notice. It never replaces your data.
-Reset saves a backup file first and asks before it removes data.
+Reset asks first, then stops the prototype and saves the data folder
+to prototype-data-backup-<date>-<time>.tar in your folder.
+It removes the data only after that file reads back.
+If the backup fails, reset stops and your data stays.
+The file holds account data. Do not share or commit it.
 
 ## Edit, rebuild, refresh
 
