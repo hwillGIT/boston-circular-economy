@@ -116,9 +116,11 @@ describe('journey validation', () => {
     ]);
     expect(plans.circular.map((query) => query.activity)).toEqual([
       'donation_drop',
+      'donation_pick',
+      'resale_buy',
       'resale_sell',
-      'lending',
       'renting',
+      'lending',
     ]);
     expect(plans.recycle).toEqual([{ activity: 'recycle', limit: 100 }]);
     // S3.1: each single query is bounded by the API maximum (100); the
@@ -394,6 +396,19 @@ describe('repair option adapter', () => {
     expect(options.find((option) => option.name === 'Untiered Lending')?.costGroup).toBe(
       'unknown',
     );
+  });
+
+  it('requests every activity that the circular adapter accepts', () => {
+    const activities = ['repair_free', 'repair_paid', ...REUSE_ACTIVITY_NAMES, 'recycle'];
+    const accepted = activities.filter((activity, index) => {
+      const offer = location({
+        id: index + 70,
+        name: `Offer ${index}`,
+        services: [{ id: index + 70, location_id: index + 70, activity, item_category: 'electronics' }],
+      });
+      return adaptRepairOptions([offer], { ...completeJourney, goal: 'circular' }).length === 1;
+    });
+    expect(resultQueriesForGoal('circular').map((query) => query.activity)).toEqual(accepted);
   });
 
   it('adapts every service activity in the circular request plan', () => {

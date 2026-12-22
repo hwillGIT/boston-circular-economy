@@ -111,7 +111,9 @@ export function resultQueriesForServiceType(
  * @param goal - The journey goal. Optional. An absent or unknown goal takes the `repair` branch.
  * @returns A new array of entries, by goal:
  *   - `reuse`: the eight reuse activities, each with `limit` 100.
- *   - `circular`: `donation_drop`, `resale_sell`, `lending`, and `renting`, each with `limit` 25.
+ *   - `circular`: each activity that `adaptRepairOptions` keeps for this goal, each with `limit` 25.
+ *     The six are `donation_drop`, `donation_pick`, `resale_buy`, `resale_sell`, `renting`, and
+ *     `lending`.
  *   - `recycle`: one entry for `recycle` with `limit` 100.
  *   - `repair`, `undefined`, and any other value: `repair_free` and `repair_paid`, each with `limit` 100.
  * @remarks The results page joins the `activity` values of the entries into one comma list and
@@ -121,7 +123,7 @@ export function resultQueriesForServiceType(
  * resultQueriesForGoal('recycle'); // [{ activity: 'recycle', limit: 100 }]
  * resultQueriesForGoal(); // [{ activity: 'repair_free', limit: 100 }, { activity: 'repair_paid', limit: 100 }]
  * resultQueriesForGoal('circular').map((entry) => entry.activity);
- * // ['donation_drop', 'resale_sell', 'lending', 'renting']
+ * // ['donation_drop', 'donation_pick', 'resale_buy', 'resale_sell', 'renting', 'lending']
  */
 export function resultQueriesForGoal(goal?: DecisionGoal): ResultQuery[] {
   switch (goal) {
@@ -131,9 +133,11 @@ export function resultQueriesForGoal(goal?: DecisionGoal): ResultQuery[] {
     case 'circular':
       return [
         { activity: 'donation_drop', limit: 25 },
+        { activity: 'donation_pick', limit: 25 },
+        { activity: 'resale_buy', limit: 25 },
         { activity: 'resale_sell', limit: 25 },
-        { activity: 'lending', limit: 25 },
         { activity: 'renting', limit: 25 },
+        { activity: 'lending', limit: 25 },
       ];
     case 'recycle':
       // One entry for the `recycle` activity, which `optionAdapter.ts` matches as `Recycling option`.
