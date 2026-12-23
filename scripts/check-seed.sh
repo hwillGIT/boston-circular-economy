@@ -59,7 +59,11 @@ if [ "$before" = "$(cat "$work/wal/dev.db" "$work/wal/dev.db-wal" | shasum | cut
 else
   bad "wal: the input files stay unchanged"
 fi
-if ! grep -q '^Warning' <<<"$output"; then ok "wal: no account warning"; else bad "wal: no account warning"; fi
+if ! grep -q '^Warning' <<<"$output" && [ ! -e "$work/wal.db.warning" ]; then
+  ok "wal: no account warning"
+else
+  bad "wal: no account warning"
+fi
 cp "$work/wal.db" "$work/first.db"
 rm "$work/wal.db"
 seed wal
@@ -77,6 +81,12 @@ else
   bad "accounts: warns (exit $status)"
 fi
 
+if grep -q '^Warning: the seed holds 4 accounts' "$work/accounts.db.warning" 2>/dev/null; then
+  ok "accounts: the warning is kept beside the seed"
+else
+  bad "accounts: the warning is kept beside the seed"
+fi
+
 make "$work/empty" 0 0
 stops empty "holds no listings"
 make "$work/lost-wal" 3 0
@@ -86,7 +96,7 @@ mkdir -p "$work/damaged"
 printf 'text, not a database, padded to pass the header read' >"$work/damaged/dev.db"
 stops damaged "cannot be read"
 
-if grep -qxF 'COPY --from=seed /seed/out/dev.db ./seed/dev.db' "$root/Dockerfile"; then
+if grep -qxF 'COPY --from=seed /seed/out/ ./seed/' "$root/Dockerfile"; then
   ok "the image takes its seed from the seed step"
 else
   bad "the image takes its seed from the seed step"

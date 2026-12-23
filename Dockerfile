@@ -60,7 +60,8 @@ RUN node server/dist/prototype-imports.mjs /tmp/meta.json better-sqlite3 \
  && rm server/dist/prototype-imports.mjs /tmp/meta.json
 # Read-only seed. First start copies it to the data volume.
 # Rebuilds never touch the volume. See docker-entrypoint.sh.
-COPY --from=seed /seed/out/dev.db ./seed/dev.db
+# The folder also holds dev.db.warning when the seed holds accounts.
+COPY --from=seed /seed/out/ ./seed/
 COPY --from=source /src/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 RUN chmod 755 /usr/local/bin/docker-entrypoint.sh \
  && chmod 444 /app/seed/dev.db \

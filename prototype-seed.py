@@ -7,6 +7,7 @@ checkpoint. The output is one file that holds the rows of dev.db and of
 dev.db-wal. The input files stay unchanged.
 
 Exit 0: the output is written, and a line states its count of listings.
+A seed with accounts or sessions also writes <output file>.warning.
 Exit 1: dev.db is damaged or holds no listings, and a line names the fix.
 """
 
@@ -62,8 +63,13 @@ def main(source, output):
             )
     print(f"Seed listings: {listings}")
     if accounts or sessions:
-        print(f"Warning: the seed holds {accounts} accounts and {sessions} sessions.")
-        print("Keep this image on this computer. Do not publish or share it.")
+        warning = (
+            f"Warning: the seed holds {accounts} accounts and {sessions} sessions.\n"
+            "Keep this image on this computer. Do not publish or share it.\n"
+        )
+        # The build log can hide this line, so the image keeps a copy.
+        Path(f"{output}.warning").write_text(warning)
+        print(warning, end="")
 
 
 if __name__ == "__main__":
