@@ -56,7 +56,7 @@ A business folder uses the same file names as the others:
     entry in the website's
     [`errorCatalog.ts`](../client/src/lib/errors/errorCatalog.ts). Visitors read the words in that entry,
     which the product team writes. Its own message is for people who use the API without the website.
-    (checked by `tests/test_error_catalog.py` in the root)
+    A rule without a code gets one from `scripts/complete_refusals.py`, before the tests run.
 12. **Every file, class, function, and constant explains itself in everyday words.** (checked by
     `tests/test_comments.py` in the root) [CONTRIBUTING.md](../CONTRIBUTING.md#how-do-i-comment-code) says
     how. Docstrings of routes and of the models they use also appear in the API documentation at `/docs`,

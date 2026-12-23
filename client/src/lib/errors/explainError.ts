@@ -1,9 +1,18 @@
 /**
  * @fileoverview explainError.ts
  *
- * Think of this file as the person who looks things up in the phrase book. A browser says
- * "TypeError: Failed to fetch". This file finds the entry in `errorCatalog.ts` that a visitor
- * understands.
+ * What does it mean to explain an error? Think of an interpreter at a hospital. The doctor speaks in
+ * medical terms, the patient hears plain words, and the file on the desk keeps the exact terms. This
+ * file takes an error in the computer's language and finds the words for the visitor in
+ * `errorCatalog.ts`. The original stays with it, for the people who look after the site.
+ *
+ * How this file works:
+ *
+ * 1. `mapBrowserErrorToCatalog` is the main interpreter. It takes any error and gives back an entry.
+ * 2. `explainRefusal` handles the times our server says no on purpose, such as "The clinic has your
+ *    item."
+ * 3. `fillIn` and `withCause` put real values into an entry, such as a ZIP code.
+ * 4. `wasCancelled` recognizes something that looks like an error and is none.
  */
 
 import { ApiError, requestIdOf } from '../api/client';
@@ -88,21 +97,29 @@ export function explainRefusal(error: unknown): ErrorDefinition | undefined {
 }
 
 /**
- * Finds the entry for an error. The order matters, since some errors look alike: a browser
- * without a connection reports "Failed to fetch" as well.
+ * Finds the entry for an error, like a doctor who rules things out one at a time. The order matters,
+ * since some errors look alike: a browser without a connection reports "Failed to fetch" as well.
  */
 function lookUp(error: unknown): ErrorDefinition {
+  // 1. The server answered. Its own code comes first, then the number of the answer.
   if (error instanceof ApiError)
     return explainRefusal(error) ?? BY_STATUS[error.status] ?? ERROR_CATALOG.INTERNAL_SERVER_ERROR;
+
+  // 2. This is not even an error, so we only know that the page failed.
   if (!(error instanceof Error)) return ERROR_CATALOG.CLIENT_RENDER_ERROR;
 
+  // 3. Nothing came back. Ask the browser whether it is offline before we blame the server.
   const partMissing = MISSING_PART.test(error.message);
   if (partMissing || NO_ANSWER.test(error.message)) {
     if (typeof navigator !== 'undefined' && navigator.onLine === false)
       return ERROR_CATALOG.NETWORK_OFFLINE;
     return partMissing ? ERROR_CATALOG.CHUNK_LOAD_FAILED : ERROR_CATALOG.SERVER_UNREACHABLE;
   }
+
+  // 4. The answer took too long.
   if (error.name === 'TimeoutError') return ERROR_CATALOG.REQUEST_TIMEOUT;
+
+  // 5. Anything else is a mistake in the page itself.
   return ERROR_CATALOG.CLIENT_RENDER_ERROR;
 }
 

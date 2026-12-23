@@ -1,23 +1,32 @@
 /**
  * @fileoverview errorCatalog.ts
  *
- * Think of this file as a phrase book with one entry for every error the site can have. Developers
- * add the entry. The product team writes what the visitor reads.
+ * What is an error catalog? Things go wrong in every app: the internet drops out, a server breaks, or
+ * someone skips a question. A computer describes that in its own language, such as "TypeError: Failed
+ * to fetch". An error catalog is a phrase book. For everything that can go wrong, it holds the words a
+ * person understands.
  *
- * Product team: change only the words after `title`, `message`, and `hint`. Say what happened in
- * everyday words, and then what the visitor can do. Leave words in curly braces, such as `{zip}`,
- * as they are. The site puts the real value there.
+ * How this file works:
  *
- * Developers: give a new error an entry in the group of its page.
+ * 1. Every error has one entry. The line above it says when the error happens and what the visitor was
+ *    doing.
+ * 2. The `code` is its name for the people who look after the site. It never changes once it is in use,
+ *    like a license plate, so an old log stays readable.
+ * 3. The `title`, `message`, and `hint` are what the visitor reads.
+ * 4. `explainError.ts` looks up the entry when something goes wrong, and the page shows it.
  *
- * - The line above an entry says when it happens and what the visitor was doing.
- * - The code never changes once it is in use, so old logs stay readable.
- * - Pages get their words from here, and the build fails when one of them brings its own.
- *   `tests/test_error_catalog.py` says how that is checked.
+ * Who does what:
+ *
+ * - Developers add the entry, with a first try at the words. Whoever forgets gets help: a program on
+ *   GitHub adds the entry and marks it with "Words: draft". See `scripts/complete-error-catalog.mjs`.
+ * - The product team writes the final words, and removes "Words: draft". Say what happened in everyday
+ *   words, and then what the visitor can do. Leave words in curly braces, such as `{zip}`, as they are.
+ *   They are like the blanks on a form: the site fills in the real value.
  */
 
 /**
- * What the visitor can do about it. It tells the writer which button stands below the message.
+ * What the visitor can do about it. Think of the sign on a closed shop door: it says "Back in five
+ * minutes" or "Use the other entrance". This tells the writer which button stands below the message.
  *
  * - `retry`: do the same thing again.
  * - `reload`: load the whole page again.
@@ -25,7 +34,7 @@
  */
 export type NextStep = 'retry' | 'reload' | 'fix';
 
-/** One entry in the phrase book. */
+/** One entry in the phrase book. Every entry has the same parts, so none can be forgotten. */
 export interface ErrorDefinition {
   /** A short name for the people who look after the site. */
   readonly code: string;

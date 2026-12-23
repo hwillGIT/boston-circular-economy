@@ -37,6 +37,9 @@ jobs:
           cache-dependency-path: ./package-lock.json
       - name: Install dependencies
         run: npm ci
+      # Moves loose words into the catalog, so they never stop a deployment.
+      - name: Complete the error catalog
+        run: npm run errors:complete -w client
       - name: Build
         run: npm run build -w client
       - name: Setup Pages

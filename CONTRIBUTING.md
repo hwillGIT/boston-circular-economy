@@ -123,6 +123,12 @@ In Python the same comments are docstrings: one at the top of the file, and one 
 
 `npm run lint -w client` reports every TypeScript part without a comment (the rule is [`explain-code`](client/eslint-rules/explain-code.js)). `uv run pytest` does the same for Python (see [`tests/test_comments.py`](tests/test_comments.py)). Both can see that a comment is missing. Only a reviewer can see that it is unclear, so read the comments of a pull request as closely as its code.
 
+#### Where do error messages go?
+
+Every message about something that went wrong has an entry in [`errorCatalog.ts`](client/src/lib/errors/errorCatalog.ts). Developers add the entry and say when it happens. The product team writes the words. A page uses the entry, as in `ERROR_CATALOG.IMPACT_NOT_LOADED.message`, and the server sends its code.
+
+If you forget, nothing stops. The checks add the entry with your sentence as a draft, and after the merge [a workflow](.github/workflows/error_catalog.yml) opens a pull request where the product team can reword it. To do it yourself, run `npm run errors:complete -w client` and `uv run python server/scripts/complete_refusals.py`.
+
 #### How do guides and contracts relate?
 
 The guides in [`docs/`](docs/) hold facts that no one source file owns. The README links to each guide.

@@ -1,0 +1,91 @@
+# What is this for? Every error message lives in one catalog, where the product team writes the words.
+# When a developer forgets to add an entry, the checks and the deployment add it for themselves and
+# carry on. This workflow keeps those entries: it puts them in a pull request, so the product team can
+# reword them.
+#
+# How it works:
+#
+# 1. It starts after every merge into main.
+# 2. It looks for an open pull request with drafts. If there is one, it adds to that, and leaves the
+#    words that the product team already changed alone.
+# 3. It runs the two programs that add missing entries.
+# 4. When they changed something, it saves that and opens the pull request.
+#
+# The repository setting "Allow GitHub Actions to create and approve pull requests" has to be on.
+name: Draft missing error messages
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+# It writes to a branch of its own and opens a pull request. It never writes to main.
+permissions:
+  contents: write
+  pull-requests: write
+
+# Two runs at once would get in each other's way, so the second one waits.
+concurrency:
+  group: error-catalog-drafts
+
+env:
+  BRANCH: error-catalog-drafts
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  draft-missing-messages:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Use the branch with drafts, if there is one
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ "$(gh pr list --head "$BRANCH" --state open --json number --jq length)" != "0" ]; then
+            git switch "$BRANCH"
+            git merge --no-edit origin/main
+          else
+            git push origin --delete "$BRANCH" 2>/dev/null || true
+            git switch --create "$BRANCH"
+          fi
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: 'npm'
+          cache-dependency-path: ./package-lock.json
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10.3.3
+
+      - name: Install dependencies
+        run: |
+          npm ci
+          uv python install 3.14
+
+      - name: Add missing entries
+        run: |
+          npm run errors:complete -w client
+          uv run --no-project --python 3.14 python server/scripts/complete_refusals.py
+
+      - name: Ask the product team for the words
+        run: |
+          if ! git diff --quiet; then
+            git commit --all --message "Draft the messages for new errors"
+          fi
+          if [ -z "$(git log origin/main..HEAD --oneline)" ]; then
+            echo "Nothing is missing."
+            exit 0
+          fi
+          git push origin "$BRANCH"
+          if [ "$(gh pr list --head "$BRANCH" --state open --json number --jq length)" = "0" ]; then
+            gh pr create --base main --head "$BRANCH" \
+              --title "Write the messages for new errors" \
+              --body "These errors are new, and a developer wrote the first version of the words. Each one is marked with \"Words: draft\" in \`client/src/lib/errors/errorCatalog.ts\`. Product team: change the words after \`title\` and \`message\`, then remove \"Words: draft\". The site already works with the drafts, so there is no rush."
+          fi

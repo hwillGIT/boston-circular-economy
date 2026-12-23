@@ -1,146 +1,220 @@
-"""Think of this file as the keeper of the phrase book. Every error a visitor can meet has an entry
-in `client/src/lib/errors/errorCatalog.ts`, where the product team writes the words. This file
-makes sure that nobody leaves the book out.
+"""Every error a visitor can meet has an entry in `client/src/lib/errors/errorCatalog.ts`, where the
+product team writes the words. Two small programs add what a developer forgot, before anything else
+runs on GitHub. This file checks that they do.
 
-It checks both ends:
-
-- The server may only say no with a code that is in the book.
-- The website may not bring words of its own. The compiler catches most of that already, because a
-  page can only keep an entry from the book. This file catches words written straight into a page.
+It builds a tiny project with a few files, makes the mistakes a developer could make, and looks at
+what comes out. The real project stays out of it, so rewording a message never breaks a test here.
 """
 
-import ast
+import importlib.util
 import re
+import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
 
 # The folder of the whole project.
 ROOT = Path(__file__).resolve().parents[1]
-# The phrase book.
-CATALOG = ROOT / "client/src/lib/errors/errorCatalog.ts"
-# The server's code.
-SERVER = ROOT / "server/src"
-# The code of the website. Tests may write down what they expect to read, and `dev` holds
-# experiments that no visitor sees.
-PAGES = [
-    path
-    for path in sorted((ROOT / "client/src").rglob("*.ts*"))
-    if ".test." not in path.name and path != CATALOG and "dev" not in path.parts
-]
+# The catalog, seen from there.
+CATALOG = "client/src/lib/errors/errorCatalog.ts"
+# The tiny project: a catalog with two entries, two pages, one rule, and one route.
+TINY = {
+    CATALOG: """export const ERROR_CATALOG = {
+  /** When: the lamp does not light. */
+  LAMP_BROKEN: {
+    code: 'LOAD_001',
+    title: 'No light',
+    message: 'The lamp is broken.',
+    nextStep: 'retry',
+    httpStatus: 0,
+  },
+  /** When: nobody knows the lamp. */
+  LAMP_UNKNOWN: {
+    code: 'DOM_001',
+    message: 'We do not know this lamp.',
+    nextStep: 'fix',
+    httpStatus: 404,
+  },
+} as const satisfies Record<string, ErrorDefinition>;
+""",
+    "client/src/pages/lamp.tsx": """import { useState } from 'react';
 
-# One entry: the line that says when it happens, its name, and what is in it.
-ENTRY = re.compile(r"(?P<note>/\*\*[^\n]*\*/)?\n  (?P<name>[A-Z_]+): \{\n(?P<body>.*?)\n  \},", re.DOTALL)
-# Refusals that only show in a terminal, to someone who loads places. No visitor meets them.
-ONLY_IN_A_TERMINAL = {"NotLoaded"}
-# Errors that stand for a whole group, or that another file turns into a refusal with a code.
-NOT_A_REFUSAL_ITSELF = {"StageChangeRefused"}
+export function Lamp({ name }: { name: string }) {
+  const [problem, setProblem] = useState<ErrorDefinition | null>(null);
+  return <p role="alert">{problem?.message}</p>;
+}
+""",
+    "server/src/api/refusals.py": """from fastapi import status
+from lamps.rules import UnknownLamp
 
-# Words written straight into a page, and where to look for them:
-# - the headline of a message that takes the place of a page
-# - the first words of a box that a screen reader announces
-# - a sentence that is put away to be shown later
-LOOSE_WORDS = {
-    "a headline": re.compile(r"<DecisionEmptyState[^>]*?\btitle=(\"|\{['\"`])", re.DOTALL),
-    "an announcement": re.compile(r"role=\"alert\"[^>]*>\s*(?:<[^/][^>]*>\s*)*(?=[A-Za-z])"),
-    "a kept sentence": re.compile(
-        r"(?:\bset\w*(?:Error|Problem)\(|\bproblems\.push\(|\berrors\.\w+ = )\s*['\"`](?!['\"`])"
-    ),
+REFUSALS: dict[type[Exception], tuple[int, str]] = {
+    UnknownLamp: (status.HTTP_404_NOT_FOUND, "DOM_001"),
+}
+""",
+    "server/src/api/routes.py": """from fastapi import APIRouter, HTTPException, status
+
+
+def switch_on():
+    pass
+""",
+    "server/src/lamps/rules.py": """class UnknownLamp(Exception):
+    pass
+""",
 }
 
 
-def entries() -> dict[str, tuple[str, int]]:
-    """Reads the book: every code, with its name and the number the server answers with."""
-    found = {}
-    for entry in ENTRY.finditer(CATALOG.read_text()):
-        code = re.search(r"code: '([A-Z]+_\d+)'", entry["body"])
-        number = re.search(r"httpStatus: (\d+)", entry["body"])
-        assert code and number, f"{entry['name']} has no code or no httpStatus"
-        found[code[1]] = (entry["name"], int(number[1]))
-    return found
+def server_editor():
+    """Loads the program for the server. It is a script, so it cannot be imported by name."""
+    path = ROOT / "server/scripts/complete_refusals.py"
+    spec = importlib.util.spec_from_file_location("complete_refusals", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
-def refusals(code: str) -> list[tuple[int, str]]:
-    """Finds every "no" in a file of the server, as its number and its code.
-
-    Both ways of writing one look the same from here: a number that starts with `status.HTTP_`,
-    followed by the code.
+def complete_pages(project):
+    """Runs the program for the pages. It needs Node and the installed packages, which the machine
+    for the Python tests on GitHub does not have.
     """
-    found = []
-    for part in ast.walk(ast.parse(code)):
-        values = part.args if isinstance(part, ast.Call) else getattr(part, "elts", [])
-        for number, name in zip(values, values[1:]):
-            if isinstance(number, ast.Attribute) and number.attr.startswith("HTTP_"):
-                if isinstance(name, ast.Constant) and isinstance(name.value, str):
-                    found.append((int(number.attr.split("_")[1]), name.value))
-    return found
+    if not shutil.which("node") or not (ROOT / "node_modules/typescript").exists():
+        pytest.skip("Node or its packages are not installed.")
+    script = (ROOT / "client/scripts/complete-error-catalog.mjs").as_uri()
+    code = f"import {{ completeCatalog }} from {script!r}; console.log(completeCatalog(process.argv[1]).join('\\n'))"
+    done = subprocess.run(
+        ["node", "--input-type=module", "-e", code, str(project / "client")],
+        capture_output=True, text=True, check=True,
+    )
+    return done.stdout.split("\n")[:-1] if done.stdout.strip() else []
 
 
-def loose_words(code: str) -> list[str]:
-    """Lists the words a page brings itself, with their line numbers."""
-    return [
-        f"line {code.count(chr(10), 0, match.start()) + 1}: {kind}"
-        for kind, pattern in LOOSE_WORDS.items()
-        for match in pattern.finditer(code)
-    ]
+@pytest.fixture
+def project(tmp_path):
+    """Writes the tiny project to a folder of its own."""
+    for path, text in TINY.items():
+        (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / path).write_text(text)
+    return tmp_path
 
 
-def test_every_entry_says_when_it_happens():
-    """The product team cannot write good words for a situation nobody described."""
-    book = list(ENTRY.finditer(CATALOG.read_text()))
-    assert len(book) > 90, "the book could not be read"
-    assert [entry["name"] for entry in book if not (entry["note"] or "").startswith("/** When: ")] == []
+def write(project, path, old, new):
+    """Makes one mistake, and gives back a way to read the file later."""
+    text = (project / path).read_text()
+    assert old in text
+    (project / path).write_text(text.replace(old, new, 1))
+    return (project / path).read_text
+
+
+def entry(project, name):
+    """Reads one entry, together with the line above it."""
+    found = re.search(rf"/\*\*[^\n]*\n  {name}: \{{.*?\n  \}},", (project / CATALOG).read_text(), re.DOTALL)
+    return found[0] if found else None
+
+
+def test_nothing_is_missing_in_the_real_project(tmp_path):
+    """The programs change nothing here. On GitHub they have already run at this point."""
+    for folder in ["client/src", "server/src"]:
+        shutil.copytree(ROOT / folder, tmp_path / folder, ignore=shutil.ignore_patterns("__pycache__"))
+    assert server_editor().complete(tmp_path) == []
+    # A machine without Node only checks the server.
+    if (ROOT / "node_modules/typescript").exists():
+        assert complete_pages(tmp_path) == []
 
 
 def test_every_code_is_used_once():
     """Two errors with one code would look the same in a log."""
-    codes = re.findall(r"code: '(\w+)'", CATALOG.read_text())
-    assert sorted(codes) == sorted(set(codes)) and set(codes) == set(entries())
+    codes = re.findall(r"code: '(\w+)'", (ROOT / CATALOG).read_text())
+    assert codes and sorted(codes) == sorted(set(codes))
 
 
-def test_every_refusal_of_the_server_is_in_the_book():
-    """Compares the code and the number of every refusal with the book."""
-    book = {code: number for code, (_, number) in entries().items()}
-    said = [refusal for path in (SERVER / "api").rglob("*.py") for refusal in refusals(path.read_text())]
-    assert len(said) >= 11, "the refusals could not be read"
-    assert [refusal for refusal in said if book.get(refusal[1]) != refusal[0]] == []
-    # The answer for a failure nobody expected.
-    assert 'code: str = "SYS_500"' in (SERVER / "api/failures.py").read_text() and "SYS_500" in book
+def test_a_rule_without_a_code_gets_one(project):
+    """A developer adds a rule and forgets the list in `refusals.py`."""
+    write(project, "server/src/lamps/rules.py", "class UnknownLamp", '''class LampTooHot(Exception):
+    """The lamp needs a rest."""
+
+    def __init__(self):
+        super().__init__("Let the lamp cool down first.")
 
 
-def test_every_rule_that_can_say_no_has_a_code():
-    """Finds the errors that the business folders define, and looks for them in the list in
-    `refusals.py`. One that is missing there would reach a visitor as "something went wrong".
-    """
-    listed = (SERVER / "api/refusals.py").read_text()
-    defined = {
-        part.name
-        for path in SERVER.rglob("*.py")
-        if path.relative_to(SERVER).parts[0] not in {"api", "persistence"}
-        for part in ast.walk(ast.parse(path.read_text()))
-        if isinstance(part, ast.ClassDef)
-        and any(getattr(base, "id", "") in {"Exception", "StageChangeRefused"} for base in part.bases)
-    }
-    assert len(defined) >= 8, "the errors could not be found"
-    missing = {name for name in defined if f"    {name}: (" not in listed}
-    assert missing == ONLY_IN_A_TERMINAL | NOT_A_REFUSAL_ITSELF
+class UnknownLamp''')
+    assert len(server_editor().complete(project)) == 1
+    refusals = (project / "server/src/api/refusals.py").read_text()
+    assert "from lamps.rules import LampTooHot\n" in refusals
+    assert '    LampTooHot: (status.HTTP_422_UNPROCESSABLE_CONTENT, "DOM_002"),\n}' in refusals
+    assert entry(project, "LAMP_TOO_HOT") == """/** When: The lamp needs a rest. Words: draft. */
+  LAMP_TOO_HOT: {
+    code: 'DOM_002',
+    message: 'Let the lamp cool down first.',
+    nextStep: 'fix',
+    httpStatus: 422,
+  },"""
+    # The second time there is nothing left to do.
+    assert server_editor().complete(project) == []
 
 
-def test_a_route_cannot_say_no_without_a_code():
-    """`Refusal` asks for a code. The class from FastAPI does not, so only `refusals.py` uses it."""
-    users = {path.name for path in (SERVER / "api").rglob("*.py") if "HTTPException" in path.read_text()}
-    assert users == {"refusals.py"}
+def test_a_route_that_says_no_the_old_way_gets_a_code(project):
+    """A developer uses the class from FastAPI, which knows no codes."""
+    route = write(project, "server/src/api/routes.py", "    pass", '    raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="It is on.")')
+    server_editor().complete(project)
+    assert 'raise Refusal(status.HTTP_409_CONFLICT, "DOM_002", "It is on.")' in route()
+    assert "HTTPException" not in route() and "from api.refusals import Refusal" in route()
+    assert "httpStatus: 409" in entry(project, "SWITCH_ON")
 
 
-def test_loose_words_are_found():
-    """Shows the keeper one example of each kind, and expects it to notice."""
-    assert loose_words('<DecisionEmptyState\n  title="It did not load"\n>') == ["line 1: a headline"]
-    assert loose_words('<p className="x" role="alert">\n  <b>\n  Oh no') == ["line 1: an announcement"]
-    assert loose_words("setSendError('Try again.')") == ["line 1: a kept sentence"]
-    assert loose_words("setSendError(null); <p role=\"alert\">{problem.message}</p>") == []
+def test_the_server_decides_about_codes_and_numbers(project):
+    """A developer uses a code nobody wrote down, or changes the number of one."""
+    write(project, "server/src/api/routes.py", "    pass", '    raise Refusal(status.HTTP_409_CONFLICT, "SYS_099", "It is on.")')
+    write(project, "server/src/api/refusals.py", "HTTP_404_NOT_FOUND", "HTTP_410_GONE")
+    server_editor().complete(project)
+    assert "message: 'It is on.'" in entry(project, "SERVER_SYS_099")
+    assert "httpStatus: 410" in entry(project, "LAMP_UNKNOWN")
 
 
-@pytest.mark.parametrize("path", PAGES, ids=lambda path: str(path.relative_to(ROOT)))
-def test_pages_bring_no_words_of_their_own(path):
-    """A message goes into the book, and the page uses it from there."""
-    assert loose_words(path.read_text()) == []
+@pytest.mark.parametrize(
+    ("mistake", "becomes", "name", "words"),
+    [
+        # Kept for later, in both halves of a choice.
+        ("setProblem(name ? 'Buy a new lamp.' : 'The lamp is broken.');",
+         "setProblem(name ? ERROR_CATALOG.LAMP_BUY_A_NEW_LAMP : ERROR_CATALOG.LAMP_BROKEN);",
+         "LAMP_BUY_A_NEW_LAMP", "message: 'Buy a new lamp.'"),
+        # With a value in it.
+        ("setProblem(`We lost ${name}.`);",
+         "setProblem(fillIn(ERROR_CATALOG.LAMP_WE_LOST_NAME, { name: name }));",
+         "LAMP_WE_LOST_NAME", "message: 'We lost {name}.'"),
+        # Straight into the page. The button keeps its label.
+        ('<div role="alert"><b>Mind the glass.</b><button>Sweep it up</button></div>;',
+         '<div role="alert"><b>{ERROR_CATALOG.LAMP_MIND_THE_GLASS.message}</b><button>Sweep it up</button></div>;',
+         "LAMP_MIND_THE_GLASS", "message: 'Mind the glass.'"),
+        # A headline with a paragraph.
+        ('<DecisionEmptyState title="It is dark"><p>Light a\n candle.</p></DecisionEmptyState>;',
+         "<DecisionEmptyState title={ERROR_CATALOG.LAMP_IT_IS_DARK.title}><p>{ERROR_CATALOG.LAMP_IT_IS_DARK.message}</p></DecisionEmptyState>;",
+         "LAMP_IT_IS_DARK", "title: 'It is dark',\n    message: 'Light a candle.'"),
+        # An entry nobody wrote.
+        ("setProblem(ERROR_CATALOG.LAMP_STOLEN);", "setProblem(ERROR_CATALOG.LAMP_STOLEN);", "LAMP_STOLEN", "message:"),
+    ],
+)
+def test_loose_words_move_into_the_catalog(project, mistake, becomes, name, words):
+    """A developer writes a sentence straight into a page."""
+    page = write(project, "client/src/pages/lamp.tsx", "  return", f"  {mistake}\n  return")
+    complete_pages(project)
+    assert becomes in page()
+    assert "Words: draft." in entry(project, name) and words in entry(project, name)
+    assert complete_pages(project) == []
+
+
+def test_a_page_that_keeps_plain_text_still_gets_plain_text(project):
+    """A new page may keep a sentence, where our own pages keep an entry."""
+    page = write(project, "client/src/pages/lamp.tsx", "useState<ErrorDefinition | null>(null);", "useState('');\n  setProblem(\"Don't touch it.\");")
+    complete_pages(project)
+    assert "setProblem(ERROR_CATALOG.LAMP_DON_T_TOUCH_IT.message);" in page()
+    assert "import { ERROR_CATALOG } from '../lib/errors/errorCatalog';" in page()
+    assert 'message: "Don\'t touch it."' in entry(project, "LAMP_DON_T_TOUCH_IT")
+
+
+def test_an_unfinished_entry_is_completed(project):
+    """A developer leaves out the words, and does not say when it happens."""
+    write(project, CATALOG, "    message: 'The lamp is broken.',\n", "")
+    write(project, CATALOG, "  /** When: the lamp does not light. */\n", "")
+    complete_pages(project)
+    assert "message: 'No light'" in entry(project, "LAMP_BROKEN")
+    assert "/** When: nobody has described this yet. Words: draft. */" in entry(project, "LAMP_BROKEN")

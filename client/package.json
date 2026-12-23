@@ -9,7 +9,8 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "gen:api": "uv run --project ../server python ../server/scripts/export_openapi.py && openapi-typescript src/api/openapi.json -o src/api/schema.d.ts",
-    "test": "vitest run"
+    "test": "vitest run",
+    "errors:complete": "node scripts/complete-error-catalog.mjs"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.104.5",
