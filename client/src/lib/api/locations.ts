@@ -12,6 +12,13 @@
 import type { components } from '../../api/schema';
 import { SERVICE_TYPE_ACTIVITIES, type ServiceType } from '../activities';
 import { normalizeLocation, type Location, type LocationId, type MergedLocation } from '../types';
+import {
+  BostonZipCentroidResolver,
+  CompositeZipCentroidResolver,
+  ListingZipCentroidResolver,
+  MassachusettsZipCentroidResolver,
+  type Point,
+} from '../zip/zipCentroids';
 import { ApiError, API_BASE, fetchJSON } from './client';
 
 /** One place as the server sends it. */
@@ -44,9 +51,6 @@ export interface LocationFilters {
   /** Returns every match, with no paging. */
   all?: boolean;
 }
-
-/** A spot on the map. */
-type Point = { lat: number; lon: number };
 
 /**
  * Measures the distance between two spots in a straight line, as a bird would fly. Walking
@@ -94,19 +98,23 @@ async function loadDirectory(): Promise<MergedLocation[]> {
 }
 
 /**
- * Finds the middle of a ZIP code by averaging the places listed in it.
+ * Finds the middle of a ZIP code. A ZIP code does not need any places of its own for this, so
+ * people in every neighborhood can see what is near them.
  *
- * This is a stand-in for a real table of ZIP code centers. A ZIP code with no places has no
- * middle, so the search stops with an error, and the results pages look for its exact words to
- * show their own message.
+ * We ask our own list of Boston neighborhoods first, then the official list for Massachusetts,
+ * and then guess from the places we list. When nobody knows the ZIP code, the search stops with
+ * the code `ZIP_NOT_COVERED`, and the pages show a message of their own.
  */
-function zipCentre(directory: MergedLocation[], zipcode: string): Point & { count: number } {
-  const inZip = directory.filter((row) => row.postcode?.startsWith(zipcode));
-  if (inZip.length === 0) {
-    throw new ApiError(400, 'ZIP_NOT_COVERED', `ZIP ${zipcode} is not covered by the listings.`, null);
+async function zipCentre(directory: MergedLocation[], zipcode: string): Promise<Point> {
+  const centre = await new CompositeZipCentroidResolver([
+    new BostonZipCentroidResolver(),
+    new MassachusettsZipCentroidResolver(),
+    new ListingZipCentroidResolver(directory),
+  ]).resolve(zipcode);
+  if (!centre) {
+    throw new ApiError(400, 'ZIP_NOT_COVERED', `ZIP ${zipcode} is not in Massachusetts.`, null);
   }
-  const mean = (key: keyof Point) => inZip.reduce((sum, row) => sum + row[key], 0) / inZip.length;
-  return { lat: mean('lat'), lon: mean('lon'), count: inZip.length };
+  return centre;
 }
 
 /** Measures how far each place is from a spot, and puts the nearest first. */
@@ -147,7 +155,7 @@ export async function getLocations(
 ): Promise<{ data: Location[]; meta: { page: number; limit: number; total: number } }> {
   const directory = await loadDirectory();
   const { zipcode, radius } = filters;
-  const placed = zipcode ? byDistance(directory, zipCentre(directory, zipcode)) : directory;
+  const placed = zipcode ? byDistance(directory, await zipCentre(directory, zipcode)) : directory;
   const matches = placed.filter(
     (row) =>
       offers(row, filters) &&
@@ -190,9 +198,7 @@ export async function getNearbyLocations(
   return { data: near.map(normalizeLocation), meta: { limit: near.length, total: near.length } };
 }
 
-/** Gives the middle of a ZIP code, and how many places that middle was worked out from. */
-export async function geocodeZip(
-  zipcode: string,
-): Promise<{ zipcode: string; lat: number; lon: number; count: number }> {
-  return { zipcode, ...zipCentre(await loadDirectory(), zipcode) };
+/** Gives the middle of a ZIP code. */
+export async function geocodeZip(zipcode: string): Promise<{ zipcode: string } & Point> {
+  return { zipcode, ...(await zipCentre(await loadDirectory(), zipcode)) };
 }

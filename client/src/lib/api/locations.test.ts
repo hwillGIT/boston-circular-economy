@@ -98,17 +98,23 @@ describe('filters', () => {
 
   it('measures from the ZIP code, nearest first, and includes a place with no ZIP code', async () => {
     const { data } = await getLocations({ zipcode: '02130', radius: 2 });
-    expect(data.map((location) => location.id)).toEqual(['tailor', 'thrift']);
-    expect(data[1].distanceMiles).toBeCloseTo(0.69, 1);
+    // The middle of Jamaica Plain is closer to the thrift shop than to the tailor.
+    expect(data.map((location) => location.id)).toEqual(['thrift', 'tailor']);
+    expect(data[0].distanceMiles).toBeCloseTo(0.77, 1);
+  });
+
+  it('finds places near a ZIP code that has none of its own', async () => {
+    // Nobody in this list is in Dorchester, and people there want to repair things too.
+    expect(await ids({ zipcode: '02124', radius: 3 })).toEqual(['tailor', 'thrift']);
   });
 
   it('keeps far places when the search has a ZIP code and no radius', async () => {
-    expect(await ids({ zipcode: '02130' })).toEqual(['tailor', 'thrift', 'cobbler']);
+    expect(await ids({ zipcode: '02130' })).toEqual(['thrift', 'tailor', 'cobbler']);
   });
 
-  it('says when no provider is listed under a ZIP code', async () => {
-    // The search page looks for these exact words.
-    await expect(getLocations({ zipcode: '99999' })).rejects.toThrow('not covered by the listings');
+  it('says so when a ZIP code is not in Massachusetts', async () => {
+    // The search page looks for this code.
+    await expect(getLocations({ zipcode: '99999' })).rejects.toMatchObject({ code: 'ZIP_NOT_COVERED' });
   });
 
   it('pages the matches and counts them all', async () => {
@@ -126,7 +132,7 @@ describe('places near a point', () => {
     expect(meta.total).toBe(2);
   });
 
-  it('gives the middle of the places listed under a ZIP code', async () => {
-    expect(await geocodeZip('02144')).toEqual({ zipcode: '02144', lat: 42.4, lon: -71.1, count: 1 });
+  it('gives the middle of a ZIP code', async () => {
+    expect(await geocodeZip('02124')).toEqual({ zipcode: '02124', lat: 42.2847, lon: -71.0715 });
   });
 });

@@ -30,7 +30,7 @@ import MapView from '../components/MapView';
 import MapLegend from '../components/MapLegend';
 import ViewSwitch, { type ResultsView } from '../components/ViewSwitch';
 import { COST_GROUP_WORDS, MARKER_COLORS, MARKER_LABELS } from '../lib/types';
-import { getLocations, isServiceMissing, NO_PROVIDER_LIST } from '../lib/api';
+import { ApiError, getLocations, isServiceMissing, NO_PROVIDER_LIST } from '../lib/api';
 import { getJourneyState } from '../decision/journeyState';
 import { personaFromSearch } from '../personas/persona';
 import { recordSearch } from '../personas/visit';
@@ -126,12 +126,11 @@ function SearchPage() {
       })
       .catch((err: unknown) => {
         if (cancelled) return;
-        // No places near this ZIP code is something else than a broken server, and gets its own
+        // A ZIP code nobody knows is something else than a broken server, and gets its own
         // sentence.
-        const message = err instanceof Error ? err.message : '';
-        if (/not covered by the listings/.test(message)) {
+        if (err instanceof ApiError && err.code === 'ZIP_NOT_COVERED') {
           setError(
-            `We do not have listings under ZIP ${params.zipcode} yet, so we cannot work out distances from it. Try a Boston-area ZIP, or go back and choose another search.`,
+            `We could not find ZIP ${params.zipcode} in Massachusetts. Check the five digits and try again.`,
           );
         } else if (isServiceMissing(err)) {
           setError(NO_PROVIDER_LIST);
