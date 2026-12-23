@@ -17,18 +17,9 @@ packages
 *.md
 !README.md
 # The seed is dev.db and dev.db-wal at the top of this folder, and no other database.
-**/*.db
-**/*.db-shm
-**/*.db-wal
-**/*.db-journal
-**/*.db3
-**/*.db3-*
-**/*.sqlite
-**/*.sqlite-*
-**/*.sqlite3
-**/*.sqlite3-*
-**/*.duckdb
-**/*.duckdb.wal
+**/*.db*
+**/*.sqlite*
+**/*.duckdb*
 **/*.bak
 !dev.db
 !dev.db-wal
