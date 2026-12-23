@@ -150,6 +150,20 @@ for pattern in 'prototype-data-backup-*' '**/.venv' '**/__pycache__' \
   fi
 done
 
+# Each other database file stays out. The last matching line wins, so each
+# pattern sits above the lines that let the seed back in.
+first_keep="$(grep -n -m1 '^!dev\.db' "$root/.dockerignore" | cut -d: -f1)"
+for pattern in '**/*.db-journal' '**/*.db3' '**/*.db3-*' '**/*.sqlite' \
+  '**/*.sqlite-*' '**/*.sqlite3' '**/*.sqlite3-*' '**/*.duckdb' \
+  '**/*.duckdb.wal' '**/*.bak'; do
+  line="$(grep -nxF "$pattern" "$root/.dockerignore" | cut -d: -f1)"
+  if [ -n "$line" ] && [ "$line" -lt "${first_keep:-0}" ]; then
+    ok ".dockerignore excludes $pattern"
+  else
+    bad ".dockerignore excludes $pattern"
+  fi
+done
+
 # ./prototype start stops before it builds. The docker on PATH only records calls.
 mkdir -p "$work/bin"
 cat >"$work/bin/docker" <<EOF
