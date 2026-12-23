@@ -10,12 +10,15 @@ one fails.
 browser → api/ → actions.py → rules
                      ↓
                  storage.py  ← persistence/ → PostgreSQL
+                                                  ↓
+                          scripts/deliver_events.py → listeners.py
 ```
 
 | Folder | Holds | May import |
 | --- | --- | --- |
 | `api/` | Routes: the address, the input, and the answer | business folders, FastAPI |
 | `places/`, `repairs/`, `personas/`, `impact/` | What the site does and the rules it follows | each other, `fields`, `contracts`, Pydantic |
+| `events/` | What happened, and who hears about it. It follows the rules of a business folder | the same |
 | `persistence/` | All SQL, and reading the ETL files | business folders, the PostgreSQL driver |
 
 A business folder uses the same file names as the others:
@@ -45,8 +48,8 @@ A business folder uses the same file names as the others:
 8. **A form that is sent twice is saved once.** The browser sends a random number with each submission,
    and the database accepts each number once.
 9. **Names, emails, and phone numbers live only in `repair_request_contacts`.** They are deleted when the
-   repair ends or after 180 days. No other table may hold them or point to them. Personas and visits have
-   random ids that are never linked to a request.
+   repair ends or after 180 days. No other table may hold them or point to them, and `events` may not
+   either. Personas and visits have random ids that are never linked to a request.
 10. **An address on the site holds what the visitor is looking at, never who they are.** Search filters
     belong in the address, so a refresh or a shared link shows the same page. Contact details do not.
 11. **A refusal is an exception with a plain name.** `api/refusals.py` turns it into the answer the
@@ -55,6 +58,11 @@ A business folder uses the same file names as the others:
     `tests/test_comments.py` in the root) [CONTRIBUTING.md](../CONTRIBUTING.md#how-do-i-comment-code) says
     how. Docstrings of routes and of the models they use also appear in the API documentation at `/docs`,
     so write those for people outside the team.
+13. **An event is saved in the same transaction as the change it tells about.** (checked) The server can
+    stop at any moment. Then both are there, or neither is, and nobody acts on something that never
+    happened.
+14. **A listener may get the same event twice.** This happens when the power fails right after an email
+    went out. Use `event.id` to notice it where that matters.
 
 ## Names
 
@@ -62,7 +70,7 @@ A business folder uses the same file names as the others:
 | --- | --- | --- |
 | Action | What the person wants, as a command | `submit_repair_request`, `cancel_repair_request`, `load_places` |
 | Reading action | `get_`, `list_`, or `find_` | `get_repair_status`, `list_clinics` |
-| Something that happened | Past tense | `submitted`, `resolved_fixed`, `place_opened` |
+| Something that happened | Past tense | `submitted`, `resolved_fixed`, `repair_requested` |
 | Refusal | What is wrong | `UnknownClinic`, `StageChangeRefused` |
 | Input from the browser | Ends in `Input` | `RepairRequestInput` |
 | Saved records | Ends in `Repository` | `RepairRequestRepository` |
@@ -85,8 +93,20 @@ Example: a resident adds a note to a repair request.
    `@explains_refusals()` under the route.
 7. **Types.** Run `npm run gen:api` in `client/`.
 
-A new area of the site, such as events, gets a new folder in `src/` with the same files. The checks cover
-it from the first commit.
+A new area of the site, such as clinic dates, gets a new folder in `src/` with the same files. The checks
+cover it from the first commit.
+
+## React to something that happened
+
+Example: email the clinic when a request arrives.
+
+1. **Listener.** In `events/listeners.py`, write a class with a `name`, the `kinds` it wants, and `receive`.
+   Raise any error to get the event again later. Add the class to `LISTENERS`.
+2. **Event.** If the kind does not exist yet, add it to `EventKind`. Then call `storage.events.add(...)` in
+   the action, inside `with storage.transaction():`.
+
+`scripts/deliver_events.py` does the rest. It tries again after 1, 2, 4, 8, and 16 minutes, and then waits
+for a person. The action never waits for a listener, so a slow email service cannot keep a visitor waiting.
 
 ## Left out on purpose
 
@@ -95,7 +115,7 @@ arrives, not before.
 
 | Idea | Add it when |
 | --- | --- |
-| A queue and a background worker | The site sends emails or texts. The worker can read `repair_request_changes` and send what is new |
+| Emails or texts to visitors | The City has chosen a service for it. Add a listener. A finished repair deletes the contact details at once, so "your item is ready" needs them kept until that message is out |
 | Interchangeable ways to deliver a request | Requests reach places in a second way, such as email |
 | Separate tables for reading | A page is slow, and an index does not fix it |
 | A dispatcher between routes and actions | Never, as long as a route can call a function |

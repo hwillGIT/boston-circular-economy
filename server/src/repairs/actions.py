@@ -3,10 +3,15 @@ it along, or take it back.
 
 Each function tells the whole story of one action, step by step. The rules about stages are
 in `stages.py`, and saving happens in `persistence/`.
+
+Every change also leaves an event. The functions here never wait for whoever acts on it, so a
+slow email service cannot keep a visitor waiting.
 """
 
 import hashlib
 import secrets
+
+from events.models import Event, EventKind
 
 from repairs.models import (
     Clinic,
@@ -81,6 +86,9 @@ def submit_repair_request(storage: RepairStorage, request: RepairRequestInput) -
             code = storage.repair_requests.tracking_code_of(request.submission_id)
         else:
             storage.repair_requests.add_change(request_id, Stage.SUBMITTED, ChangedBy.RESIDENT, None)
+            storage.events.add(
+                Event(EventKind.REPAIR_REQUESTED, str(request_id), {"clinic_id": request.clinic_id})
+            )
         storage.repair_requests.delete_contacts_older_than(CONTACT_DAYS)
     return get_repair_status(storage, code)
 
@@ -113,6 +121,13 @@ def change_repair_stage(
         )
         storage.repair_requests.save_stage(request.id, _only_what_applies(change))
         storage.repair_requests.add_change(request.id, change.stage, changed_by, change.note)
+        storage.events.add(
+            Event(
+                EventKind.REPAIR_STAGE_CHANGED,
+                str(request.id),
+                {"from": request.stage, "to": change.stage, "changed_by": changed_by},
+            )
+        )
         if is_finished(change.stage):
             storage.repair_requests.delete_contact(request.id)
 

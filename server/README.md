@@ -49,6 +49,16 @@ uv run python scripts/add_clinic.py LOCATION_ID "Clinic name"
 - `add_clinic.py` lets a place receive repair requests and prints the key its volunteers sign in with.
   `LOCATION_ID` is the place's `id` in `GET /api/v1/search`.
 
+Each repair request and each change of stage leaves an event. This delivers them to whoever wants to act on
+them, which today is the server's log:
+
+```
+uv run python scripts/deliver_events.py --watch
+```
+
+Without `--watch` it makes one round and stops, for a scheduled job. After you fixed the cause of events that
+failed too often, run it with `--try-again`. The site works without it, and the events wait.
+
 Without `DATABASE_URL`, search reads the ETL files directly, and everything else answers 503.
 
 There is no user table. A persona is one set of preferences and responses, and visitors who answer

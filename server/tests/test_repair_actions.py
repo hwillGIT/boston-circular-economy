@@ -9,9 +9,11 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
+from events.models import EventKind
+from events.storage import EventOutbox
 from repairs.actions import UnknownClinic, UnknownRequest, change_repair_stage, submit_repair_request
 from repairs.models import LockedRequest, RepairRequestInput, StageChangeInput
-from repairs.stages import ChangedBy, Stage
+from repairs.stages import ChangedBy, Stage, StageChangeRefused
 from repairs.storage import ClinicStore, RepairRequestStore
 
 # A request for a coat with a broken zipper. The person is made up.
@@ -25,7 +27,10 @@ REQUEST = RepairRequestInput(
 def storage():
     """A pretend database. Each test tells it what to answer."""
     return SimpleNamespace(
-        clinics=Mock(ClinicStore), repair_requests=Mock(RepairRequestStore), transaction=nullcontext
+        clinics=Mock(ClinicStore),
+        repair_requests=Mock(RepairRequestStore),
+        events=Mock(EventOutbox),
+        transaction=nullcontext,
     )
 
 
@@ -51,3 +56,22 @@ def test_a_change_to_an_unknown_request_is_refused(storage):
     with pytest.raises(UnknownRequest):
         change_repair_stage(storage, "x", StageChangeInput(stage=Stage.TRIAGED), ChangedBy.CLINIC)
     storage.repair_requests.save_stage.assert_not_called()
+
+
+def test_a_change_tells_the_rest_of_the_site(storage):
+    """Whoever wants to act on it only learns the facts, and nothing about the visitor."""
+    storage.repair_requests.lock.return_value = LockedRequest(id=7, stage=Stage.SUBMITTED)
+    change_repair_stage(storage, "ABCD2345", StageChangeInput(stage=Stage.TRIAGED), ChangedBy.CLINIC)
+    (event,) = storage.events.add.call_args.args
+    assert (event.kind, event.about) == (EventKind.REPAIR_STAGE_CHANGED, "7")
+    assert event.details == {"from": "submitted", "to": "triaged", "changed_by": "clinic"}
+
+
+def test_a_refused_change_tells_nobody(storage):
+    """Nothing happened, so there is nothing to tell."""
+    storage.repair_requests.lock.return_value = LockedRequest(id=7, stage=Stage.SUBMITTED)
+    with pytest.raises(StageChangeRefused):
+        change_repair_stage(
+            storage, "ABCD2345", StageChangeInput(stage=Stage.RESOLVED_FIXED), ChangedBy.CLINIC
+        )
+    storage.events.add.assert_not_called()

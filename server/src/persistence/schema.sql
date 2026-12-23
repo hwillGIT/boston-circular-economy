@@ -143,3 +143,20 @@ CREATE TABLE IF NOT EXISTS visit_outcomes (
     reported_on date NOT NULL DEFAULT current_date,
     UNIQUE (visit_id, place_id)  -- one answer about each place in a visit; the last one counts
 );
+
+-- What happened, for anyone who wants to act on it later. An event is saved in the same transaction as
+-- the change it tells about, so neither can exist without the other. No names, email addresses, phone
+-- numbers, or tracking codes.
+CREATE TABLE IF NOT EXISTS events (
+    id              uuid PRIMARY KEY,
+    kind            text NOT NULL,
+    about           text NOT NULL,
+    details         jsonb NOT NULL,
+    happened_at     timestamptz NOT NULL,
+    delivered_to    text[] NOT NULL DEFAULT '{}',  -- the listeners that have it, while others still wait
+    attempts        int NOT NULL DEFAULT 0,
+    next_attempt_at timestamptz DEFAULT now(),  -- empty once it is delivered, or once we gave up
+    delivered_at    timestamptz,                -- still empty when we gave up
+    last_problem    text                        -- the kind of error, never its message
+);
+CREATE INDEX IF NOT EXISTS events_waiting ON events (happened_at) WHERE next_attempt_at IS NOT NULL;

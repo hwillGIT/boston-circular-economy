@@ -39,7 +39,9 @@ def test_there_are_files_to_check():
     """The other tests would happily pass on an empty list, so first make sure there is
     something to check.
     """
-    assert {path.parts[0] for path in BUSINESS_FILES} >= {"places", "repairs", "personas", "impact"}
+    assert {path.parts[0] for path in BUSINESS_FILES} >= {
+        "places", "repairs", "personas", "impact", "events"
+    }
 
 
 @pytest.mark.parametrize("path", BUSINESS_FILES, ids=str)
@@ -71,3 +73,24 @@ def test_the_database_code_does_not_know_about_the_web(path):
 def test_only_the_persistence_folder_contains_sql(path):
     """Someone who changes a table should only have to look in one folder."""
     assert not SQL.search((SOURCE / path).read_text())
+
+
+def events_added(tree, inside=False):
+    """Finds every `storage.events.add(...)`, and says whether it sits in a transaction."""
+    for node in ast.iter_child_nodes(tree):
+        if isinstance(node, ast.With):
+            opened = any(ast.unparse(item.context_expr).endswith(".transaction()") for item in node.items)
+            yield from events_added(node, inside or opened)
+            continue
+        if isinstance(node, ast.Call) and ast.unparse(node.func).endswith("events.add"):
+            yield inside
+        yield from events_added(node, inside)
+
+
+def test_an_event_is_always_saved_together_with_its_change():
+    """Outside a transaction the server could stop in between. The change would be there, and
+    nobody would ever hear about it.
+    """
+    found = [saved for path in FILES for saved in events_added(ast.parse((SOURCE / path).read_text()))]
+    assert found, "No events are saved anywhere, so this test checks nothing."
+    assert all(found)

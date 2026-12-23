@@ -6,6 +6,8 @@ from contextlib import AbstractContextManager
 from typing import Protocol
 from uuid import UUID
 
+from events.storage import EventOutbox
+
 from repairs.models import Clinic, ClinicRepairRequest, LockedRequest, RepairRequestInput, StageChangeInput
 from repairs.stages import ChangedBy, Stage
 
@@ -71,6 +73,10 @@ class RepairStorage(Protocol):
     @property
     def repair_requests(self) -> RepairRequestStore:
         """The repair requests."""
+
+    @property
+    def events(self) -> EventOutbox:
+        """The tray for events, so others can hear what happened."""
 
     def transaction(self) -> AbstractContextManager:
         """Saves everything done inside the `with` block, or none of it."""
