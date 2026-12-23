@@ -3,16 +3,20 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { DecisionEmptyState, DecisionLayout } from '../decision';
-import { getAreaImpact, type ImpactTotals } from '../lib/api';
+import { getAreaImpact, getUsageTotals, type ImpactTotals, type UsageTotals } from '../lib/api';
+import { describePersona } from '../personas/persona';
 import '../repairs/repairs.css';
 
 export const Route = createFileRoute('/impact')({ component: ImpactPage });
 
 const count = (value: number) => value.toLocaleString('en-US');
 
+const PERSONAS_SHOWN = 10;
+
 function ImpactPage() {
   const navigate = useNavigate();
   const [totals, setTotals] = useState<ImpactTotals | 'loading' | 'failed'>('loading');
+  const [usage, setUsage] = useState<UsageTotals>();
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
@@ -24,6 +28,13 @@ function ImpactPage() {
       () => {
         if (!left) setTotals('failed');
       },
+    );
+    // The page works without the usage numbers, so a failure here only leaves them out.
+    getUsageTotals().then(
+      (found) => {
+        if (!left) setUsage(found);
+      },
+      () => undefined,
     );
     return () => {
       left = true;
@@ -70,13 +81,7 @@ function ImpactPage() {
         earns one credit. We count areas, never people.
       </p>
       <h2>Everyone together</h2>
-      <ul className="impact-numbers">
-        {numbers.map(([label, value]) => (
-          <li key={label}>
-            <strong>{count(value)}</strong> {label}
-          </li>
-        ))}
-      </ul>
+      <Numbers numbers={numbers} />
       <h2>By ZIP code</h2>
       {areas.length > 0 ? (
         <table className="impact-areas">
@@ -102,14 +107,64 @@ function ImpactPage() {
           </tbody>
         </table>
       ) : (
-        <p>No ZIP code has enough reports to show yet.</p>
+        <p>No ZIP code has enough reports to show yet. The totals above include every report.</p>
       )}
-      {notShown > 0 && (
+      {areas.length > 0 && notShown > 0 && (
         <p>
           {notShown === 1 ? '1 more ZIP code has' : `${notShown} more ZIP codes have`} too few reports
           to show. The totals above include them.
         </p>
       )}
+      {usage && <Usage usage={usage} />}
     </DecisionLayout>
+  );
+}
+
+function Numbers({ numbers }: { numbers: Array<[string, number]> }) {
+  return (
+    <ul className="impact-numbers">
+      {numbers.map(([label, value]) => (
+        <li key={label}>
+          <strong>{count(value)}</strong> {label}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Usage({ usage: { total, personas } }: { usage: UsageTotals }) {
+  return (
+    <>
+      <h2>How people use this tool</h2>
+      <Numbers
+        numbers={[
+          ['visits', total.visits],
+          ['searches', total.searches],
+          ['places opened', total.places_opened],
+          ['calls, directions, and website visits', total.contacts],
+        ]}
+      />
+      {personas.length > 0 && (
+        <table className="impact-areas">
+          <caption>The most common sets of answers</caption>
+          <thead>
+            <tr>
+              <th scope="col">Answers</th>
+              <th scope="col">Visits</th>
+              <th scope="col">Contacts</th>
+            </tr>
+          </thead>
+          <tbody>
+            {personas.slice(0, PERSONAS_SHOWN).map(({ persona, visits, contacts }) => (
+              <tr key={describePersona(persona)}>
+                <th scope="row">{describePersona(persona)}</th>
+                <td>{count(visits)}</td>
+                <td>{count(contacts)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </>
   );
 }

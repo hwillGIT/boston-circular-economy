@@ -133,6 +133,12 @@
   width: 100%;
 }
 
+.impact-areas caption {
+  font-weight: 700;
+  padding-bottom: var(--space-2);
+  text-align: start;
+}
+
 .impact-areas th,
 .impact-areas td {
   border-bottom: 1px solid var(--border-color);

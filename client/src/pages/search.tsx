@@ -30,6 +30,9 @@ import MapLegend from '../components/MapLegend';
 import ViewSwitch, { type ResultsView } from '../components/ViewSwitch';
 import { COST_GROUP_WORDS, MARKER_COLORS, MARKER_LABELS } from '../lib/types';
 import { getLocations, isServiceMissing, NO_PROVIDER_LIST } from '../lib/api';
+import { getJourneyState } from '../decision/journeyState';
+import { personaFromSearch } from '../personas/persona';
+import { recordSearch } from '../personas/visit';
 
 /**
  * Declares the route for `/search`.
@@ -117,6 +120,7 @@ function SearchPage() {
       return;
     }
     const params: ValidSearchParams = check.params;
+    recordSearch(personaFromSearch(params, getJourneyState()), params.zipcode);
     // One request carries all four params and the row limit.
     let cancelled = false;
     setLoading(true);

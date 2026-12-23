@@ -24,3 +24,4 @@ export * from './activities';
 export * from './registrations';
 export * from './repairRequests';
 export * from './areaImpact';
+export * from './personas';

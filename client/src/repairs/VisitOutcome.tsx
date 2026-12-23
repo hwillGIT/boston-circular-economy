@@ -3,6 +3,7 @@
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { reportVisitOutcome, type VisitOutcome as Outcome } from '../lib/api';
+import { currentVisitId } from '../personas/visit';
 import './repairs.css';
 
 const ANSWERS: Array<{ outcome: Outcome; label: string }> = [
@@ -39,7 +40,12 @@ export function VisitOutcome({ zipcode: knownZip = '', onAnswered }: VisitOutcom
     setProblem('');
     setStatus('sending');
     try {
-      await reportVisitOutcome({ zipcode, outcome, weight_lb: weight ? pounds : null });
+      await reportVisitOutcome({
+        visit_id: currentVisitId(),
+        zipcode,
+        outcome,
+        weight_lb: weight ? pounds : null,
+      });
       setStatus('sent');
       onAnswered();
     } catch {
@@ -62,7 +68,10 @@ export function VisitOutcome({ zipcode: knownZip = '', onAnswered }: VisitOutcom
   return (
     <section className="visit-outcome" aria-labelledby="visit-outcome-heading">
       <h2 id="visit-outcome-heading">Did it work out?</h2>
-      <p>Your answer is anonymous. We keep only your ZIP code, your answer, the weight, and the date.</p>
+      <p>
+        Your answer is anonymous. We keep it with your ZIP code, the weight, the date, and what you
+        searched for.
+      </p>
       <div className="repair-form-fields">
         <label htmlFor="outcome-zip">
           Your ZIP code

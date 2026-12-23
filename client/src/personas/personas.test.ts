@@ -1,0 +1,114 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { JourneyState } from '../decision/journeyState';
+import { describePersona, personaFromJourney, personaFromSearch } from './persona';
+
+const journey: JourneyState = {
+  goal: 'repair',
+  items: [
+    { id: 'a', type: 'Coat or jacket', brand: 'Nora Quill', model: 'secret' },
+    { id: 'b', type: 'Shirt', brand: '', model: '' },
+    { id: 'c', type: 'My red teapot', brand: '', model: '' },
+  ],
+  priority: 'money',
+  travelMode: 'transit',
+  willingDistance: 3,
+  locationInput: '02124',
+};
+
+let stored: Map<string, string>;
+let visit: typeof import('./visit');
+const sent = () =>
+  vi.mocked(fetch).mock.calls.map(([, request]) => JSON.parse(request!.body as string));
+
+beforeEach(async () => {
+  stored = new Map();
+  vi.stubGlobal('localStorage', { getItem: () => null });
+  vi.stubGlobal('window', {
+    sessionStorage: {
+      getItem: (key: string) => stored.get(key) ?? null,
+      setItem: (key: string, value: string) => stored.set(key, value),
+    },
+  });
+  vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => new Response(null, { status: 204 })));
+  vi.resetModules();
+  visit = await import('./visit');
+});
+afterEach(() => vi.unstubAllGlobals());
+
+describe('a persona', () => {
+  it('holds the answers, and nothing the visitor typed', () => {
+    const persona = personaFromJourney(journey);
+    expect(persona).toMatchObject({ goal: 'repair', item_categories: ['clothing'], willing_miles: 3 });
+    expect(JSON.stringify(persona)).not.toMatch(/Nora|secret|teapot/);
+  });
+
+  it('takes the choices of a search address', () => {
+    const search = { zipcode: '02130', radius: 2.5, category: 'shoes', serviceType: 'donate' } as const;
+    expect(personaFromSearch(search, { items: [], locationInput: '' })).toMatchObject({
+      goal: 'reuse',
+      item_categories: ['shoes'],
+      willing_miles: 3,
+    });
+  });
+
+  it('reads as one sentence', () => {
+    expect(describePersona(personaFromJourney(journey))).toBe(
+      'Repair it, clothing, saving money, public transit, within 3 miles',
+    );
+  });
+});
+
+describe('a visit', () => {
+  it('survives a page reload in the same tab', async () => {
+    visit.startVisit();
+    const id = visit.currentVisitId();
+    vi.resetModules();
+    visit = await import('./visit');
+    visit.startVisit();
+    expect(visit.currentVisitId()).toBe(id);
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+
+  it('counts once, whatever the visitor opens', () => {
+    visit.startVisit();
+    visit.startVisit();
+    expect(sent()).toEqual([{ visit_id: visit.currentVisitId(), engagements: [] }]);
+  });
+
+  it('counts a repeated search once, and a changed one again', () => {
+    visit.startVisit();
+    visit.recordSearch(personaFromJourney(journey), '02124');
+    visit.recordSearch(personaFromJourney(journey), '02124');
+    expect(sent().at(-1).engagements).toEqual([{ kind: 'search', times: 1 }]);
+    visit.recordSearch(personaFromJourney({ ...journey, priority: 'time' }), '02124');
+    expect(sent().at(-1)).toMatchObject({
+      persona: { priority: 'time' },
+      zipcode: '02124',
+      engagements: [{ kind: 'search', times: 2 }],
+    });
+  });
+
+  it('leaves out a place name, which is not a ZIP code', () => {
+    visit.startVisit();
+    visit.recordSearch(personaFromJourney(journey), 'Dorchester');
+    expect(sent().at(-1).zipcode).toBeUndefined();
+  });
+
+  it('counts each place on its own', () => {
+    visit.startVisit();
+    visit.recordEngagement('call', 'tailor');
+    visit.recordEngagement('call', 'cobbler');
+    visit.recordEngagement('call', 'tailor');
+    expect(sent().at(-1).engagements).toEqual([
+      { kind: 'call', place_id: 'cobbler', times: 1 },
+      { kind: 'call', place_id: 'tailor', times: 2 },
+    ]);
+  });
+
+  it('stays silent when the server cannot be reached', async () => {
+    vi.mocked(fetch).mockRejectedValue(new Error('offline'));
+    visit.startVisit();
+    await new Promise((done) => setTimeout(done));
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+});

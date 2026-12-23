@@ -45,6 +45,8 @@ import ResultsSheet from '../components/ResultsSheet';
 import ViewSwitch, { type ResultsView } from '../components/ViewSwitch';
 import { COST_GROUP_WORDS, MARKER_COLORS, MARKER_LABELS } from '../lib/types';
 import { getLocations, isServiceMissing, NO_PROVIDER_LIST } from '../lib/api';
+import { personaFromJourney } from '../personas/persona';
+import { recordSearch } from '../personas/visit';
 
 export const Route = createFileRoute('/results')({
   validateSearch: (search) => parseDecisionSearchParams(search),
@@ -201,6 +203,7 @@ function ResultsPage() {
       void navigate({ to: incompleteRoute, replace: true });
       return;
     }
+    recordSearch(personaFromJourney(journey), journey.locationInput);
 
     // One store read for the whole goal: the goal's activity
     // list goes in a single call, `all=true` so the read returns the

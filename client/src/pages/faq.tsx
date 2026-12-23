@@ -1,7 +1,7 @@
 /**
  * Renders the Questions page at `/faq`.
  *
- * The page content is four question and answer pairs, held in the `QUESTIONS` array below. Each
+ * The page content is five question and answer pairs, held in the `QUESTIONS` array below. Each
  * pair renders as an accordion row that starts closed.
  */
 import { useState } from 'react';
@@ -31,6 +31,11 @@ const QUESTIONS: Array<{ question: string; answer: string }> = [
     question: 'Why do you ask for my ZIP code or city?',
     answer:
       'So we can show places near you, and how far each one is. We never ask for your exact location.',
+  },
+  {
+    question: 'What do you save about my visit?',
+    answer:
+      'Your answers, your ZIP code, the date, and which places you opened or contacted. We save no name and no account, and we cannot tell that two visits came from the same person. If you send a repair request, your contact details are kept apart from your visit.',
   },
 ];
 

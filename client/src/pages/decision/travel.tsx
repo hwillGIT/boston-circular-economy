@@ -170,7 +170,7 @@ function TravelPage() {
         </label>
         <p id="location-help" className="decision-field-help">
           We ask only for a ZIP code or city—not your street address or precise device location.
-          Your answer stays in this browser session.
+          We save a ZIP code without your name, to count which areas use this tool.
         </p>
         <label>
           Willing distance

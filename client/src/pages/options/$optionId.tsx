@@ -23,6 +23,7 @@ import {
 } from '../../decision';
 import { adaptProvider, providerContext } from '../../decision/providerDetail';
 import { findClinic, getLocation, isServiceMissing, type Clinic } from '../../lib/api';
+import { recordEngagement } from '../../personas/visit';
 import { VisitOutcome } from '../../repairs/VisitOutcome';
 import { readVisit, rememberVisit } from '../../repairs/visitMemory';
 
@@ -71,6 +72,7 @@ function OptionPage() {
     Promise.all([getLocation(locationId), findClinic(locationId)])
       .then(([location, foundClinic]) => {
         if (cancelled) return;
+        recordEngagement('place_opened', locationId);
         setClinic(foundClinic);
         setAskOutcome(readVisit(locationId) === 'contacted');
         const linkSearch = { zipcode, radius, category, 'service-type': serviceType };
@@ -145,7 +147,8 @@ function OptionPage() {
   }
 
   // The first contact makes the page ask how the visit went, now and when the visitor comes back.
-  const onContact = () => {
+  const onContact = (kind: 'call' | 'directions' | 'website') => {
+    recordEngagement(kind, locationId);
     if (readVisit(locationId) === 'reported') return;
     rememberVisit(locationId, 'contacted');
     setAskOutcome(true);
@@ -163,10 +166,10 @@ function OptionPage() {
   // the website, else open the directions link. The content below lists the other actions.
   const directionsHref = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(option.address)}`;
   const barAction = option.phone
-    ? { href: `tel:${option.phone}`, label: 'Call provider', external: false }
+    ? { href: `tel:${option.phone}`, label: 'Call provider', kind: 'call' as const, external: false }
     : option.website
-      ? { href: option.website, label: 'Visit website', external: true }
-      : { href: directionsHref, label: 'Get directions', external: true };
+      ? { href: option.website, label: 'Visit website', kind: 'website' as const, external: true }
+      : { href: directionsHref, label: 'Get directions', kind: 'directions' as const, external: true };
 
   const optionNoun =
     context.kind === 'search'
@@ -209,7 +212,7 @@ function OptionPage() {
               <a
                 className="decision-button decision-button--secondary"
                 href={option.website}
-                onClick={onContact}
+                onClick={() => onContact('website')}
                 target="_blank"
                 rel="noreferrer"
               >
@@ -220,7 +223,7 @@ function OptionPage() {
               <a
                 className="decision-button decision-button--secondary"
                 href={directionsHref}
-                onClick={onContact}
+                onClick={() => onContact('directions')}
                 target="_blank"
                 rel="noreferrer"
               >
@@ -290,7 +293,7 @@ function OptionPage() {
         <a
           className="decision-button"
           href={barAction.href}
-          onClick={onContact}
+          onClick={() => onContact(barAction.kind)}
           {...(barAction.external ? { target: '_blank', rel: 'noreferrer' } : {})}
         >
           {barAction.label}

@@ -327,6 +327,69 @@
         }
       }
     },
+    "/api/v1/persona-visits": {
+      "post": {
+        "tags": [
+          "personas"
+        ],
+        "summary": "Save Persona Visit",
+        "description": "Saves a visit as it stands so far. Send it again whenever the visit changes.",
+        "operationId": "save_persona_visit_api_v1_persona_visits_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PersonaVisitInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "503": {
+            "description": "No database is set up."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/persona-visits/totals": {
+      "get": {
+        "tags": [
+          "personas"
+        ],
+        "summary": "Get Usage Totals",
+        "description": "Counts visits, searches, opened places, and contacts, for each persona and ZIP code.",
+        "operationId": "get_usage_totals_api_v1_persona_visits_totals_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsageTotals"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No database is set up."
+          }
+        }
+      }
+    },
     "/api/v1/clinic/repair-requests": {
       "get": {
         "tags": [
@@ -538,6 +601,45 @@
           "zipcode"
         ],
         "title": "AreaImpact"
+      },
+      "AreaUsage": {
+        "properties": {
+          "visits": {
+            "type": "integer",
+            "title": "Visits"
+          },
+          "searches": {
+            "type": "integer",
+            "title": "Searches"
+          },
+          "places_opened": {
+            "type": "integer",
+            "title": "Places Opened"
+          },
+          "contacts": {
+            "type": "integer",
+            "title": "Contacts",
+            "description": "Calls, directions, and website visits."
+          },
+          "outcomes_reported": {
+            "type": "integer",
+            "title": "Outcomes Reported"
+          },
+          "zipcode": {
+            "type": "string",
+            "title": "Zipcode"
+          }
+        },
+        "type": "object",
+        "required": [
+          "visits",
+          "searches",
+          "places_opened",
+          "contacts",
+          "outcomes_reported",
+          "zipcode"
+        ],
+        "title": "AreaUsage"
       },
       "Availability": {
         "properties": {
@@ -797,6 +899,44 @@
         "type": "object",
         "title": "Contact"
       },
+      "Engagement": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "search",
+              "place_opened",
+              "call",
+              "directions",
+              "website"
+            ],
+            "title": "Kind"
+          },
+          "place_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place Id"
+          },
+          "times": {
+            "type": "integer",
+            "maximum": 1000.0,
+            "minimum": 1.0,
+            "title": "Times"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "times"
+        ],
+        "title": "Engagement"
+      },
       "FeedbackInput": {
         "properties": {
           "reaction": {
@@ -932,6 +1072,19 @@
       },
       "OutcomeInput": {
         "properties": {
+          "visit_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Visit Id",
+            "description": "The visit that gives this answer."
+          },
           "zipcode": {
             "type": "string",
             "pattern": "^0(1\\d|2[0-7])\\d{2}$",
@@ -961,6 +1114,213 @@
           "outcome"
         ],
         "title": "OutcomeInput"
+      },
+      "Persona": {
+        "properties": {
+          "goal": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "repair",
+                  "reuse",
+                  "circular",
+                  "recycle"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Goal"
+          },
+          "item_condition": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "working",
+                  "broken"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Condition"
+          },
+          "intent": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "keep",
+                  "pass-on"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Intent"
+          },
+          "item_categories": {
+            "items": {
+              "$ref": "#/components/schemas/ItemCategory"
+            },
+            "type": "array",
+            "title": "Item Categories",
+            "default": []
+          },
+          "repair_mode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "event",
+                  "shop"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Repair Mode"
+          },
+          "priority": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "money",
+                  "time"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Priority"
+          },
+          "travel_mode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "walk",
+                  "transit",
+                  "bike",
+                  "drive"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Travel Mode"
+          },
+          "willing_miles": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 50.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Willing Miles"
+          }
+        },
+        "type": "object",
+        "title": "Persona",
+        "description": "One set of preferences and responses. Visitors who answer alike have the same persona."
+      },
+      "PersonaUsage": {
+        "properties": {
+          "visits": {
+            "type": "integer",
+            "title": "Visits"
+          },
+          "searches": {
+            "type": "integer",
+            "title": "Searches"
+          },
+          "places_opened": {
+            "type": "integer",
+            "title": "Places Opened"
+          },
+          "contacts": {
+            "type": "integer",
+            "title": "Contacts",
+            "description": "Calls, directions, and website visits."
+          },
+          "outcomes_reported": {
+            "type": "integer",
+            "title": "Outcomes Reported"
+          },
+          "persona": {
+            "$ref": "#/components/schemas/Persona"
+          }
+        },
+        "type": "object",
+        "required": [
+          "visits",
+          "searches",
+          "places_opened",
+          "contacts",
+          "outcomes_reported",
+          "persona"
+        ],
+        "title": "PersonaUsage"
+      },
+      "PersonaVisitInput": {
+        "properties": {
+          "visit_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Visit Id",
+            "description": "A random number the browser forgets when its tab closes."
+          },
+          "persona": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Persona"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Left out until the visitor answers."
+          },
+          "zipcode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^0(1\\d|2[0-7])\\d{2}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zipcode"
+          },
+          "engagements": {
+            "items": {
+              "$ref": "#/components/schemas/Engagement"
+            },
+            "type": "array",
+            "maxItems": 500,
+            "title": "Engagements",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "visit_id"
+        ],
+        "title": "PersonaVisitInput"
       },
       "RepairRequestInput": {
         "properties": {
@@ -1333,6 +1693,80 @@
           "stage"
         ],
         "title": "StageChangeInput"
+      },
+      "Usage": {
+        "properties": {
+          "visits": {
+            "type": "integer",
+            "title": "Visits"
+          },
+          "searches": {
+            "type": "integer",
+            "title": "Searches"
+          },
+          "places_opened": {
+            "type": "integer",
+            "title": "Places Opened"
+          },
+          "contacts": {
+            "type": "integer",
+            "title": "Contacts",
+            "description": "Calls, directions, and website visits."
+          },
+          "outcomes_reported": {
+            "type": "integer",
+            "title": "Outcomes Reported"
+          }
+        },
+        "type": "object",
+        "required": [
+          "visits",
+          "searches",
+          "places_opened",
+          "contacts",
+          "outcomes_reported"
+        ],
+        "title": "Usage"
+      },
+      "UsageTotals": {
+        "properties": {
+          "total": {
+            "$ref": "#/components/schemas/Usage"
+          },
+          "personas": {
+            "items": {
+              "$ref": "#/components/schemas/PersonaUsage"
+            },
+            "type": "array",
+            "title": "Personas",
+            "description": "Most visits first."
+          },
+          "personas_not_shown": {
+            "type": "integer",
+            "title": "Personas Not Shown"
+          },
+          "areas": {
+            "items": {
+              "$ref": "#/components/schemas/AreaUsage"
+            },
+            "type": "array",
+            "title": "Areas",
+            "description": "In ZIP code order. This is not a ranking."
+          },
+          "areas_not_shown": {
+            "type": "integer",
+            "title": "Areas Not Shown"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "personas",
+          "personas_not_shown",
+          "areas",
+          "areas_not_shown"
+        ],
+        "title": "UsageTotals"
       },
       "ValidationError": {
         "properties": {

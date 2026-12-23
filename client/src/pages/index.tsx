@@ -47,7 +47,8 @@ function Landing() {
             Find repair help
           </button>
           <p className="journey-hero__privacy">
-            No sign-in. No account. Your answers stay in this browser session.
+            No sign-in. No account. We save your answers without your name, to count how people use
+            this tool.
           </p>
         </div>
         <aside className="journey-hero__aside" aria-label="What you will need">

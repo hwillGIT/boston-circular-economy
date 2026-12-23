@@ -5,10 +5,11 @@
  * The panel is a modal dialog over a backdrop. A click on the backdrop and the X button each call
  * `onClose`.
  */
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Link } from '@tanstack/react-router';
 import type { Location } from '../lib/types';
 import { costKindForServices, formatLastVerified } from '../lib/types';
+import { recordEngagement } from '../personas/visit';
 import './LocationDetail.css';
 
 export interface LocationDetailProps {
@@ -42,6 +43,8 @@ export interface LocationDetailProps {
  *   location id.
  */
 const LocationDetail: React.FC<LocationDetailProps> = ({ location, onClose, onLogActivity }) => {
+  useEffect(() => recordEngagement('place_opened', location.id), [location.id]);
+
   // The badge starts as Community. Two rules replace it, in this order: a `bcyf` type or
   // source gives Municipal, then a `verified` source gives Verified Partner. The Verified
   // Partner badge follows the `source` value, and the cost of the services plays no part.
@@ -97,11 +100,16 @@ const LocationDetail: React.FC<LocationDetailProps> = ({ location, onClose, onLo
               target="_blank"
               rel="noopener noreferrer"
               className="quick-action-pill"
+              onClick={() => recordEngagement('directions', location.id)}
             >
               <span aria-hidden="true">MAP</span> Directions
             </a>
             {location.phone && (
-              <a href={`tel:${location.phone}`} className="quick-action-pill">
+              <a
+                href={`tel:${location.phone}`}
+                className="quick-action-pill"
+                onClick={() => recordEngagement('call', location.id)}
+              >
                 <span aria-hidden="true">📞</span> Call
               </a>
             )}
@@ -111,6 +119,7 @@ const LocationDetail: React.FC<LocationDetailProps> = ({ location, onClose, onLo
                 target="_blank"
                 rel="noopener noreferrer"
                 className="quick-action-pill"
+                onClick={() => recordEngagement('website', location.id)}
               >
                 <span aria-hidden="true">🌐</span> Website
               </a>
