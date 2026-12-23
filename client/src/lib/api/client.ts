@@ -65,8 +65,11 @@ export function requestIdOf(err: unknown): string | null {
 }
 
 /**
- * How the server describes a problem when it uses our agreed format. Every part is optional,
- * because a failing server does not always manage to follow the format.
+ * How the server describes a problem. Every part is optional, because a failing server does not
+ * always manage to follow the format.
+ *
+ * - `error`: the format of our first server.
+ * - `code`, `message`, `request_id`: the format our server is moving to.
  */
 interface ApiErrorBody {
   error?: {
@@ -75,6 +78,9 @@ interface ApiErrorBody {
     requestId?: string;
     details?: Array<{ path: string; message: string }>;
   };
+  code?: string;
+  message?: string;
+  request_id?: string | null;
 }
 
 /**
@@ -120,9 +126,9 @@ export async function fetchJSON<T>(url: string, options?: RequestInit): Promise<
     }
     throw new ApiError(
       res.status,
-      'UNKNOWN',
+      typeof body?.code === 'string' ? body.code : 'UNKNOWN',
       `API ${res.status}: ${res.statusText} — ${text}`,
-      requestId,
+      typeof body?.request_id === 'string' ? body.request_id : requestId,
     );
   }
   if (res.status === 204) {
@@ -147,8 +153,10 @@ function namesMissingRecord(message: string): boolean {
   const at = message.indexOf(' — ');
   if (at < 0) return false;
   try {
-    const body = JSON.parse(message.slice(at + 3)) as { detail?: unknown } | null;
-    return body?.detail !== undefined && body.detail !== 'Not Found';
+    const body = JSON.parse(message.slice(at + 3)) as { detail?: unknown; message?: unknown } | null;
+    // The server is moving its explanation from `detail` to `message`, so we look at both.
+    const explanation = body?.message ?? body?.detail;
+    return explanation !== undefined && explanation !== 'Not Found';
   } catch {
     return false;
   }

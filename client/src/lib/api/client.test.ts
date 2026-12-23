@@ -70,6 +70,12 @@ describe('fetchJSON errors (S8.3)', () => {
     expect((caught as ApiError).requestId).toBe('req-456');
   });
 
+  it('reads the code and the number from the format our server is moving to', async () => {
+    stubFailedFetch(500, { code: 'INTERNAL_SERVER_ERROR', message: 'x', request_id: 'r-1' }, null);
+    vi.stubGlobal('localStorage', { getItem: () => null });
+    await expect(fetchJSON('/x')).rejects.toMatchObject({ code: 'INTERNAL_SERVER_ERROR', requestId: 'r-1' });
+  });
+
   it('falls back to the status line for a non-JSON error page', async () => {
     vi.stubGlobal('localStorage', { getItem: () => null });
     stubFailedFetch(404, 'Not Found', null);
@@ -111,7 +117,12 @@ describe('isServiceMissing on a fetched failure', () => {
     async (body) => expect(await failure(body)).toBe(true),
   );
 
-  it.each([{ detail: 'Location not found' }, { detail: [{ msg: 'no such row' }] }])(
+  it.each([
+    { detail: 'Location not found' },
+    { detail: [{ msg: 'no such row' }] },
+    // The format our server is moving to.
+    { code: 'UNKNOWN_ERROR', message: 'We do not have a request with this code.', request_id: 'r-1' },
+  ])(
     'reads the 404 body %j as a missing record',
     async (body) => expect(await failure(body)).toBe(false),
   );

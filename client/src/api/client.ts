@@ -47,12 +47,14 @@ export class ApiError extends Error {
 /**
  * Finds the most helpful sentence in a failed answer.
  *
- * The server usually explains itself in a field called `detail`. When that is missing, or is a
- * list of form errors, this falls back to a plain line with the status number.
+ * The server explains itself in a field called `detail`, and is moving to one called `message`.
+ * When both are missing, or it is a list of form errors, this falls back to a plain line with the
+ * status number.
  */
 function messageFrom(status: number, body: unknown): string {
-  if (body && typeof body === 'object' && 'detail' in body && typeof body.detail === 'string') {
-    return body.detail
+  if (body && typeof body === 'object') {
+    if ('message' in body && typeof body.message === 'string') return body.message
+    if ('detail' in body && typeof body.detail === 'string') return body.detail
   }
   return `Request failed with status ${status}`
 }

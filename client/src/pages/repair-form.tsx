@@ -24,6 +24,7 @@ import {
 } from '../decision';
 import { providerContext } from '../decision/providerDetail';
 import { findClinic, getLocation, refusalReason, submitRepairRequest, type Clinic } from '../lib/api';
+import { mapBrowserErrorToCatalog } from '../lib/errors/errorCatalog';
 import { readRegistration } from '../lib/registrationStore';
 
 /** Puts this page at `/repair-form` and reads its address. */
@@ -409,7 +410,7 @@ function RepairFormPage() {
     } catch (error) {
       setSendError(
         refusalReason(error) ??
-          'Your request was not sent. Check your email address and your connection, then try again.',
+          `Your request was not sent. ${mapBrowserErrorToCatalog(error).message}`,
       );
       setSending(false);
     }
