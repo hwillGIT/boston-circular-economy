@@ -69,6 +69,11 @@ function RootLayout() {
           </div>
           <span>
             Prototype listings are for planning. Contact a provider before making a trip.
+            Place data ©{' '}
+            <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
+              OpenStreetMap contributors
+            </a>
+            .
           </span>
           <nav className="app-footer__links" aria-label="More">
             <Link to="/track">Check a repair request</Link>
