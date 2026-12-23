@@ -257,41 +257,24 @@
   text-transform: uppercase;
 }
 
+/* On a phone the links take their own row under the logo, so each keeps its label.
+   `--header-height` grows to fit both rows. */
 @media (width <= 768px) {
   .app-header {
+    align-content: center;
+    flex-wrap: wrap;
     padding: 0 var(--space-4, 16px);
   }
 
-  .app-header-city {
+  .app-header-city,
+  .app-header-center,
+  .app-header-right {
     display: none;
   }
 
-  .app-header-center {
-    display: none;
-  }
-
-  /* Show nav but icons only */
   .app-header-nav {
-    gap: 0;
-  }
-
-  .app-header-nav-label {
-    display: none;
-  }
-
-  .app-header-nav-link {
-    padding: var(--space-2, 8px);
-  }
-
-  .app-header-prototype-badge {
-    display: none;
-  }
-
-  /* Five icon-only nav links plus the logo fill 390px; the
-     "No account needed" note would push the header 27px past the
-     viewport and clip, so it is hidden here (the landing page
-     states the same point in full). */
-  .app-header-account-free {
-    display: none;
+    flex-basis: 100%;
+    justify-content: flex-start;
+    margin-inline-start: calc(-1 * var(--space-3, 12px));
   }
 }

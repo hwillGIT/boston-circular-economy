@@ -139,6 +139,7 @@ export default function ExploreSidebar({
 
         {/* One option for each line of `MBTA_LINES`. */}
         <select
+          aria-label="MBTA line"
           className="sidebar-search-input sel-f"
           style={{ paddingLeft: '14px', marginTop: '8px' }}
           value={activeMBTA}

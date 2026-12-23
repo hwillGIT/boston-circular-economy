@@ -89,3 +89,10 @@
    left in place) made FAQ answers unreadable in dark mode (D1, iteration 11).
    Do not add a prefers-color-scheme: dark block here until a real dark
    theme exists as its own story. */
+
+/* The phone header has a second row for the links. */
+@media (width <= 768px) {
+  :root {
+    --header-height: 108px;
+  }
+}
