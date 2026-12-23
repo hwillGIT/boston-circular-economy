@@ -1,12 +1,22 @@
-/** Serves `/track`, which asks for a tracking code and opens the request. */
+/**
+ * @fileoverview index.tsx
+ *
+ * The page for people who have a tracking code on a piece of paper and want to see their
+ * request.
+ */
 
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { DecisionLayout } from '../../decision';
 import '../../repairs/repairs.css';
 
+/** Puts this page at `/track`. */
 export const Route = createFileRoute('/track/')({ component: TrackEntryPage });
 
+/**
+ * Asks for the code and opens the request. It takes the code with or without the dash, in large
+ * or small letters.
+ */
 function TrackEntryPage() {
   const navigate = useNavigate();
   const [code, setCode] = useState('');

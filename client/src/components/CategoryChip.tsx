@@ -1,31 +1,27 @@
 /**
- * Renders a filter chip: a toggle button that shows a label, an optional emoji and an optional
- * count.
+ * @fileoverview CategoryChip.tsx
  *
- * The parent owns the selection: it passes `active` and reacts to `onClick`.
+ * A small rounded button that turns a filter on and off.
  */
+
 import React from 'react';
 import './CategoryChip.css';
 
+/** What the button needs. */
 export interface CategoryChipProps {
-  /** Labels the chip. */
+  /** Its words. */
   label: string;
-  /** Precedes the label when it is a non-empty string. */
+  /** A small picture in front of them. */
   emoji?: string;
-  /** Adds the `active` class when `true`. Defaults to `false`. */
+  /** Whether the filter is on. */
   active?: boolean;
-  /** Fires on each click. */
+  /** Runs when it is pressed. */
   onClick?: () => void;
-  /** Follows the label when it is defined, so a count of 0 appears. */
+  /** How many places the filter would show. */
   count?: number;
 }
 
-/**
- * Renders one chip.
- *
- * @returns A `button` of `type="button"`. Its class list is `category-chip`, plus `active` when
- *   `active` is `true`. The label span follows the emoji span and precedes the count span.
- */
+/** Draws the button. */
 const CategoryChip: React.FC<CategoryChipProps> = ({
   label,
   emoji,
@@ -42,4 +38,5 @@ const CategoryChip: React.FC<CategoryChipProps> = ({
   );
 };
 
+/** Lets other files use the button. */
 export default CategoryChip;

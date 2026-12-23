@@ -1,4 +1,12 @@
-/** Serves `/impact`, which shows what each ZIP code has kept in use. It never names or ranks a person. */
+/**
+ * @fileoverview impact.tsx
+ *
+ * Shows what neighborhoods have achieved together: items repaired, items given away, and the
+ * points and credits that came with them.
+ *
+ * The numbers belong to ZIP codes and never to people. A ZIP code with very little activity is
+ * left out, since a count of one could give someone away.
+ */
 
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
@@ -7,18 +15,26 @@ import { getAreaImpact, getUsageTotals, type ImpactTotals, type UsageTotals } fr
 import { describePersona } from '../personas/persona';
 import '../repairs/repairs.css';
 
+/** Puts this page at `/impact`. */
 export const Route = createFileRoute('/impact')({ component: ImpactPage });
 
+/** Writes a number with commas, such as 12,345. */
 const count = (value: number) => value.toLocaleString('en-US');
 
+/** How many personas the list shows. The most common ones say enough. */
 const PERSONAS_SHOWN = 10;
 
+/** Draws the page. */
 function ImpactPage() {
   const navigate = useNavigate();
   const [totals, setTotals] = useState<ImpactTotals | 'loading' | 'failed'>('loading');
   const [usage, setUsage] = useState<UsageTotals>();
   const [attempt, setAttempt] = useState(0);
 
+  /**
+   * Gets the numbers. The part about visits is an extra. When it is missing, the rest still
+   * shows.
+   */
   useEffect(() => {
     let left = false;
     getAreaImpact().then(
@@ -29,7 +45,7 @@ function ImpactPage() {
         if (!left) setTotals('failed');
       },
     );
-    // The page works without the usage numbers, so a failure here only leaves them out.
+    // These numbers are an extra. When they do not come, the page leaves them out.
     getUsageTotals().then(
       (found) => {
         if (!left) setUsage(found);
@@ -41,6 +57,7 @@ function ImpactPage() {
     };
   }, [attempt]);
 
+  /** Goes back to the start page. */
   const goHome = () => void navigate({ to: '/' });
 
   if (totals === 'loading' || totals === 'failed') {
@@ -120,6 +137,7 @@ function ImpactPage() {
   );
 }
 
+/** A row of big numbers with a word under each. */
 function Numbers({ numbers }: { numbers: Array<[string, number]> }) {
   return (
     <ul className="impact-numbers">
@@ -132,6 +150,10 @@ function Numbers({ numbers }: { numbers: Array<[string, number]> }) {
   );
 }
 
+/**
+ * Shows how people use the site: how many visits, what they did, and what they were looking
+ * for.
+ */
 function Usage({ usage: { total, personas } }: { usage: UsageTotals }) {
   return (
     <>

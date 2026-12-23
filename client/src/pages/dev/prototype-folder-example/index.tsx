@@ -1,17 +1,18 @@
+/**
+ * @fileoverview index.tsx
+ *
+ * An example of how to set up an experiment. Copy this folder to start your own.
+ */
+
 import { createFileRoute } from '@tanstack/react-router'
 import { Description } from './-components/Description'
 
+/** Puts this page at `/dev/prototype-folder-example`. */
 export const Route = createFileRoute('/dev/prototype-folder-example/')({
   component: PrototypeExample,
 })
 
-/**
- * Renders the page of this folder: a heading and the `Description` component.
- *
- * @remarks
- * `Route` above registers the page as the route that matches the folder name. The page layout is a
- * `main` element with an `h1` and the `Description` paragraph.
- */
+/** Draws the example, using a part from its own `-components` folder. */
 function PrototypeExample() {
   return (
     <main>

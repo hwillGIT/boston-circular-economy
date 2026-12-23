@@ -1,9 +1,14 @@
 /**
- * Collects a repair request in three steps, at `/repair-form`.
+ * @fileoverview repair-form.tsx
  *
- * The page collects a repair request in three form steps and ends on a preview note that the
- * visitor copies, edits, or prints.
+ * The form that describes a broken item: what it is, what is wrong with it, and what was
+ * already tried.
+ *
+ * It ends in one of two ways. A clinic that works with this site gets the request right away,
+ * and the visitor gets a tracking code. For every other place the form makes a note that the
+ * visitor can print or copy and take along.
  */
+
 import { isLocationId, type LocationId } from '../lib/types';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
@@ -21,45 +26,25 @@ import { providerContext } from '../decision/providerDetail';
 import { findClinic, getLocation, refusalReason, submitRepairRequest, type Clinic } from '../lib/api';
 import { readRegistration } from '../lib/registrationStore';
 
-/**
- * Registers the route for `/repair-form`.
- *
- * `validateSearch` runs {@link parseRepairFormSearchParams}. The page component is
- * {@link RepairFormPage}.
- */
+/** Puts this page at `/repair-form` and reads its address. */
 export const Route = createFileRoute('/repair-form')({
   validateSearch: (search) => parseRepairFormSearchParams(search),
   component: RepairFormPage,
 });
 
-/**
- * Carries the provider and registration ids into the form.
- *
- * `location` is the provider id, and the note names that provider. `registration` is the optional
- * registration id that fills the name and contact fields. The router coerces a numeric-looking
- * value to a number, so each id is a `string` or a `number`. The `SearchParams` keys lead back to a
- * `/search` list.
- */
+/** What the address says: the place, and the sign-up if there was one. */
 export interface RepairFormSearchParams extends SearchParams {
+  /** The number of the sign-up. A visitor can also come here without one. */
   registration?: string | number;
+  /** The name tag of the place. */
   location?: string | number;
 }
 
-/**
- * Keeps each id that has an id shape and drops every other value.
- *
- * @param raw - The search object from the router.
- * @returns A new object with `registration` and `location`. A key holds its value when the value
- *   is a `string` or an integer `number`. Any other value gives `undefined`. The four `/search`
- *   params join it when `checkSearchParams` accepts them.
- *
- * @example
- * parseRepairFormSearchParams({ location: '24' });
- * // { registration: undefined, location: '24' }
- */
+/** Picks those out of the address without judging them. */
 export function parseRepairFormSearchParams(
   raw: Record<string, unknown>,
 ): RepairFormSearchParams {
+  /** Keeps a value only when it could be a name tag or a number. */
   const asId = (value: unknown): string | number | undefined =>
     typeof value === 'string' || (typeof value === 'number' && Number.isInteger(value))
       ? value
@@ -71,38 +56,21 @@ export function parseRepairFormSearchParams(
   };
 }
 
-/** Matches a Massachusetts ZIP code, the only kind the server accepts. */
+/** What a Massachusetts ZIP code looks like. */
 const ZIP_CODE = /^0(1\d|2[0-7])\d{2}$/;
 
-/** Holds the result of {@link checkRepairFormParams}: the numeric ids, or the list of problems. */
+/** The verdict on the address: good, or a list of what is wrong with it. */
 export type RepairFormCheck =
   | { valid: true; params: { registrationId?: number; locationId: LocationId } }
   | { valid: false; problems: string[] };
 
 /**
- * Converts the ids to positive whole numbers, or lists what is wrong.
- *
- * @param search - The parsed search params.
- * @returns `{ valid: true, params: { registrationId, locationId } }` when the checks pass.
- *   `registrationId` is `undefined` when the `registration` param is absent. Otherwise
- *   `{ valid: false, problems }`, with one sentence for each bad id.
- * @remarks
- * 1. The provider id is required. A `number` stays as it is, and any other value goes through
- *    `Number(value)`. An id is valid when it is defined and converts to an integer above 0.
- * 2. The registration id is checked only when `search.registration` is not `undefined`, with the
- *    same rule.
- * 3. A bad provider id or a bad present registration id makes the result invalid.
- *
- * @example
- * checkRepairFormParams({ location: 24 });
- * // { valid: true, params: { registrationId: undefined, locationId: 24 } }
- * checkRepairFormParams({ registration: 'x', location: 24 });
- * // { valid: false, problems: ['Registration is missing or not a valid number.'] }
- * checkRepairFormParams({ registration: 3 });
- * // { valid: false, problems: ['Provider is missing or not valid.'] }
+ * Checks the address. The place has to be there. The sign-up may be missing, but it may not be
+ * nonsense.
  */
 export function checkRepairFormParams(search: RepairFormSearchParams): RepairFormCheck {
   const problems: string[] = [];
+  /** Turns a value into a number, or notes the problem. */
   const toId = (value: string | number | undefined, label: string): number | null => {
     const id = typeof value === 'number' ? value : Number(value);
     if (value === undefined || !Number.isInteger(id) || id <= 0) {
@@ -111,7 +79,7 @@ export function checkRepairFormParams(search: RepairFormSearchParams): RepairFor
     }
     return id;
   };
-  // The router reads an id made only of digits as a number.
+  // The router turns a name tag made of digits into a number. This turns it back into text.
   const locationId = search.location === undefined ? undefined : String(search.location);
   if (!isLocationId(locationId)) problems.push('Provider is missing or not valid.');
   let registrationId: number | undefined;
@@ -127,57 +95,37 @@ export function checkRepairFormParams(search: RepairFormSearchParams): RepairFor
   return { valid: true, params: { registrationId, locationId } };
 }
 
-/**
- * Holds the answers that {@link buildRepairNote} formats.
- *
- * `tried`, `triedDetail`, `brand`, `model`, `year`, and `phone` are optional. `tried` is `'yes'` or
- * `'no'`. The required fields are `provider`, `item`, `problem`, `firstName`, `lastName`, and
- * `email`.
- */
+/** Everything that can appear on the note. */
 export interface RepairNoteDetails {
+  /** The name of the place. */
   provider: string;
+  /** What it is. */
   item: string;
+  /** What is wrong with it. */
   problem: string;
+  /** Whether someone already tried to fix it. */
   tried?: 'yes' | 'no';
+  /** What they tried. */
   triedDetail?: string;
+  /** The brand. */
   brand?: string;
+  /** The model. */
   model?: string;
+  /** The year it was bought. */
   year?: string;
+  /** The visitor's first name. */
   firstName: string;
+  /** The visitor's last name. */
   lastName: string;
+  /** The visitor's email address. */
   email: string;
+  /** The visitor's phone number. */
   phone?: string;
 }
 
 /**
- * Formats the form answers as a plain-text note that the visitor takes to the provider.
- *
- * @param details - The answers. The object stays unchanged.
- * @returns The note as lines joined by `\n`. Lines appear in this order.
- *   1. The title `Repair note — <provider>`, then `Item:` and `What is wrong:`.
- *   2. `Tried to fix it before:` when `tried` is `'yes'` (with ` — <detail>` when the trimmed
- *      detail has text) or `'no'`.
- *   3. `Brand:` and `Model:` when the trimmed text has a character, then `Year bought:` when `year`
- *      is truthy.
- *   4. `Name:` from the trimmed first and last names joined by a space, when the result has text.
- *   5. `Email:` and `Phone:` when the trimmed text has a character.
- *   6. A blank line and `Bring this note with you to <provider>.`
- *
- * @example
- * buildRepairNote({ provider: 'Fixit Clinic', item: 'Jacket', problem: 'Zipper stuck',
- *   tried: 'yes', triedDetail: ' Pliers ', brand: ' Levi ', model: '', year: '2019',
- *   firstName: 'First', lastName: 'Last', email: 'd@x.org', phone: ' 617-555-0100 ' });
- * // Repair note — Fixit Clinic
- * // Item: Jacket
- * // What is wrong: Zipper stuck
- * // Tried to fix it before: Yes — Pliers
- * // Brand: Levi
- * // Year bought: 2019
- * // Name: First Last
- * // Email: d@x.org
- * // Phone: 617-555-0100
- * //
- * // Bring this note with you to Fixit Clinic.
+ * Writes the note, one fact on each line. Questions without an answer are left out, so the
+ * volunteer reads only what is known.
  */
 export function buildRepairNote(details: RepairNoteDetails): string {
   const lines = [
@@ -203,50 +151,33 @@ export function buildRepairNote(details: RepairNoteDetails): string {
 }
 
 /**
- * Derives the first-name and last-name form values from a registration name.
- *
- * @returns `firstName` is the first word. `lastName` is the remaining words joined by one space.
- *   Both are `''` for a blank name.
- *
- * @example
- * splitRegistrationName('First Last'); // { firstName: 'First', lastName: 'Last' }
- * splitRegistrationName('  First  Middle   Last '); // { firstName: 'First', lastName: 'Middle Last' }
- * splitRegistrationName('   '); // { firstName: '', lastName: '' }
+ * Splits a full name into a first and a last name. Everything after the first word counts as
+ * the last name. The visitor can still correct it.
  */
 export function splitRegistrationName(name: string): { firstName: string; lastName: string } {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   return { firstName: parts[0] ?? '', lastName: parts.slice(1).join(' ') };
 }
 
-/**
- * Sorts a registration contact into an email or a phone number.
- *
- * @param contact - Holds an email address or a phone number, as the registration stores it.
- * @returns The trimmed text goes to `email` when it holds an `@`, and to `phone` otherwise. The
- *   other field is `''`.
- *
- * @example
- * splitRegistrationContact(' d@x.org '); // { email: 'd@x.org', phone: '' }
- * splitRegistrationContact('617-555-0100'); // { email: '', phone: '617-555-0100' }
- */
+/** Decides whether the contact from the sign-up goes into the email box or the phone box. */
 export function splitRegistrationContact(contact: string): { email: string; phone: string } {
   const trimmed = contact.trim();
   return trimmed.includes('@') ? { email: trimmed, phone: '' } : { email: '', phone: trimmed };
 }
 
-/** Names the visible step: the three form steps, then the finished `note`. */
+/** Where the visitor is: page one, two, or three of the form, or the finished note. */
 type FormStep = 1 | 2 | 3 | 'note';
 
-/** Tracks the load progress of the provider. `ready` carries the provider name and phone. */
+/** Whether we know the name and phone number of the place yet. */
 type LoadState =
   | { status: 'loading' }
   | { status: 'load-error' }
   | { status: 'ready'; providerName: string; providerPhone?: string };
 
-/** Names steps 1 to 3, indexed from 0. */
+/** The names of the three pages. */
 const STEP_LABELS = ['Your item', 'About you', 'Agreement'] as const;
 
-/** Lists the years for the purchase-year select: this year down to 1950, then an unknown-year choice. */
+/** The years to choose from, newest first, with "I don't know" at the end. */
 function yearOptions(): string[] {
   const current = new Date().getFullYear();
   const years: string[] = [];
@@ -256,36 +187,21 @@ function yearOptions(): string[] {
 }
 
 /**
- * Renders the three form steps and the final note.
+ * Draws the form, one page at a time, and the note at the end.
  *
- * @remarks
- * 1. The page reads the search params and runs {@link checkRepairFormParams}. With a registration
- *    id, the record from `readRegistration` gives the starting `item`, `brand`, and `model`: the
- *    item of a `journey` context. Without a registration id, the first item of the stored journey
- *    gives them when `providerContext` gives `journey`. Otherwise the three fields start empty.
- * 2. For valid ids, an effect calls `getLocation(locationId)`.
- * 3. With a registration id, the effect then reads the record with `readRegistration`.
- * 4. {@link splitRegistrationName} and {@link splitRegistrationContact} fill the first name,
- *    last name, email, and phone from that record.
- * 5. The state becomes `ready`. A rejection of `getLocation` sets `load-error`, and Try again
- *    repeats steps 2 to 5 in the same page.
- * 6. Step 1 needs a non-blank item and problem. Step 2 needs a first name, a last name, and an
- *    email. Each `Next` button stays disabled until its step is ready.
- * 7. Step 3 needs the waiver box ticked. Submit with the box clear sets the error and moves focus
- *    to the box. Submit with the box ticked sends the request when the place is a clinic that
- *    receives them, and opens its tracking page. For any other place it moves to the `note` step.
- * 8. The `note` step shows the text from {@link buildRepairNote}, with Copy, Edit, and Print.
- *
- * The page keeps every answer in component state. The answers leave the page in a clinic request, or
- * in the note through the clipboard or the print dialog.
+ * What the visitor already told us is filled in, so nobody has to type it twice.
  */
 function RepairFormPage() {
   const navigate = useNavigate();
   const search = Route.useSearch();
   const check = checkRepairFormParams(search);
   const journey = useJourneyState();
-  // The record holds the item of its own journey. A later journey describes another item, so a URL
-  // that names a registration reads the record alone.
+  /**
+   * Finds the item the visitor told us about earlier.
+   *
+   * A sign-up remembers its own item. The notepad may be about something else by now, so the
+   * sign-up wins.
+   */
   const startingItem = () => {
     if (!check.valid || check.params.registrationId === undefined) {
       return providerContext(search, journey).kind === 'journey' ? journey.items[0] : undefined;
@@ -298,10 +214,10 @@ function RepairFormPage() {
 
   const [state, setState] = useState<LoadState>({ status: 'loading' });
   const [step, setStep] = useState<FormStep>(1);
-  // Try again raises the count, which runs the load effect again.
+  // Goes up by one with every "Try again", which loads everything once more.
   const [attempt, setAttempt] = useState(0);
 
-  // Step 1, Your item. `firstItem` supplies `item`, `brand`, and `model`.
+  // Page one: the item.
   const [item, setItem] = useState(firstItem?.type ?? '');
   const [problem, setProblem] = useState('');
   const [tried, setTried] = useState<'' | 'yes' | 'no'>('');
@@ -310,39 +226,41 @@ function RepairFormPage() {
   const [model, setModel] = useState(firstItem?.model ?? '');
   const [year, setYear] = useState('');
 
-  // Step 2, About you. The registration fills these fields once it loads.
+  // Page two: the visitor. A sign-up fills in what it knows.
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
-  // A clinic request credits the repair to this ZIP code.
+  // A finished repair counts for this neighborhood.
   const [zipcode, setZipcode] = useState(() => {
     const known = String(search.zipcode ?? journey.locationInput).trim();
     return ZIP_CODE.test(known) ? known : '';
   });
 
-  // Step 3, Agreement.
+  // Page three: what the visitor agrees to.
   const [waiver, setWaiver] = useState(false);
   const [photos, setPhotos] = useState(false);
   const [waiverError, setWaiverError] = useState(false);
 
-  // `clinic` is set when the place receives requests here. The form then sends the request and opens
-  // its tracking page. For every other place it ends with the note.
+  // Set when this place takes requests through our site. Then the form sends one. Otherwise it
+  // ends with the note.
   const [clinic, setClinic] = useState<Clinic>();
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState('');
   const submission = useRef<{ id?: string; content: string }>(undefined);
 
-  // The note step. `copied` is `true` for 3 seconds after a successful copy.
+  // Shows "Copied" for three seconds.
   const [copied, setCopied] = useState(false);
 
-  // Load sequence: the provider first, then the registration when the URL names one. The
-  // cancelled flag drops the result of a request that finished after the ids changed. A new attempt
-  // count runs the sequence again.
+  /**
+   * Gets the place, finds out whether it takes requests through this site, and fills in the
+   * name from the sign-up.
+   */
   useEffect(() => {
     if (!check.valid) return;
     const { registrationId, locationId } = check.params;
     let cancelled = false;
+    /** Does those things one after another. */
     const load = async () => {
       try {
         const [location, foundClinic] = await Promise.all([
@@ -361,8 +279,7 @@ function RepairFormPage() {
           setEmail(contact.email);
           setPhone(contact.phone);
         }
-        // Without a record, the name and contact fields stay blank, and the form continues to
-        // `ready`.
+        // Without a sign-up, the visitor fills in their name themselves.
         setState({ status: 'ready', providerName: location.name, providerPhone: location.phone });
       } catch {
         if (!cancelled) setState({ status: 'load-error' });
@@ -375,8 +292,7 @@ function RepairFormPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [JSON.stringify(search), attempt]);
 
-  // Returns to `/confirmation` with the same ids and `/search` params, or to the first decision step
-  // when the ids are invalid. Step 1, the loading and load-error views, `Cancel`, and the `note` step use it.
+  /** Goes back to the confirmation page, or to the first question when the address was no good. */
   const backToConfirmation = () =>
     check.valid
       ? void navigate({
@@ -391,7 +307,7 @@ function RepairFormPage() {
         })
       : void navigate({ to: '/decision/goal' });
 
-  // Step readiness. Each `Reason` is the text of the disabled-button strip in its step.
+  // What is still missing on each page, in words. It shows next to the gray button.
   const step1Ready = item.trim().length > 0 && problem.trim().length > 0;
   const step1Reason = !item.trim()
     ? 'Enter your item first.'
@@ -409,8 +325,7 @@ function RepairFormPage() {
       ? 'Add your name, email, and ZIP code first.'
       : 'Add your name and email first.';
 
-  // The note input: trimmed item and problem, empty choices as `undefined`, and `your provider`
-  // before the provider loads.
+  /** Collects what was typed into the shape that the note needs. */
   const noteDetails = (): RepairNoteDetails => ({
     provider: state.status === 'ready' ? state.providerName : 'your provider',
     item: item.trim(),
@@ -428,14 +343,17 @@ function RepairFormPage() {
 
   const noteText = buildRepairNote(noteDetails());
 
-  // Copy sequence: the clipboard API first. When it rejects, a temporary textarea with
-  // `document.execCommand('copy')` is the second attempt. `copied` shows the outcome for 3 seconds.
+  /**
+   * Copies the note, so it can be pasted into a message. Older browsers need a detour, which
+   * comes second.
+   */
   async function copyNote() {
     try {
       await navigator.clipboard.writeText(noteText);
       setCopied(true);
     } catch {
-      // The clipboard API rejected, so the textarea route copies the same text.
+      // The browser said no, so copy the old way: put the text in a hidden box, select it, and
+      // copy that.
       const area = document.createElement('textarea');
       area.value = noteText;
       document.body.appendChild(area);
@@ -451,6 +369,13 @@ function RepairFormPage() {
     window.setTimeout(() => setCopied(false), 3000);
   }
 
+  /**
+   * Sends the request to the clinic and opens its tracking page.
+   *
+   * The connection can drop after the clinic got the request and before we hear back. Each
+   * request therefore carries a number that stays the same when the visitor tries again. The
+   * server recognizes it and does not save the request twice.
+   */
   async function sendRequest(to: Clinic) {
     setSending(true);
     setSendError('');
@@ -470,7 +395,8 @@ function RepairFormPage() {
         email: email.trim(),
         phone: phone.trim() || null,
       };
-      // The same request keeps its number when it is sent again, so the clinic gets it once.
+      // The same request keeps its number. A changed one gets a new number, because it is a new
+      // request.
       const content = JSON.stringify(request);
       if (submission.current?.content !== content) {
         submission.current = {
@@ -489,7 +415,7 @@ function RepairFormPage() {
     }
   }
 
-  // View 1: invalid ids list each problem and offer links out of the page.
+  // The address does not work. Say what is wrong and where to go instead.
   if (!check.valid) {
     return (
       <DecisionLayout
@@ -530,7 +456,7 @@ function RepairFormPage() {
     );
   }
 
-  // Views 2 and 3: the loading notice, then the load-error notice with a retry action.
+  // Loading, or a problem with the server.
   if (state.status === 'loading') {
     return (
       <DecisionLayout
@@ -577,7 +503,7 @@ function RepairFormPage() {
 
   const { providerName, providerPhone } = state;
 
-  // Step navigation: Back moves one step down, and `note` returns to step 3.
+  // Back goes one page back.
   const onBack =
     step === 1
       ? backToConfirmation
@@ -589,8 +515,7 @@ function RepairFormPage() {
   const backLabel =
     step === 1 ? 'Back to confirmation' : step === 'note' ? 'Back to form' : 'Back';
 
-  // Steps 1 to 3 render a sticky action bar, so their layout class `decision-main--has-bar`
-  // reserves room for it. The `note` step uses `decision-main--wide` alone.
+  // Leave room at the bottom for the bar with the button.
   return (
     <DecisionLayout
       mainClassName={step === 'note' ? 'decision-main--wide' : 'decision-main--wide decision-main--has-bar'}
@@ -766,8 +691,8 @@ function RepairFormPage() {
                   </label>
                 </details>
               </div>
-              {/* `Next` sits in the sticky action bar, inside the form, so it submits the form. The
-                  disabled reason shows in the bar strip above the button. */}
+              {/* The button is part of the form, so the Enter key works too. The bar says
+                  what is still missing. */}
               <StickyActionBar ariaLabel="Next" disabledReason={step1Ready ? undefined : step1Reason}>
                 <button className="decision-button" type="submit" disabled={!step1Ready}>
                   Next
@@ -850,8 +775,8 @@ function RepairFormPage() {
                   ? `Only ${clinic.name} sees your name, email, and phone number. We delete them when your request is finished, or after 180 days.`
                   : 'We use this only for your repair. We do not share it.'}
               </p>
-              {/* `Next` sits in the sticky action bar, inside the form, so it submits the form. The
-                  disabled reason shows in the bar strip above the button. */}
+              {/* The button is part of the form, so the Enter key works too. The bar says
+                  what is still missing. */}
               <StickyActionBar ariaLabel="Next" disabledReason={step2Ready ? undefined : step2Reason}>
                 <button className="decision-button" type="submit" disabled={!step2Ready}>
                   Next
@@ -866,8 +791,7 @@ function RepairFormPage() {
                 event.preventDefault();
                 if (!waiver) {
                   setWaiverError(true);
-                  // Require the waiver box. Show the error, then scroll to the box and focus it,
-                  // so the sticky bar leaves the error visible.
+                  // The agreement is not ticked yet. Say so, and take the visitor to the box.
                   const box = document.getElementById('repair-waiver');
                   box?.scrollIntoView({ block: 'center' });
                   box?.focus({ preventScroll: true });
@@ -919,8 +843,8 @@ function RepairFormPage() {
                 />
                 I agree to be in photos at the clinic.
               </label>
-              {/* `Submit repair form` sits in the sticky action bar, inside the form. The button
-                  stays enabled, so a tap with the waiver clear shows the waiver error. */}
+              {/* This button never turns gray. Pressing it too early shows what is still
+                  missing. */}
               {sendError && (
                 <p className="registration-field-error" role="alert">
                   {sendError}

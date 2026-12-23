@@ -1,33 +1,24 @@
 /**
- * Renders the landing page at `/`.
+ * @fileoverview index.tsx
  *
- * The page offers one start action for the decision journey, two information links, and three
- * service principles.
+ * The start page, and the first thing a visitor sees.
  */
+
 import { useState } from 'react';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { resetJourneyState } from '../decision';
 import BottomSheet from '../components/BottomSheet';
 import './JourneyLanding.css';
 
-/** Registers the route for `/`. Its component is {@link Landing}. */
+/** Puts this page at `/`. */
 export const Route = createFileRoute('/')({ component: Landing });
 
-/**
- * Renders the landing page and starts the decision journey.
- *
- * @remarks
- * 1. The state `howItWorksOpen` starts `false`.
- * 2. The hero button runs `startJourney`: it calls `resetJourneyState()` to clear the stored
- *    journey, then navigates to `/decision/goal`.
- * 3. The `How it works` button sets `howItWorksOpen` to `true`, which mounts the `BottomSheet`.
- *    The sheet's close handler sets it back to `false`.
- * 4. The `Questions` link navigates to `/faq`.
- */
+/** Draws the start page, with one big button that leads to the questions. */
 function Landing() {
   const navigate = useNavigate();
   const [howItWorksOpen, setHowItWorksOpen] = useState(false);
 
+  /** Begins with a blank notepad, so old answers do not get in the way of a new item. */
   const startJourney = () => {
     resetJourneyState();
     void navigate({ to: '/decision/goal' });
@@ -58,8 +49,7 @@ function Landing() {
         </aside>
       </section>
 
-      {/* Information links: "How it works" opens the bottom sheet below, and "Questions" opens
-          the FAQ page at /faq. */}
+      {/* Two quiet links for people who want to know more first. */}
       <nav className="journey-info-links" aria-label="About this tool">
         <button
           type="button"

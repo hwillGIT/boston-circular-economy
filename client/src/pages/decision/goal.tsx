@@ -1,3 +1,9 @@
+/**
+ * @fileoverview goal.tsx
+ *
+ * Step one of the questions: what would you like to do?
+ */
+
 import { createFileRoute } from '@tanstack/react-router';
 import {
   GoalStep,
@@ -6,17 +12,8 @@ import {
 } from '../../decision';
 
 /**
- * Serves route `/decision/goal`, step 1 of the five-step decision flow. It asks the goal question
- * and opens `/decision/items`.
- *
- * @remarks
- * The route runs in these steps:
- * 1. `validateSearch` parses the URL search object with `parseDecisionSearchParams`.
- * 2. `beforeLoad` merges the valid values into the stored journey with `hydrateJourneyFromSearch`.
- *    The merge runs before the first render, so `GoalStep` starts from the goal that a shared link
- *    carries.
- * 3. `GoalPage` renders `GoalStep`. A goal choice replaces the URL of `/decision/goal`, and
- *    Continue navigates to `/decision/items`.
+ * Puts this page at `/decision/goal`. Answers in the address go onto the notepad before the
+ * page opens.
  */
 export const Route = createFileRoute('/decision/goal')({
   validateSearch: (search) => parseDecisionSearchParams(search),
@@ -26,8 +23,8 @@ export const Route = createFileRoute('/decision/goal')({
   component: GoalPage,
 });
 
+/** Shows the question. `GoalStep` does the work. */
 function GoalPage() {
-  // Step 3: `self` is the path that `GoalStep` replaces on a goal choice, and `next` is the path
-  // that Continue opens.
+  // Tell the step which page it is on, and which one comes next.
   return <GoalStep routes={{ self: '/decision/goal', next: '/decision/items' }} />;
 }

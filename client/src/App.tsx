@@ -1,9 +1,10 @@
 /**
- * Defines the root component. It renders the heading `Boston Circular Economy Project`.
+ * @fileoverview App.tsx
  *
- * @remarks
- * The component returns a fragment that holds one `h1` element, and it is the default export.
+ * The very first page of the project, from before there were any others. Nothing uses it now.
  */
+
+/** Shows the name of the project. */
 function App() {
   return (
     <>
@@ -12,4 +13,5 @@ function App() {
   )
 }
 
+/** Lets other files use it. */
 export default App

@@ -1,11 +1,13 @@
 /**
- * Draws the result list over the map in the MAP view, as a sheet.
+ * @fileoverview ResultsSheet.tsx
  *
- * The sheet rests at one of three detents from `sheetHeights`: `peek`, `half` and `full`. A drag on the
- * header, the Peek / Half / Full buttons, the foot buttons, the X button and the Escape key
- * change the detent. The list is the answer to the search, so the X button collapses the
- * sheet to `peek`.
+ * The list of results on a phone, in a panel over the map. People can drag it up and down to
+ * see more of the list or more of the map.
+ *
+ * It stops at three heights: a peek, half, and nearly full. Dragging is hard for some people,
+ * so buttons and the Escape key do the same job.
  */
+
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   nearestSheetHeight,
@@ -16,40 +18,24 @@ import {
 } from './sheetHeights';
 import './ResultsSheet.css';
 
+/** What the panel needs. */
 interface ResultsSheetProps {
-  /** Sets the count line, for example "Showing the first 10 of 22 matching providers". It takes
-   * focus when the sheet mounts. */
+  /** The line at the top, such as "Showing the first 10 of 22 matching providers". */
   countText: string;
-  /** Fires on the Escape key while the sheet is at `peek`. The page moves focus to the LIST / MAP switch. */
+  /** Runs when the visitor presses Escape and the panel is already at its lowest. */
   onEscapeToSwitch: () => void;
-  /** Fills the scrolling content area under the header with the result list. */
+  /** The list. */
   children: ReactNode;
 }
 
-/** Labels the button of each detent. */
+/** The names of the three heights, as the buttons show them. */
 const HEIGHT_LABELS: Record<SheetHeight, string> = {
   peek: 'Peek',
   half: 'Half',
   full: 'Full',
 };
 
-/**
- * Renders the sheet. The initial detent is `half`.
- *
- * @remarks
- * Tab moves through the sheet and the rest of the page in document order, so keyboard users reach the
- * map markers. The three height buttons reach every detent without a pointer. The two foot buttons
- * sit at the end of the list: `See all places` sets `full`, and `Show less` sets `peek`. Both
- * render at `half`. `Show less` renders alone at `full`. At `peek` both foot buttons stay hidden.
- *
- * A drag runs these steps:
- * 1. Pointer down on the header, outside any button, stores the start position and the sheet
- *    height. It also captures the pointer.
- * 2. Each pointer move sets the inline sheet height to the start height plus the upward pointer
- *    travel. The height stays between the `peek` height and the `full` height.
- * 3. Pointer up or cancel clears the inline height and sets the detent that
- *    `nearestSheetHeight` picks for the height at release.
- */
+/** Draws the panel. */
 export default function ResultsSheet({ countText, onEscapeToSwitch, children }: ResultsSheetProps) {
   const [height, setHeight] = useState<SheetHeight>('half');
   const [dragging, setDragging] = useState(false);
@@ -58,19 +44,21 @@ export default function ResultsSheet({ countText, onEscapeToSwitch, children }: 
   const countRef = useRef<HTMLParagraphElement>(null);
   const dragRef = useRef<{ startY: number; startHeight: number } | null>(null);
 
-  // Mount: focus moves to the count line, the heading of the list, on the next animation
-  // frame. The cleanup cancels the frame request when the sheet unmounts first.
+  /**
+   * Moves the keyboard to the line at the top when the panel opens, so a screen reader says how
+   * many places were found.
+   */
   useEffect(() => {
     const frame = requestAnimationFrame(() => countRef.current?.focus({ preventScroll: true }));
     return () => cancelAnimationFrame(frame);
   }, []);
 
-  // The map area is the parent element of the sheet. The detent heights derive from it.
+  /** How tall the map is. The three heights depend on it. */
   const mapAreaHeight = () => sheetRef.current?.parentElement?.clientHeight ?? 0;
 
+  /** Begins a drag. Pressing a button inside the header is an ordinary press, and moves nothing. */
   const onHeaderPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
-    // Drag step 1: a drag starts from the handle or the empty header space. A press on a
-    // button belongs to the button.
+    // A press on a button is meant for the button, so it does not start a drag.
     if ((event.target as HTMLElement).closest('button')) return;
     if (!sheetRef.current || !headerRef.current) return;
     dragRef.current = { startY: event.clientY, startHeight: sheetRef.current.offsetHeight };
@@ -78,8 +66,9 @@ export default function ResultsSheet({ countText, onEscapeToSwitch, children }: 
     setDragging(true);
   };
 
+  /** Makes the panel follow the finger, within its lowest and highest point. */
   const onHeaderPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
-    // Drag step 2: dragging up raises the sheet, so the height grows as `clientY` falls.
+    // Moving the finger up makes the panel taller. On a screen, "up" means a smaller number.
     const drag = dragRef.current;
     if (!drag || !sheetRef.current) return;
     const area = mapAreaHeight();
@@ -91,9 +80,10 @@ export default function ResultsSheet({ countText, onEscapeToSwitch, children }: 
     sheetRef.current.style.height = `${clamped}px`;
   };
 
+  /** Lets the panel settle at the nearest of the three heights. */
   const endDrag = (event: React.PointerEvent<HTMLDivElement>) => {
-    // Drag step 3: read the height reached, clear the inline height so the detent class
-    // applies again, then snap to the nearest detent.
+    // See how tall the panel is now, hand its height back to the stylesheet, and settle at the
+    // nearest step.
     const drag = dragRef.current;
     if (!drag || !sheetRef.current) return;
     dragRef.current = null;
@@ -106,8 +96,12 @@ export default function ResultsSheet({ countText, onEscapeToSwitch, children }: 
     }
   };
 
+  /**
+   * Lowers the panel one step with Escape. From the lowest height, the keyboard goes back to
+   * the page.
+   */
   const onKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
-    // Escape steps down one detent. At `peek` it hands focus to the page through `onEscapeToSwitch`.
+    // Go down one step. From the lowest one, the page takes over.
     if (event.key !== 'Escape') return;
     event.stopPropagation();
     if (height === 'peek') {

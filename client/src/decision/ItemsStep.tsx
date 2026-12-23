@@ -1,3 +1,13 @@
+/**
+ * @fileoverview ItemsStep.tsx
+ *
+ * The question about the items: what do you have with you? Visitors can add as many as they
+ * like.
+ *
+ * Several pages share this file. Each one tells it where to go next, and some ask two extra
+ * questions about the condition of the item.
+ */
+
 import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { ChoiceCards } from './ChoiceCards';
@@ -14,71 +24,55 @@ import {
 } from './journeyState';
 import { DECISION_STEPS } from './steps';
 
-/**
- * One step serves the five-step flow and the alias routes, so each route is a prop.
- */
+/** The pages this question has to know about. */
 export interface ItemsStepRoutes {
-  /** Names the page that renders the step. Item edits replace this URL with the journey params. */
+  /** The page it is on. */
   self: '/decision/items' | '/decide/service-type' | '/decide/reuse' | '/decide/recycle';
-  /** Names the path that Continue opens, with the journey params. */
+  /** The page that comes next. */
   next: '/decision/recommendation' | '/decide/repair';
-  /** Names the path that the back link opens, with the journey params. */
+  /** The page before this one. */
   back: '/decision/goal' | '/decide';
-  /** Sends a visitor with no goal to this path. */
+  /** Where to send someone who skipped the first question. */
   guardGoalTo: '/decision/goal' | '/decide';
-  /** `true` sends the journey params to `guardGoalTo`. `false` sends a bare redirect. */
+  /** Whether their other answers go along with them. */
   guardCarriesSearch: boolean;
 }
 
-/**
- * Carries the condition and intent fields of the alias page. The page owns both values and passes
- * them down with their change handlers, so the step only renders them.
- */
+/** The two extra questions. The page keeps the answers, and this step only shows them. */
 export interface ServiceTypeFields {
-  /** Selects the card of this condition. Absent leaves every card unselected. */
+  /** Whether the item still works. */
   condition?: ItemCondition;
-  /** Selects the card of this intent. Absent leaves every card unselected. */
+  /** Whether the visitor wants to keep it. */
   intent?: ItemIntent;
-  /** Receives the condition of the card the visitor picks. */
+  /** Runs when the visitor says whether it works. */
   onConditionChange: (value: ItemCondition) => void;
-  /** Receives the intent of the card the visitor picks. */
+  /** Runs when the visitor says what they want to do with it. */
   onIntentChange: (value: ItemIntent) => void;
 }
 
-/**
- * Configures `ItemsStep`, and states what the step renders in each state.
- *
- * Rendered states:
- * - Idle: the title, one editor for each item, an add button, and a sticky Continue button.
- * - With `serviceTypeFields`: two choice groups, condition and intent, above the item editors.
- * - With `leadIn`: one help line above the error summary and the editors.
- * - After a Continue with a missing item type: an alert summary, and `aria-invalid` on each select that is empty.
- */
+/** What this step needs from its page. */
 export interface ItemsStepProps {
-  /** Names the routes of this page. */
+  /** Where it leads to and from. */
   routes: ItemsStepRoutes;
-  /** Supplies the condition and intent fields. The step renders the fields only when the prop is present. */
+  /** The two extra questions. Leave them out, and they are not asked. */
   serviceTypeFields?: ServiceTypeFields;
-  /** Names the journey the page starts, in one line above the item question. */
+  /** A sentence above the question, for visitors who skipped the first page. */
   leadIn?: string;
 }
 
-/** Lists the condition choices of the alias page. Each `id` is an `ItemCondition`. */
+/** The answers to "Does it still work?" */
 const CONDITIONS = [
   { id: 'working', label: 'Still works', description: 'The item works, or mostly works.' },
   { id: 'broken', label: 'Broken or not working', description: 'The item does not work.' },
 ];
 
-/** Lists the intent choices of the alias page. Each `id` is an `ItemIntent`. */
+/** The answers to "What do you want to do with it?" */
 const INTENTS = [
   { id: 'keep', label: 'Keep using it', description: 'You want to keep the item in use.' },
   { id: 'pass-on', label: 'Pass it on', description: 'You want the item to go to someone else.' },
 ];
 
-/**
- * Lists the item types of the select. `itemCategory` maps each type to a category, and `Other item` maps
- * to none.
- */
+/** The kinds of items to choose from. "Other item" is there for everything else. */
 const ITEM_TYPES = [
   'Television',
   'Computer or phone',
@@ -88,37 +82,20 @@ const ITEM_TYPES = [
   'Other item',
 ];
 
-/**
- * Collects the items that the visitor wants help with and saves them to the journey.
- *
- * @remarks
- * The component runs these steps:
- *
- * 1. Read the journey. The item list starts as the stored items, or as one empty item when none is
- *    stored.
- * 2. The guard effect replaces the URL with `routes.guardGoalTo` when no goal exists. It adds the
- *    journey params when `guardCarriesSearch` is `true`.
- * 3. An item type edit, an add, or a remove saves the list and replaces the URL with the journey
- *    params. A brand or model edit changes the local list only.
- * 4. Continue checks the list. An empty list, or any item type that is blank after trimming, shows
- *    the error summary and stops.
- * 5. A valid list is saved with `updateJourneyState`, and the page opens `routes.next` with the
- *    saved journey as params.
- * 6. The back link opens `routes.back` with the stored journey as params.
- *
- * The brand and model reach the journey at step 5 or at the next step 3 save. Each save writes the
- * whole local list.
- */
+/** Draws the list of items and keeps it up to date. */
 export function ItemsStep({ routes, serviceTypeFields, leadIn }: ItemsStepProps) {
   const navigate = useNavigate();
   const journey = useJourneyState();
-  // Step 1: the local list is the editing copy of `journey.items`.
+  // Edit a copy, so half-typed words do not end up on the notepad.
   const [items, setItems] = useState<RepairItem[]>(
     journey.items.length > 0 ? journey.items : [createRepairItem()],
   );
   const [showError, setShowError] = useState(false);
 
-  // Step 2: the effect re-runs when the goal, the routes, or the journey change.
+  /**
+   * Sends the visitor back to the first question when they have not answered it yet. This
+   * happens with a link that is missing a part.
+   */
   useEffect(() => {
     if (!journey.goal) {
       if (routes.guardCarriesSearch) {
@@ -133,8 +110,12 @@ export function ItemsStep({ routes, serviceTypeFields, leadIn }: ItemsStepProps)
     }
   }, [journey.goal, navigate, routes.guardGoalTo, routes.guardCarriesSearch, journey]);
 
-  // Step 3, edit: the local list takes the patch at once. Only a patch with `type` is saved. The URL
-  // changes for a type choice and stays still while the visitor types a brand or model.
+  /**
+   * Changes one item.
+   *
+   * Picking a kind is saved at once. Brand and model wait for the Continue button, since saving
+   * on every key press would be a waste.
+   */
   const updateItem = (id: string, patch: Partial<RepairItem>) => {
     const next = items.map((item) => (item.id === id ? { ...item, ...patch } : item));
     setItems(next);
@@ -147,7 +128,7 @@ export function ItemsStep({ routes, serviceTypeFields, leadIn }: ItemsStepProps)
     });
   };
 
-  // Step 3, add: append one empty item, save the list, and replace the URL.
+  /** Adds an empty line for one more item. */
   const addItem = () => {
     const next = [...items, createRepairItem()];
     setItems(next);
@@ -159,7 +140,7 @@ export function ItemsStep({ routes, serviceTypeFields, leadIn }: ItemsStepProps)
     });
   };
 
-  // Step 3, remove: drop the item with that id, save the list, and replace the URL.
+  /** Takes an item off the list. */
   const removeItem = (id: string) => {
     const next = items.filter((candidate) => candidate.id !== id);
     setItems(next);
@@ -171,7 +152,7 @@ export function ItemsStep({ routes, serviceTypeFields, leadIn }: ItemsStepProps)
     });
   };
 
-  // Steps 4 and 5: the check gates the save, and the save feeds the params of the next page.
+  /** Moves on, or points out that an item still has no kind. */
   const continueJourney = () => {
     if (items.length === 0 || items.some((item) => !item.type.trim())) {
       setShowError(true);
@@ -181,8 +162,8 @@ export function ItemsStep({ routes, serviceTypeFields, leadIn }: ItemsStepProps)
     void navigate({ to: routes.next, search: searchParamsFromJourney(next) });
   };
 
-  // Step 6 sits in `onBack`. The layout wraps the title, the optional fields, the item editors, the
-  // add button, and the Continue bar. The remove button shows when the list holds 2 or more items.
+  // With only one item there is nothing to remove, so that button appears from the second item
+  // on.
   return (
     <DecisionLayout
       currentStep={2}
@@ -283,8 +264,7 @@ export function ItemsStep({ routes, serviceTypeFields, leadIn }: ItemsStepProps)
       >
         Add another item
       </button>
-      {/* The sticky bar holds Continue, the one primary action. Add stays above it as a secondary
-          action. */}
+      {/* Continue is the main button. "Add an item" stays in the page above it. */}
       <StickyActionBar ariaLabel="Continue">
         <button className="decision-button" type="button" onClick={continueJourney}>
           Continue

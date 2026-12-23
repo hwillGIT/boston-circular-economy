@@ -1,25 +1,21 @@
+/**
+ * @fileoverview index.tsx
+ *
+ * A list of the team's experiments. Trying an idea here first keeps it away from visitors until
+ * it is ready.
+ */
+
 import { createFileRoute, Link } from '@tanstack/react-router'
 
+/** Puts this page at `/dev`. */
 export const Route = createFileRoute('/dev/')({
   component: DevIndex,
 })
 
-// Vite expands the pattern at build time to one entry for each sibling folder that holds an
-// `index.tsx`. The keys are the folder paths, and DevIndex reads only the keys.
+/** Finds every folder next to this file. A new experiment shows up in the list by itself. */
 const folderModules = import.meta.glob('./*/index.tsx')
 
-/**
- * Renders the development route index: a heading and a link to each sibling route folder.
- *
- * @remarks
- * 1. Names. Each key of `folderModules`, such as `./fuzzy-search/index.tsx`, loses its `./` prefix
- *    and its `/index.tsx` suffix.
- * 2. Order. The names sort in default string order.
- * 3. Links. Each name becomes a `Link` to `/dev/<name>/`. The cast to `'/dev'` satisfies the
- *    route types, which hold no path for a computed name.
- *
- * The page is the route `/dev/`, set by `Route` above.
- */
+/** Draws the list, with a link to each experiment. */
 function DevIndex() {
   const prototypes = Object.keys(folderModules)
     .map((path) => path.replace(/^\.\//, '').replace(/\/index\.tsx$/, ''))

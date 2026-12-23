@@ -1,26 +1,19 @@
+/**
+ * @fileoverview index.tsx
+ *
+ * An early version of the "repair or reuse?" question. The choice stays on this page and is not
+ * used anywhere else yet.
+ */
+
 import { useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 
-/**
- * Serves route `/decide/service-type/`. Renders a radio group with two service types, `repair`
- * and `reuse`.
- *
- * @remarks
- * Steps in the order the page runs them:
- *
- * 1. `ServiceTypePage` starts with `serviceType` as `null`, so no radio is checked.
- * 2. `YouChoose` renders one radio for each entry of `SERVICE_TYPES`.
- * 3. A change on a radio calls `onChange` with the value of that entry, and `ServiceTypePage` stores it.
- * 4. The radio whose value equals `serviceType` renders checked.
- *
- * The selection lives in the component state of `ServiceTypePage` alone. The stored journey, the
- * URL and the route stay as they were.
- */
+/** Puts this page at `/decide/service-type`. */
 export const Route = createFileRoute('/decide/service-type/')({
   component: ServiceTypePage,
 })
 
-/** Lists the two service types. Each entry gives the radio value, its title, and its description. */
+/** The two answers. */
 const SERVICE_TYPES = [
   {
     value: 'repair',
@@ -34,11 +27,12 @@ const SERVICE_TYPES = [
   },
 ] as const
 
-/** Unions the `value` fields in `SERVICE_TYPES`: `'repair' | 'reuse'`. */
+/** One of those two answers. */
 type ServiceType = (typeof SERVICE_TYPES)[number]['value']
 
+/** Draws the page and remembers the choice while it is open. */
 function ServiceTypePage() {
-  // Step 1: `null` means that no service type is selected.
+  // `null` means that nothing has been chosen yet.
   const [serviceType, setServiceType] = useState<ServiceType | null>(null)
 
   return (
@@ -49,16 +43,15 @@ function ServiceTypePage() {
   )
 }
 
-/**
- * `value` is the selected service type, or `null` while none is selected. `onChange` receives the
- * value of a radio when the visitor selects it.
- */
+/** What the question needs. */
 type YouChooseProps = {
+  /** The current choice, or nothing yet. */
   value: ServiceType | null
+  /** Runs when the visitor chooses. */
   onChange: (value: ServiceType) => void
 }
 
-/** Renders a fieldset of radios, one for each entry of `SERVICE_TYPES` (steps 2 to 4). */
+/** Draws the two answers as radio buttons. */
 function YouChoose({ value, onChange }: YouChooseProps) {
   return (
     <section aria-labelledby="you-choose-heading">

@@ -1,45 +1,40 @@
 /**
- * Renders the map legend: a collapsible list of colour categories, each a filter button.
+ * @fileoverview MapLegend.tsx
  *
- * Each category pairs a colour dot with a label and an optional count. The parent owns the filter
- * state: it passes `activeKey` and receives the picked key through `onSelect`.
+ * Explains the colors on the map. Pressing a color shows only those places.
  */
+
 import { useState } from 'react';
 import './MapLegend.css';
 
-/** Describes one legend entry. */
+/** One line of the legend. */
 interface LegendCategory {
-  /** Identifies the entry. `onSelect` receives it, and `activeKey` matches it. */
+  /** Its short name in the code. */
   key: string;
-  /** Sets the CSS `background` value of the dot: a solid colour, or a gradient for a category of two colours. */
+  /** The color on the map. */
   color: string;
-  /** Labels the entry, and joins the accessible name of the button. */
+  /** What the color means. */
   label: string;
-  /** Follows the label when it is defined, so a count of 0 appears. */
+  /** How many places have that color. */
   count?: number;
 }
 
+/** What the legend needs. */
 interface MapLegendProps {
-  /** Lists the entries, rendered in array order. */
+  /** Its lines, in order. */
   categories: LegendCategory[];
-  /** Holds the key that filters the map and the list, or `null` for all providers. Defaults to `null`. */
+  /** The color the visitor filters by, if any. */
   activeKey?: string | null;
-  /** Receives the picked key, or `null` when the filter clears. */
+  /** Runs when a color is pressed. Pressing it again lets go of it. */
   onSelect?: (key: string | null) => void;
-  /** Adds the `map-legend--in-flow` class. The stylesheet sets `position: static` and full width, so the legend sits in the page flow. Defaults to `false`. */
+  /**
+   * Whether the legend sits above the map instead of on top of it. On a phone it would cover
+   * too much.
+   */
   inFlow?: boolean;
 }
 
-/**
- * Renders the legend, expanded at first.
- *
- * @remarks
- * 1. A click on the header, which holds the title and the toggle button, flips the collapsed
- *    state. Collapsed, only the header renders.
- * 2. Each category button reports its key to `onSelect`. A click on the entry that equals
- *    `activeKey` reports `null` instead, which clears the filter.
- * 3. The `Show all providers` button renders while `activeKey` is not `null`, and reports `null`.
- */
+/** Draws the legend. It can be folded away. */
 export default function MapLegend({ categories, activeKey = null, onSelect, inFlow = false }: MapLegendProps) {
   const [isCollapsed, setIsCollapsed] = useState(false);
 

@@ -1,10 +1,11 @@
 /**
- * Renders the Explore sidebar: the back button, the location count, the search box, the filters
- * and the location list.
+ * @fileoverview ExploreSidebar.tsx
  *
- * The parent owns every value. The sidebar receives the filtered list and the filter state, and
- * reports each change through the setter props.
+ * The left side of the Explore page: the search box, the filters, and the list of places. All
+ * choices are kept in `useExploreLocations.ts`. This file only shows them and passes on what
+ * the visitor does.
  */
+
 import type { LocationId } from '../lib/types';
 import { useNavigate } from '@tanstack/react-router';
 import CategoryChip from './CategoryChip';
@@ -13,63 +14,57 @@ import { MBTA_LINES } from '../lib/types';
 import type { Location } from '../lib/types';
 import '../styles/forms.css';
 
+/** What the sidebar needs. Most of it comes straight from `useExploreLocations`. */
 interface ExploreSidebarProps {
-  /** Navigates through the router. The Back button calls it with `{ to: '/' }`. */
+  /** Takes the visitor to another page. */
   navigate: ReturnType<typeof useNavigate>;
-  /** Counts the locations on the `All` chip. */
+  /** How many places there are in total. */
   locationsLength: number;
-  /** Lists the locations, in this order. Their count shows beside the title. */
+  /** The places to list right now. */
   filteredLocations: Location[];
-  /** Fills the search box. */
+  /** What the visitor typed in the search box. */
   searchQuery: string;
-  /** Receives the box text on each change. */
+  /** Runs with every letter they type. */
   setSearchQuery: (query: string) => void;
-  /** Holds the active activity filter, or `null` for all activities. */
+  /** The service they filter by, if any. */
   activeActivity: string | null;
-  /** Receives an activity key, or `null` to clear the activity filter. */
+  /** Runs when they pick a service or let go of it. */
   setActiveActivity: (activity: string | null) => void;
-  /** Holds the `key` of the selected Massachusetts Bay Transportation Authority (MBTA) line. `all`
-   * selects every line. */
+  /** The subway line they filter by. `all` means every line. */
   activeMBTA: string;
-  /** Receives the `key` of the line picked in the select. */
+  /** Runs when they pick a line. */
   setActiveMBTA: (mbta: string) => void;
-  /** Fires on the `Clear all filters` button of the empty list. */
+  /** Runs when they want to start over. */
   onClearFilters: () => void;
-  /** Lists the activity chips in display order. The sidebar renders the first 8 after the `All` chip. */
+  /** The services they can filter by, each with the number of places. */
   activityFilters: { key: string; count: number }[];
-  /** `true` selects the loading state, which takes precedence over the error and empty states. */
+  /** Whether the places are still on their way. */
   loading: boolean;
-  /** Holds the text of the load failure. A non-null value selects the error state. */
+  /** What went wrong while loading, if anything did. */
   error: string | null;
-  /** Holds the request id of the failed load, when the server gave one. It shows under the error
-   * as `Reference`. */
+  /**
+   * A number that goes with the problem. A visitor can mention it in feedback, and we can look
+   * it up.
+   */
   errorRequestId?: string | null;
-  /** Fires on the `Try again` button, which renders in the error state when this prop is set. */
+  /** Runs when the visitor presses "Try again". */
   onRetry?: () => void;
-  /** Holds the id of the hovered card, or `null`. */
+  /** The place the mouse is over, so the map can show it too. */
   hoveredId: LocationId | null;
-  /** Receives a card id when the pointer enters a card, and `null` when it leaves. */
+  /** Runs when the mouse moves over a place or away from it. */
   setHoveredId: (id: LocationId | null) => void;
-  /** Holds the id of the selected card, or `null`. */
+  /** The place whose details are open. */
   selectedId: LocationId | null;
-  /** Receives the location of a card that was activated. */
+  /** Runs when the visitor picks a place. */
   handleCardClick: (loc: Location) => void;
 }
 
-/** Turns an activity key into display text: underscores become spaces and each word is capitalized. */
+/** Turns `repair_paid` into "Repair Paid". */
 const formatActivity = (a: string) => a.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 
 /**
- * Renders the sidebar.
- *
- * @remarks
- * The list area shows one of four states, checked in this order:
- * 1. `loading`: six placeholder cards.
- * 2. `error`: the message `Could not load locations`, the error text, the optional reference and
- *    the optional `Try again` button.
- * 3. An empty `filteredLocations`: the message `No locations match your filters in this area` and
- *    the `Clear all filters` button, which fires `onClearFilters`.
- * 4. A `LocationCard` for each entry of `filteredLocations`.
+ * Draws the sidebar. It also covers the moments when places are loading, could not be loaded,
+ * or do not match.
  */
 export default function ExploreSidebar({
   navigate,
@@ -106,7 +101,7 @@ export default function ExploreSidebar({
           <span className="sidebar-count">{filteredLocations.length}</span>
         </div>
 
-        {/* The search box reports each keystroke to `setSearchQuery`. */}
+        {/* The search box. The list changes with every letter. */}
         <div className="sidebar-search">
           <span className="sidebar-search-icon">SEARCH</span>
           <input
@@ -118,7 +113,8 @@ export default function ExploreSidebar({
           />
         </div>
 
-        {/* `All` clears the activity filter. A second click on the active activity chip clears it too. */}
+        {/* The filters for services. Pressing the active one again turns it off, and so
+            does "All". */}
         <div className="sidebar-filters">
           <CategoryChip
             label="All"
@@ -137,7 +133,7 @@ export default function ExploreSidebar({
           ))}
         </div>
 
-        {/* One option for each line of `MBTA_LINES`. */}
+        {/* The menu for subway lines. */}
         <select
           aria-label="MBTA line"
           className="sidebar-search-input sel-f"
@@ -153,7 +149,7 @@ export default function ExploreSidebar({
         </select>
       </div>
 
-      {/* The loading, error and empty states each replace the card list, in that order of precedence. */}
+      {/* One of these shows: loading, a problem, nothing found, or the places. */}
       <div className="sidebar-list">
         {loading ? (
           <div

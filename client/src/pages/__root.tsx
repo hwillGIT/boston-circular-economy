@@ -1,29 +1,24 @@
 /**
- * Defines the root route: the layout that every page shares, and the page for an address that
- * matches no route.
+ * @fileoverview __root.tsx
+ *
+ * The outer shell that every page sits in: the bar at the top, the page in the middle, and the
+ * links at the bottom.
  */
+
 import { createRootRoute, Link, Outlet, useRouterState } from '@tanstack/react-router';
 import AppHeader from '../components/AppHeader';
 import './NotFound.css';
 
 /**
- * Registers the root route of the route tree.
- *
- * `component` is {@link RootLayout}, which wraps every child route. `notFoundComponent` is
- * {@link NotFoundPage}, which the router shows for an address that matches no route.
+ * Tells the router to put this shell around everything, and what to show when an address leads
+ * nowhere.
  */
 export const Route = createRootRoute({
   component: RootLayout,
   notFoundComponent: NotFoundPage,
 });
 
-/**
- * Renders the not-found page: a heading, a short explanation, and three links back into the tool.
- *
- * @remarks
- * The links go to the landing page (`/`), to the first step of the decision journey
- * (`/decision/goal`), and to the map (`/explore`).
- */
+/** The "we cannot find this page" page, with a few good places to go instead. */
 function NotFoundPage() {
   return (
     <main className="not-found-page">
@@ -48,13 +43,8 @@ function NotFoundPage() {
 }
 
 /**
- * Renders the shell around the current page: the header, the page outlet, and the footer.
- *
- * @remarks
- * 1. The component reads the current `location.pathname` from the router state.
- * 2. The shell renders `AppHeader`, then `Outlet` for the matched page, then the footer.
- * 3. The footer links open `/track` and `/impact`. The feedback link opens `/feedback` with the search `{ kind: 'tool', page: pathname }`.
- *    The tool report form then receives the page the visitor came from.
+ * Draws the shell. The feedback link carries the current address along, so we know which page
+ * someone is writing about.
  */
 function RootLayout() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });

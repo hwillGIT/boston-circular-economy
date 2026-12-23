@@ -1,3 +1,9 @@
+/**
+ * @fileoverview index.tsx
+ *
+ * The shorter way through the questions, with links for people who already know what they want.
+ */
+
 import { createFileRoute, Link } from '@tanstack/react-router';
 import {
   GoalStep,
@@ -6,21 +12,8 @@ import {
 } from '../../decision';
 
 /**
- * Renders route `/decide`, the entry page of the alias flow. It asks the goal question and offers
- * a direct link to each path below it.
- *
- * @remarks
- * The route runs in these steps:
- * 1. `validateSearch` parses the search object with `parseDecisionSearchParams`.
- * 2. `beforeLoad` merges the valid values into the stored journey with `hydrateJourneyFromSearch`.
- *    The merge runs before the first render, so step 3 reads the goal that a shared link carries.
- * 3. `DecidePage` renders `GoalStep`, which stores the choice and opens `/decide/service-type`.
- * 4. `DecidePage` renders the link section below `GoalStep`.
- *
- * @example
- * // A run of the router with the memory history entry `/decide?goal=repair&priority=fast`:
- * // the stored journey is {"goal":"repair","items":[],"locationInput":""}.
- * // `priority=fast` is not a valid priority, so the merge ignores it.
+ * Puts this page at `/decide`. Answers in the address go onto the notepad before the page
+ * opens.
  */
 export const Route = createFileRoute('/decide/')({
   validateSearch: (search) => parseDecisionSearchParams(search),
@@ -30,16 +23,10 @@ export const Route = createFileRoute('/decide/')({
   component: DecidePage,
 });
 
+/** Asks for the goal, and offers a direct link to each path below it. */
 function DecidePage() {
-  // Step 3: `GoalStep` replaces the URL of `/decide` on a goal choice. Continue opens
-  // `/decide/service-type`.
-  // Step 4: the link section follows `GoalStep`, below the goal choices and Continue. The goal
-  // choices stay the main way in, and the links shortcut a visitor who already knows the path.
-  // `GoalStep` owns the goal state, so the page component holds the links alone.
-  // The reuse, recycle, and repair links carry the goal only: `?goal=reuse`, `?goal=recycle`,
-  // and `?goal=repair`. Each target opens with its goal set from a fresh state.
-  // The repair page sends a journey without a goal to `/decide`.
-  // The join link carries an empty query, because the join page reads no journey.
+  // The question comes first, because it helps everyone. The links below it save time for
+  // people who already know the way. Each link sets the goal in the address, and nothing else.
   return (
     <>
       <GoalStep routes={{ self: '/decide', next: '/decide/service-type' }} />

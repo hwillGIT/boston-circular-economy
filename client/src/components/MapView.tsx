@@ -1,11 +1,13 @@
 /**
- * Renders the map area: a MapLibre map behind the `MapFacade`, with the loading, failure and
- * empty states of the map area.
+ * @fileoverview MapView.tsx
  *
- * The component starts the map once in its container, shows the providers as markers, and
- * reports clicks and moves to the parent. It replaces the map with a message while the provider
- * fetch has failed or matched nothing.
+ * The map as the pages use it. This file starts it, keeps it in step with the list, and
+ * explains what happened when it fails.
+ *
+ * A map needs a fast connection and a fairly new browser, and not everyone has those. Every
+ * message here says the same thing: the list still works.
  */
+
 import type { LocationId } from '../lib/types';
 import { useEffect, useRef, useState } from 'react';
 import { MapFacade } from '../lib/map/MapFacade';
@@ -14,97 +16,97 @@ import { isWebGLFailure } from '../lib/map/webglSupport';
 import { MARKER_COLORS } from '../lib/types';
 import './MapView.css';
 
-/** Describes one provider on the map. */
+/** What the map shows about a place. */
 interface LocationData {
+  /** The place's name tag. */
   id: LocationId;
+  /** How far north it is, in degrees. */
   lat: number;
+  /** How far east it is, in degrees. */
   lng: number;
-  /** Cost kind. It selects the marker colour from `MARKER_COLORS`. */
+  /** Its cost group, which picks the color. */
   type: string;
+  /** Its name. */
   name: string;
-  /** Adds service text in plain words to the marker announcement. */
+  /** What it does, in plain words, for people who listen to the map. */
   service?: string;
 }
 
+/** What the map needs from its page. */
 interface MapViewProps {
-  /** Lists the providers to mark. The first non-empty set also sets the initial view. */
+  /** The places to show. */
   locations: LocationData[];
-  /** Receives the id of the clicked marker. */
+  /** Runs when a place is picked on the map. */
   onMarkerClick?: (locationId: LocationId) => void;
   /**
-   * Fires when a cluster at the maximum zoom is activated. It cannot expand further, so the call
-   * carries the member ids in list order and the page focuses the first list entry.
+   * Runs when a group of places cannot be spread out any further, with the places in list
+   * order.
    */
   onClusterFocusFirst?: (locationIds: LocationId[]) => void;
-  /** Receives the view bounds in degrees at the end of each camera move. The call also carries `zoom`. */
+  /** Runs when the visitor finishes moving the map. */
   onMapMove?: (bounds: { north: number; south: number; east: number; west: number }) => void;
-  /** Selects a provider by id. The camera flies to it and its marker stays highlighted. */
+  /** The place whose details are open. */
   selectedLocationId?: LocationId | null;
-  /** Marks the hovered provider by id. Its highlight takes precedence over the selected one. */
+  /**
+   * The place the mouse is over in the list. It stands out on the map for as long as the mouse
+   * is there.
+   */
   hoveredLocationId?: LocationId | null;
-  /** Adds class names to the wrapper. Defaults to `''`. */
+  /** An extra style for the page. */
   className?: string;
-  /** Names the map region for assistive technology. The map sets it when it starts. */
+  /** What a screen reader calls the map. */
   mapLabel?: string;
   /**
-   * Holds the failure text of the provider fetch. A non-empty value stops the map and shows the
-   * providers failure message in the map area. The value acts as a flag: the message text is fixed.
+   * What went wrong while loading the places, if anything did. A map without places would be an
+   * empty promise, so a message takes its spot.
    */
   providersError?: string | null;
-  /** Holds the request id of the failed load, when the server gave one. It shows under the
-   * failure message as `Reference`. */
+  /** The number that goes with that problem, for a visitor to mention in feedback. */
   providersRequestId?: string | null;
-  /** Fires on the `Try again` button of the providers failure message. The page owns the fetch and its
-   * retry. Absent, the message shows `providersError` and no button. */
+  /** Runs when the visitor wants to load the places again. */
   onRetryProviders?: () => void;
-  /** `true` when the fetch finished with no matching provider. The map stops and the empty message shows in the map area. */
+  /** Whether the search found nothing. The map then says so. */
   noResults?: boolean;
 }
 
 /**
- * Names what the map area shows.
+ * How the map is doing.
  *
- * - `loading`: the shimmer with the words `Loading map...` until the tiles report.
- * - `ready`: the map is live.
- * - `tile-failed`: the tiles in view all errored. The map and its markers stay live under a notice.
- * - `failed`: the map failed to start, or a map call failed after it started.
- * - `webgl-failed`: the browser lacks WebGL, so the map engine stays unloaded.
- * - `empty`: the query matched nothing, so no map started.
+ * - `loading`: on its way.
+ * - `ready`: all is well.
+ * - `tile-failed`: the places are there, and the background is not.
+ * - `failed`: it could not start.
+ * - `webgl-failed`: this browser cannot draw maps.
+ * - `empty`: there is nothing to show.
  */
 type MapStatus = 'loading' | 'ready' | 'tile-failed' | 'failed' | 'webgl-failed' | 'empty';
 
-// The words of each state. A failure message states what still works, which is the list,
-// and the next step.
+/** What we say when only the background is missing. */
 const TILE_FAILURE_TITLE = 'The map background did not load';
+/** What still works, and what to try. */
 const TILE_FAILURE_BODY =
   'The list still shows all the providers — use the list to find one. Check your connection, then try the map again.';
+/** What we say when the map could not start. */
 const MAP_FAILURE_TITLE = 'The map did not load';
+/** What still works, and what to try. */
 const MAP_FAILURE_BODY =
   'The list still shows all the providers — use the list to find one. Try the map again.';
+/** What we say when this browser cannot draw maps. */
 const WEBGL_FAILURE_TITLE =
   'Your browser cannot show the map. The list below still shows all providers.';
+/** What still works. There is no "try again" here, because trying again would not help. */
 const WEBGL_FAILURE_BODY =
   'The list still shows all the providers — use the list to find one.';
+/** What we say when the search found nothing. */
 const EMPTY_TITLE = 'No providers match this search';
+/** What to try instead. */
 const EMPTY_BODY = 'Try a different search or clear a filter — the map shows only providers that match.';
+/** What we say when the places could not be loaded. */
 const PROVIDERS_FAILURE_TITLE = 'The providers did not load';
+/** What to try. */
 const PROVIDERS_FAILURE_BODY = 'The map has nothing to show. Try loading the providers again.';
 
-/**
- * Renders the map wrapper with its status attributes and the state for the current status.
- *
- * @remarks
- * The wrapper carries `data-map-status`, `data-map-zoom` and `data-highlighted-location-id`.
- *
- * The component runs these steps:
- * 1. The start effect runs on mount and again after a retry, a `providersError` change or a
- *    `noResults` change. It starts the map, or sets `empty`, or returns.
- * 2. The status moves to `ready` or `tile-failed` when the tiles report.
- * 3. While the map is live, five effects run in the order of the source. They write the region
- *    label, add the markers, fit the view once, set the highlight and fly to the selection.
- * 4. The render picks the state: the providers failure message wins over every other state, and
- *    the map container renders otherwise.
- */
+/** Draws the map, or a message in its spot. */
 export default function MapView({
   locations,
   onMarkerClick,
@@ -121,80 +123,79 @@ export default function MapView({
 }: MapViewProps) {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const [status, setStatus] = useState<MapStatus>('loading');
-  // Each retry click adds 1. The start effect depends on it, so a retry starts a fresh map.
+  // Goes up by one with every "Try again", which starts a fresh map.
   const [attempt, setAttempt] = useState(0);
-  // The map starts at zoom 13, the provider default, and each move reports the new zoom. The
-  // wrapper exposes the value as `data-map-zoom`.
+  // How close the map is. It is also written on the page as `data-map-zoom`, which helps when
+  // testing in a browser.
   const [zoom, setZoom] = useState<number>(13);
-  // `true` once the view has fitted the first non-empty set of locations. Later location
-  // changes leave the view where the visitor put it.
+  // Turns `true` once the map has zoomed to fit the places. After that we leave the view alone.
   const fittedRef = useRef(false);
 
+  /**
+   * Starts the map, and takes it down again when the visitor leaves. Pressing "Try again" runs
+   * this from the start.
+   */
   useEffect(() => {
-    // Start steps: 1. a fetch failure ends the effect before any map call.
+    // Without places, a map makes no sense.
     if (providersError) return;
-    // 2. An empty result sets `empty` and starts no map. A later query that matches changes
-    // `noResults`, and the effect runs again and starts the map.
+    // Nothing was found, so say that. The map starts as soon as another search finds something.
     if (noResults) {
       setStatus('empty');
       return;
     }
     if (!mapContainerRef.current) return;
 
-    // 3. A new start resets the status and the one-time fit, then gives the container a
-    // random id, which `MapFacade.init` takes as its target.
+    // Begin with a clean slate, and give this spot on the page a name that the map software can
+    // find.
     setStatus('loading');
     fittedRef.current = false;
     const containerId = 'map-container-' + Math.random().toString(36).substring(2, 9);
     mapContainerRef.current.id = containerId;
 
-    // 4. A failed map call reports here as well as to the console, so the failure shows in text.
+    // Tell the visitor when something goes wrong, and not only the developer tools.
     MapFacade.onError(() => {
       setStatus('failed');
     });
-    // 5. The tile callback registers before `init`. Init returns before the tiles arrive, and
-    // the status stays `loading` until this callback reports `ready` or `failed`.
+    // Ask for news about the background before starting, or we could miss it.
     MapFacade.onTileStatus((tileStatus) => {
       if (tileStatus === 'ready') setStatus('ready');
       else if (tileStatus === 'failed') setStatus('tile-failed');
     });
 
-    // 6. Init errors set a failure status. A missing WebGL gets its own state.
+    // Start the map, and find out why if it cannot.
     try {
       MapFacade.init(containerId, mapLabel ? { ariaLabel: mapLabel } : undefined);
     } catch (err) {
       console.error('Failed to initialize map', err);
-      // The WebGL state shows its message alone, because a retry meets the same missing capability.
+      // An old browser gets its own message, because trying again will not help there.
       setStatus(isWebGLFailure(err) ? 'webgl-failed' : 'failed');
     }
 
-    // 7. The cleanup destroys the map and clears the error handler.
+    // Clean up when the visitor leaves the page.
     return () => {
       MapFacade.destroy();
       MapFacade.onError(undefined);
     };
-    // The dependencies are the retry counter and the two flags. `mapLabel` is read at
-    // start only, and a label change leaves the running map as it is.
+    // A new map starts for a retry, a failed load, or an empty search. A new label alone is no
+    // reason to start over.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [attempt, providersError, noResults]);
 
-  // The map is live after the tiles report, including a tile failure, because the markers
-  // are DOM elements that work without tiles.
+  // Markers are part of the page and not of the background, so they work even when the
+  // background is missing.
   const mapLive = status === 'ready' || status === 'tile-failed';
 
-  // Region label: the provider sets the static label at init. Once providers arrive, the
-  // container label becomes `mapAriaLabel(count)`, so a screen reader hears the provider count.
-  // The count is the dependency, because the array is a new object on every render.
+  /** Tells screen readers how many places the map shows, as soon as we know. */
   useEffect(() => {
     if (!mapLive || locations.length === 0 || !mapContainerRef.current) return;
     mapContainerRef.current.setAttribute('aria-label', mapAriaLabel(locations.length));
   }, [mapLive, locations.length]);
 
+  /** Puts the places on the map whenever they change, and listens for picks and moves. */
   useEffect(() => {
     if (!mapLive) return;
 
-    // Feed steps: 1. draw the markers coloured by `type`, 2. register the click callbacks that
-    // the parent supplied, 3. register the move callback.
+    // Draw the places first, then listen for what the visitor does with them.
     MapFacade.addMarkers(locations, MARKER_COLORS);
 
     if (onMarkerClick) {
@@ -205,25 +206,26 @@ export default function MapView({
       MapFacade.onClusterFocusFirst(onClusterFocusFirst);
     }
 
-    // The move callback always registers: it stores the zoom for `data-map-zoom` and then
-    // forwards the bounds to the parent when `onMapMove` is set.
+    // Always note how close the map is. Tell the page about the move only if it wants to know.
     MapFacade.onMapMove((bounds) => {
       setZoom(bounds.zoom);
       onMapMove?.(bounds);
     });
   }, [locations, mapLive, onMarkerClick, onClusterFocusFirst, onMapMove]);
 
-  // Fit once: the locations arrive after the map starts, so the effect waits for the first
-  // non-empty set. The provider caps the fit at its maximum zoom.
+  /**
+   * Zooms to fit all the places, the first time only. After that the view belongs to the
+   * visitor.
+   */
   useEffect(() => {
     if (!mapLive || locations.length === 0 || fittedRef.current) return;
     fittedRef.current = true;
     MapFacade.fitBounds(locations);
   }, [locations, mapLive]);
 
-  // One highlight serves the list-to-map sync: the hovered id wins, then the selected id,
-  // then none.
+  // Only one place can stand out. The one under the mouse goes before the chosen one.
   const highlightedId = hoveredLocationId ?? selectedLocationId ?? null;
+  /** Makes the right place stand out: the one under the mouse, or else the chosen one. */
   useEffect(() => {
     if (!mapLive) return;
 
@@ -234,18 +236,19 @@ export default function MapView({
     }
   }, [highlightedId, mapLive]);
 
-  // Fly steps: 1. Keep the latest locations in a ref after each render. 2. Fly when the
-  // selection changes or the map becomes live with a selection. The array is a new object on
-  // every render, so as an effect dependency it would restart the flight each render.
+  // The list of places is a new object each time the page redraws. Keeping it here means the
+  // map does not fly off again every time.
   const locationsRef = useRef(locations);
+  /** Keeps the newest list of places at hand for the effect below, without starting it again. */
   useEffect(() => {
     locationsRef.current = locations;
   });
 
+  /** Flies to a place when the visitor picks it. */
   useEffect(() => {
     if (!mapLive || !selectedLocationId) return;
 
-    // The flight ends at zoom 16 on the selected provider.
+    // Close enough to see the street and the houses next to it.
     const selectedLoc = locationsRef.current.find((l) => l.id === selectedLocationId);
     if (selectedLoc) {
       MapFacade.flyTo(selectedLoc.lat, selectedLoc.lng, 16);
@@ -260,13 +263,13 @@ export default function MapView({
       data-map-status={status}
     >
       {status === 'loading' && !providersError && (
-        // The words are the state: `role="status"` announces them with the shimmer.
+        // The gray shimmer means nothing to a screen reader, so this says it in words.
         <div className="map-view-shimmer" role="status">
           Loading map...
         </div>
       )}
       {status === 'tile-failed' && !providersError && (
-        // A strip across the top of the map. The markers under it stay live.
+        // A strip at the top. The markers below it still work.
         <div className="map-view-notice" role="alert">
           <p className="map-view-notice-title">{TILE_FAILURE_TITLE}</p>
           <p>{TILE_FAILURE_BODY}</p>
@@ -291,7 +294,7 @@ export default function MapView({
         </div>
       )}
       {status === 'empty' && !providersError && (
-        // A plain statement in body text, in the place of the map.
+        // Plain words in the spot where the map would be.
         <div className="map-view-empty" role="status">
           <p className="map-view-empty-title">{EMPTY_TITLE}</p>
           <p>{EMPTY_BODY}</p>
@@ -309,8 +312,8 @@ export default function MapView({
           )}
         </div>
       ) : (
-        // `tabIndex={-1}` lets a script focus the container, as a skip link does, while the
-        // container stays out of the Tab order. The map controls and markers follow it.
+        // `tabIndex={-1}` lets our own code move the keyboard here, without adding a stop for
+        // people who use Tab.
         <div
           ref={mapContainerRef}
           className="map-view-container"

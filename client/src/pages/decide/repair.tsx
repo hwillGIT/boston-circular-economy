@@ -1,3 +1,10 @@
+/**
+ * @fileoverview repair.tsx
+ *
+ * The page with all the repair questions together: free event or paid shop, what matters most,
+ * and how far.
+ */
+
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import {
@@ -12,27 +19,8 @@ import {
 } from '../../decision';
 
 /**
- * Serves route `/decide/repair`. Renders `PreferencesStep` with the three repair questions: repair
- * mode, priority, and willing distance.
- *
- * @remarks
- * Steps in the order the route runs them:
- *
- * 1. `validateSearch` parses the URL query with `parseDecisionSearchParams`.
- * 2. `beforeLoad` merges the valid query values into the stored journey with `hydrateJourneyFromSearch`.
- *    The route keeps the goal from the stored journey or the link. A visit without a goal reaches the
- *    `PreferencesStep` guard, which navigates to `/decide`.
- * 3. `RepairPage` starts three state values from the hydrated journey: `repairMode`, `priority`,
- *    and `willingDistance`. A shared link opens with its answers filled in.
- * 4. `PreferencesStep` renders the three questions and calls one change handler per answer.
- * 5. Each change handler sets its state value and writes the value to the stored journey.
- *    It then replaces the URL with the stored journey as search parameters: `repairMode=`,
- *    `priority=`, and `distance=`.
- * 6. Continue navigates to `/decision/travel`, which asks for the location and then navigates to
- *    `/results`.
- * 7. Back navigates to `/decide/service-type`.
- *
- * The page component owns the three values so that the URL and the store follow each answer.
+ * Puts this page at `/decide/repair`. Answers in the address go onto the notepad before the
+ * page opens.
  */
 export const Route = createFileRoute('/decide/repair')({
   validateSearch: (search) => parseDecisionSearchParams(search),
@@ -42,18 +30,18 @@ export const Route = createFileRoute('/decide/repair')({
   component: RepairPage,
 });
 
+/** Keeps the three answers and shows them. `PreferencesStep` draws the questions. */
 function RepairPage() {
   const navigate = useNavigate();
   const journey = useJourneyState();
-  // Step 3: start each state value from the journey, which `beforeLoad` hydrated before this
-  // render. A shared link that carries an answer sets that value.
+  // Start with what the notepad has. A shared link has filled it in by now.
   const [repairMode, setRepairMode] = useState<RepairMode | undefined>(journey.repairMode);
   const [priority, setPriority] = useState<DecisionPriority | undefined>(journey.priority);
   const [willingDistance, setWillingDistance] = useState<number | undefined>(
     journey.willingDistance,
   );
 
-  // Step 5: write the patch to the store, then replace the URL with the stored journey.
+  /** Saves one answer, and writes it into the address so the page can be shared. */
   const syncField = (patch: {
     repairMode?: RepairMode;
     priority?: DecisionPriority;
@@ -67,8 +55,7 @@ function RepairPage() {
     });
   };
 
-  // Step 4: `guardGoalTo` and `guardItemsTo` send a journey without a goal to `/decide`,
-  // and a journey without items to `/decide/service-type`.
+  // Someone without a goal or without items is sent to the page that asks for them.
   return (
     <PreferencesStep
       routes={{

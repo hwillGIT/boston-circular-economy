@@ -1,3 +1,9 @@
+/**
+ * @fileoverview items.tsx
+ *
+ * Step two of the questions: which items do you have?
+ */
+
 import { createFileRoute } from '@tanstack/react-router';
 import {
   hydrateJourneyFromSearch,
@@ -6,18 +12,8 @@ import {
 } from '../../decision';
 
 /**
- * Serves route `/decision/items`, step 2 of the five-step decision flow. It collects the items and
- * opens `/decision/recommendation`.
- *
- * @remarks
- * The route runs in these steps:
- * 1. `validateSearch` parses the URL search object with `parseDecisionSearchParams`.
- * 2. `beforeLoad` merges the valid values into the stored journey with `hydrateJourneyFromSearch`.
- *    The merge runs before the first render, so `ItemsStep` starts from the items that a shared
- *    link carries.
- * 3. `ItemsPage` renders `ItemsStep` with the paths of this flow. Continue opens
- *    `/decision/recommendation`, and Back opens `/decision/goal`.
- * 4. A journey without a goal navigates to `/decision/goal` with `replace`.
+ * Puts this page at `/decision/items`. Answers in the address go onto the notepad before the
+ * page opens.
  */
 export const Route = createFileRoute('/decision/items')({
   validateSearch: (search) => parseDecisionSearchParams(search),
@@ -27,10 +23,10 @@ export const Route = createFileRoute('/decision/items')({
   component: ItemsPage,
 });
 
+/** Shows the question. `ItemsStep` does the work. */
 function ItemsPage() {
-  // Steps 3 and 4: `guardGoalTo` is the target of the missing-goal redirect. With
-  // `guardCarriesSearch` false the redirect carries no search parameters, and `/decision/goal`
-  // reads the goal from the stored journey.
+  // Someone without a goal goes back to the first question. That page reads the notepad itself,
+  // so nothing has to travel along in the address.
   return (
     <ItemsStep
       routes={{

@@ -1,7 +1,11 @@
 /**
- * Serves `/clinic`, where volunteers read the requests sent to their clinic and move each one on.
+ * @fileoverview clinic.tsx
  *
- * The clinic key stays in this tab. Closing the tab signs the volunteer out.
+ * The page where clinic volunteers see the repair requests that came in, and move each one
+ * along: accept it, plan a visit, mark it as repaired.
+ *
+ * A clinic opens the page with a key instead of a name and password. The project does not keep
+ * accounts, and a key is enough to know which clinic is asking.
  */
 
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
@@ -18,10 +22,13 @@ import {
 import { formatCode, formatWhen, STAGE_TEXT } from '../repairs/stageText';
 import '../repairs/repairs.css';
 
+/** Puts this page at `/clinic`. */
 export const Route = createFileRoute('/clinic')({ component: ClinicPage });
 
+/** Where the browser keeps the clinic's key while the tab is open. */
 const KEY_ENTRY = 'boston-clinic-key';
 
+/** Finds the key from earlier, so a reload does not ask for it again. */
 function storedKey(): string {
   try {
     return window.sessionStorage.getItem(KEY_ENTRY) ?? '';
@@ -30,15 +37,17 @@ function storedKey(): string {
   }
 }
 
+/** Keeps the key, or forgets it when it is empty. */
 function storeKey(key: string): void {
   try {
     if (key) window.sessionStorage.setItem(KEY_ENTRY, key);
     else window.sessionStorage.removeItem(KEY_ENTRY);
   } catch {
-    // Storage is blocked. The key then lasts until the page reloads.
+    // The browser refused. The key then lasts until the page reloads.
   }
 }
 
+/** Draws the page: first the box for the key, then the requests, with the open ones on top. */
 function ClinicPage() {
   const navigate = useNavigate();
   const [key, setKey] = useState(storedKey);
@@ -46,6 +55,10 @@ function ClinicPage() {
   const [requests, setRequests] = useState<ClinicRepairRequest[] | 'loading' | 'failed'>('loading');
   const [reads, setReads] = useState(0);
 
+  /**
+   * Forgets the key and goes back to the box. When the server turned the key down, the page
+   * says so.
+   */
   const signOut = (rejected = false) => {
     storeKey('');
     setKey('');
@@ -53,6 +66,10 @@ function ClinicPage() {
     setRequests('loading');
   };
 
+  /**
+   * Gets the requests that belong to this key. It does so again after every change, so the page
+   * always shows what the server knows.
+   */
   useEffect(() => {
     if (!key) return;
     let left = false;
@@ -73,7 +90,9 @@ function ClinicPage() {
     };
   }, [key, reads]);
 
+  /** Asks the server for the requests once more. */
   const readAgain = () => setReads((count) => count + 1);
+  /** Goes back to the start page. */
   const goHome = () => void navigate({ to: '/' });
 
   if (!key) {
@@ -139,6 +158,7 @@ function ClinicPage() {
   );
 }
 
+/** The box where a volunteer types the clinic's key. */
 function KeyForm({ wrongKey, onKey }: { wrongKey: boolean; onKey: (key: string) => void }) {
   const [typed, setTyped] = useState('');
   return (
@@ -177,12 +197,20 @@ function KeyForm({ wrongKey, onKey }: { wrongKey: boolean; onKey: (key: string) 
   );
 }
 
+/** What one request needs to be shown. */
 interface OpenRequestProps {
+  /** The request. */
   request: ClinicRepairRequest;
+  /** The key, needed for making changes. */
   clinicKey: string;
+  /** Runs after a change, so the page can catch up. */
   onChanged: () => void;
 }
 
+/**
+ * Shows one request, with a button for each stage it may go to next. The server decides which
+ * ones those are.
+ */
 function OpenRequest({ request, clinicKey, onChanged }: OpenRequestProps) {
   const [target, setTarget] = useState<RepairStage | null>(null);
   const id = request.tracking_code;
@@ -246,15 +274,24 @@ function OpenRequest({ request, clinicKey, onChanged }: OpenRequestProps) {
   );
 }
 
+/** What the small form for a change needs. */
 interface StageFormProps {
+  /** The request that is about to change. */
   request: ClinicRepairRequest;
+  /** The stage it goes to. */
   target: RepairStage;
+  /** The key. */
   clinicKey: string;
+  /** Runs when the change is saved. */
   onDone: () => void;
+  /** Runs when the volunteer changes their mind. */
   onCancel: () => void;
 }
 
-/** Asks for what one change needs, then saves it. */
+/**
+ * Asks what the next stage needs to know, such as a time for a visit or the weight of the item.
+ * Then it saves the change.
+ */
 function StageForm({ request, target, clinicKey, onDone, onCancel }: StageFormProps) {
   const [when, setWhen] = useState('');
   const [note, setNote] = useState('');
@@ -264,6 +301,10 @@ function StageForm({ request, target, clinicKey, onDone, onCancel }: StageFormPr
   const id = request.tracking_code;
   const closing = target === 'abandoned';
 
+  /**
+   * Sends the change. When someone else got there first, the server says no, and the volunteer
+   * reads why.
+   */
   const save = async (event: FormEvent) => {
     event.preventDefault();
     setSaving(true);

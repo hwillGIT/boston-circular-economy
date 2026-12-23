@@ -1,4 +1,9 @@
-/** Serves `/track/$code`, which shows one repair request to anyone who holds its tracking code. */
+/**
+ * @fileoverview $code.tsx
+ *
+ * The page where a visitor follows a repair request. The tracking code in the address is all
+ * they need, so there is no account to make.
+ */
 
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
@@ -13,10 +18,13 @@ import {
 import { formatCode, formatWhen, STAGE_TEXT } from '../../repairs/stageText';
 import '../../repairs/repairs.css';
 
+/** Puts this page at `/track/…`, with the tracking code at the end. */
 export const Route = createFileRoute('/track/$code')({ component: TrackPage });
 
+/** What the page is showing: the request, one moment, a code we do not know, or a problem. */
 type Loaded = RepairRequestStatus | 'loading' | 'unknown' | 'failed';
 
+/** Draws the request: its stage, what happens next, and everything that happened before. */
 function TrackPage() {
   const { code } = Route.useParams();
   const navigate = useNavigate();
@@ -25,6 +33,7 @@ function TrackPage() {
   const [confirming, setConfirming] = useState(false);
   const [problem, setProblem] = useState('');
 
+  /** Gets the request from the server. */
   useEffect(() => {
     let left = false;
     getRepairRequest(code).then(
@@ -40,6 +49,10 @@ function TrackPage() {
     };
   }, [code, attempt]);
 
+  /**
+   * Cancels the request, after the visitor has said they are sure. If the clinic already
+   * started, the server says no and the page explains why.
+   */
   const cancel = async () => {
     setProblem('');
     try {
@@ -50,6 +63,7 @@ function TrackPage() {
     setConfirming(false);
   };
 
+  /** Goes back to the start page. */
   const goHome = () => void navigate({ to: '/' });
 
   if (request === 'loading') {

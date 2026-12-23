@@ -1,3 +1,13 @@
+/**
+ * @fileoverview PreferencesStep.tsx
+ *
+ * The question about what matters most: saving money or saving time. The answer decides which
+ * places come first in the list.
+ *
+ * The shorter repair route asks two more things here: where to have it repaired, and how far to
+ * go.
+ */
+
 import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { ChoiceCards } from './ChoiceCards';
@@ -12,59 +22,48 @@ import {
 } from './journeyState';
 import { DECISION_STEPS } from './steps';
 
-/**
- * One step serves the five-step flow and the repair alias, so each route is a prop.
- */
+/** The pages this question has to know about. */
 export interface PreferencesStepRoutes {
-  /** Names the page that renders the step. A priority choice replaces this URL with the journey params. */
+  /** The page it is on. */
   self: '/decision/preferences' | '/decide/repair';
-  /** Names the path that Continue opens, with the journey params. */
+  /** The page that comes next. */
   next: '/decision/travel';
-  /** Names the path that the back link opens. The alias skips the recommendation step. */
+  /** The page before this one. */
   back: '/decision/recommendation' | '/decide/service-type';
-  /** Sends a visitor with no goal to this path. */
+  /** Where to send someone who has no goal yet. */
   guardGoalTo: '/decision/goal' | '/decide';
-  /** Sends a visitor with a goal and no items to this path. */
+  /** Where to send someone who has no items yet. */
   guardItemsTo: '/decision/items' | '/decide/service-type';
 }
 
 /**
- * Carries the three repair questions of the alias page. The page owns all three values,
- * including the priority, and passes them down with their change handlers. The step only
- * renders them.
+ * The questions of the shorter route. The page keeps the answers, and this step only shows
+ * them.
  */
 export interface RepairFields {
-  /** Selects the card of this repair mode. Absent leaves every card unselected. */
+  /** A free event or a paid shop. */
   repairMode?: RepairMode;
-  /** Receives the repair mode of the card the visitor picks. */
+  /** Runs when the visitor picks one of those. */
   onRepairModeChange: (value: RepairMode) => void;
-  /** Replaces the local priority of the step. */
+  /** What matters most. */
   priority?: DecisionPriority;
-  /** Receives the priority of the card the visitor picks. */
+  /** Runs when the visitor picks what matters most. */
   onPriorityChange: (value: DecisionPriority) => void;
-  /** Sets the chosen distance in miles. The select shows `Choose a distance` when absent. */
+  /** How many miles the visitor would go. */
   willingDistance?: number;
-  /** Receives a distance from `WILLING_DISTANCES`. Only a selected option calls it. */
+  /** Runs when the visitor picks a distance. */
   onWillingDistanceChange: (value: number) => void;
 }
 
-/**
- * Configures `PreferencesStep`, and states what the step renders in each state.
- *
- * Rendered states:
- * - Five-step flow: the title, the priority choice, and a sticky Continue button.
- * - With `repairFields`: the repair mode choice above the priority choice, and the distance select
- *   below it.
- * - After a Continue with no priority: an alert summary.
- */
+/** What this step needs from its page. */
 export interface PreferencesStepProps {
-  /** Names the routes of this page. */
+  /** Where it leads to and from. */
   routes: PreferencesStepRoutes;
-  /** Supplies the three repair questions. The step renders them only when the prop is present. */
+  /** The questions of the shorter route. Leave them out, and only money or time is asked. */
   repairFields?: RepairFields;
 }
 
-/** Lists the priority choices. Each `id` is a `DecisionPriority`. */
+/** The two answers about what matters most, with what each one does to the list. */
 const PRIORITIES = [
   {
     id: 'money',
@@ -78,7 +77,7 @@ const PRIORITIES = [
   },
 ];
 
-/** Lists the repair mode choices: a free repair event and a repair shop. Each `id` is a `RepairMode`. */
+/** The two kinds of places that repair things. */
 const REPAIR_MODES = [
   {
     id: 'event',
@@ -92,37 +91,21 @@ const REPAIR_MODES = [
   },
 ];
 
-/**
- * Asks what matters most, saves the priority to the journey, and opens the travel step.
- *
- * @remarks
- * The component runs these steps:
- *
- * 1. Read the journey. The local priority starts as the stored priority.
- * 2. Pick the effective priority: `repairFields.priority` when the prop is present, otherwise the
- *    local priority.
- * 3. The guard effect replaces the URL with `routes.guardGoalTo` when no goal exists. With a goal and
- *    no items, it uses `routes.guardItemsTo`. Both carry the journey params.
- * 4. A priority choice clears the error summary. With `repairFields` it calls `onPriorityChange`.
- *    Otherwise it sets the local priority, saves it, and replaces the URL with the journey params.
- * 5. Continue stops with the error summary when the effective priority is absent. Otherwise it saves
- *    the priority and opens `routes.next` with the saved journey as params.
- * 6. The back link opens `routes.back` with the stored journey as params.
- *
- * With `repairFields`, the repair mode and the distance reach the journey through the page handlers.
- * Step 5 saves only the priority.
- */
+/** Draws the questions and remembers the answers. */
 export function PreferencesStep({ routes, repairFields }: PreferencesStepProps) {
   const navigate = useNavigate();
   const journey = useJourneyState();
-  // Step 1: read the journey. The local priority starts as the stored priority.
+  // Start with the answer that is already on the notepad, if there is one.
   const [priority, setPriority] = useState<DecisionPriority | undefined>(journey.priority);
   const [showError, setShowError] = useState(false);
 
-  // Step 2: the page owns the priority under the alias, so its value wins and the local one is unused.
+  // On the shorter route the page keeps this answer. Everywhere else it is kept here.
   const effectivePriority = repairFields ? repairFields.priority : priority;
 
-  // Step 3: the goal check comes before the items check, so one redirect fires for each effect run.
+  /**
+   * Sends the visitor back when an earlier answer is missing. The goal comes first and the
+   * items second, so they are never sent to two pages at once.
+   */
   useEffect(() => {
     if (!journey.goal)
       void navigate({
@@ -138,7 +121,7 @@ export function PreferencesStep({ routes, repairFields }: PreferencesStepProps) 
       });
   }, [journey.goal, journey.items.length, navigate, routes.guardGoalTo, routes.guardItemsTo, journey]);
 
-  // Step 4: a priority choice clears the error summary.
+  /** Remembers what matters most, and takes away the "please choose" message. */
   const handlePriorityChange = (value: DecisionPriority) => {
     setShowError(false);
     if (repairFields) {
@@ -154,7 +137,7 @@ export function PreferencesStep({ routes, repairFields }: PreferencesStepProps) 
     });
   };
 
-  // Step 5: Continue stops on an absent priority, or saves the journey and moves on.
+  /** Moves on, or asks the visitor to choose first. */
   const continueJourney = () => {
     if (!effectivePriority) {
       setShowError(true);
@@ -164,8 +147,7 @@ export function PreferencesStep({ routes, repairFields }: PreferencesStepProps) 
     void navigate({ to: routes.next, search: searchParamsFromJourney(next) });
   };
 
-  // Step 6 sits in `onBack`. The layout wraps the title, the repair mode choice, the priority
-  // choice, the distance select, and the Continue bar. The two repair parts need `repairFields`.
+  // The questions about the repair place and the distance only show on the shorter route.
   return (
     <DecisionLayout
       currentStep={4}
@@ -231,7 +213,7 @@ export function PreferencesStep({ routes, repairFields }: PreferencesStepProps) 
           </label>
         </div>
       )}
-      {/* The sticky bar holds Continue, the one primary action. */}
+      {/* The bar keeps this button in view, however far someone scrolls. */}
       <StickyActionBar ariaLabel="Continue">
         <button className="decision-button" type="button" onClick={continueJourney}>
           Continue

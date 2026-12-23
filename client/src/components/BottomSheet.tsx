@@ -1,48 +1,40 @@
 /**
- * Renders a modal bottom sheet: a dialog card fixed to the bottom edge, over a scrim.
+ * @fileoverview BottomSheet.tsx
  *
- * The sheet closes from three places: the Escape key, a click on the scrim and
- * the X button. Focus moves to the title when the sheet opens and returns to
- * the element that held focus before. Tab and Shift+Tab cycle among the focusable
- * elements inside the sheet while it is open. The stylesheet caps the card at
- * 60vh and draws the grab handle.
+ * A panel that slides up from the bottom of a phone screen and asks for the visitor's full
+ * attention.
  */
+
 import { useEffect, useRef, type ReactNode } from 'react';
 import './BottomSheet.css';
 
+/** What the panel needs. */
 interface BottomSheetProps {
-  /** Titles the sheet, shown at the top. It is also the dialog label and the text of the X
-   * button label. */
+  /** Its title. A screen reader says this first. */
   title: string;
-  /** Fires on the Escape key, a scrim click and the X button. The parent unmounts the sheet. */
+  /** Runs when the visitor closes it. */
   onClose: () => void;
-  /** Fills the sheet body, rendered in the scrolling content area under the title. */
+  /** What is inside. */
   children: ReactNode;
 }
 
 /**
- * Renders the sheet with its title, the X button and `children`.
+ * Draws the panel.
  *
- * @remarks
- * The mount effect runs these steps:
- * 1. It stores the element that holds focus as the opener, then focuses the title.
- * 2. It adds one `keydown` listener on `document`. Escape stops propagation and calls
- *    `onClose`. Tab on the last visible focusable element moves focus to the first.
- *    Shift+Tab on the first moves it to the last.
- * 3. Its cleanup removes the listener and focuses the opener.
- *
- * The effect depends on `onClose`, so a new `onClose` function runs the cleanup and
- * the steps again.
+ * While it is open, the Tab key goes around inside the panel. The page behind it is covered, so
+ * nobody should end up there by accident.
  */
 export default function BottomSheet({ title, onClose, children }: BottomSheetProps) {
   const sheetRef = useRef<HTMLDivElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const openerRef = useRef<Element | null>(null);
 
+  /** Moves the keyboard into the panel when it opens, and back to where it was when it closes. */
   useEffect(() => {
-    // Step 1: the opener is the element focused before the title takes focus.
+    // Remember where the keyboard was, so we can send it back later.
     openerRef.current = document.activeElement;
     titleRef.current?.focus();
+    /** Closes the panel with Escape, and keeps Tab inside it. */
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.stopPropagation();
@@ -50,8 +42,8 @@ export default function BottomSheet({ title, onClose, children }: BottomSheetPro
         return;
       }
       if (e.key !== 'Tab' || !sheetRef.current) return;
-      // Step 2, Tab branch: the focusable set is read on each keypress. Elements
-      // with no client rects, such as hidden ones, drop out of the cycle.
+      // Look up what can be reached with Tab each time, because the panel may have changed.
+      // Hidden things are left out.
       const focusable = [...sheetRef.current.querySelectorAll<HTMLElement>(
         'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])',
       )].filter((el) => el.getClientRects().length > 0);
@@ -69,13 +61,12 @@ export default function BottomSheet({ title, onClose, children }: BottomSheetPro
     document.addEventListener('keydown', onKeyDown);
     return () => {
       document.removeEventListener('keydown', onKeyDown);
-      // Step 3: focus returns to the opener stored in step 1.
+      // Send the keyboard back to where it came from.
       if (openerRef.current instanceof HTMLElement) openerRef.current.focus();
     };
   }, [onClose]);
 
-  // A click on the scrim closes the sheet. The card stops propagation, so a click
-  // inside the card stays inside it.
+  // A click on the dark area behind the panel closes it. A click inside does not.
   return (
     <div className="bottom-sheet-scrim" onClick={onClose}>
       <div

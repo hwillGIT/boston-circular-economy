@@ -1,11 +1,10 @@
 /**
- * Renders the provider detail page at `/options/$optionId`.
+ * @fileoverview $optionId.tsx
  *
- * The route param names one provider as `location-<id>`. A `/search` link adds the four search
- * params. The page loads that provider and shows its cost, distance, timing, source, and contact
- * actions. A sticky bar carries the one primary contact action. A clinic that receives requests here
- * gets a link to the repair form. Any other place gets the question "Did it work out?" after contact.
+ * Everything a visitor needs to know about one place before they go: what it costs, when it is
+ * open, what it takes, and how to reach it.
  */
+
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import {
@@ -27,29 +26,13 @@ import { recordEngagement } from '../../personas/visit';
 import { VisitOutcome } from '../../repairs/VisitOutcome';
 import { readVisit, rememberVisit } from '../../repairs/visitMemory';
 
-/** Registers the route for `/options/$optionId`. Its component is {@link OptionPage}. */
+/** Puts this page at `/options/…`, with the place's name tag at the end. */
 export const Route = createFileRoute('/options/$optionId')({
   validateSearch: (search) => parseSearchParams(search),
   component: OptionPage,
 });
 
-/**
- * Renders the provider detail, or the notice for an invalid link, loading, or a missing option.
- *
- * @remarks
- * 1. The page reads `optionId` from the route params. The pattern `^location-([\w-]+)$` gives the
- *    `locationId`. Any other text gives `null`.
- * 2. `providerContext` picks the context: the search params, the complete journey, or the listing
- *    alone.
- * 3. For an id, an effect calls `getLocation(locationId)` and adapts the row with
- *    `adaptProvider`. A result sets `option`. An empty result sets an error: for a journey, that the
- *    listing no longer matches the selected items, else that it has no matching service.
- * 4. A rejection sets a load-failure error, or the missing-service sentence for a missing route.
- *    The flag `cancelled` drops a result that arrived after the dependencies changed.
- * 5. The render picks one view in this order: invalid id, loading, missing option or error, then
- *    the detail. Each view goes back to the source of the context: `/search` with the same params,
- *    `/results` for a journey, or `/` for a listing alone.
- */
+/** Draws the page. What it says first depends on how the visitor got here. */
 function OptionPage() {
   const { optionId } = Route.useParams();
   const search = Route.useSearch();
@@ -65,6 +48,7 @@ function OptionPage() {
   const optionMatch = /^location-([\w-]+)$/.exec(optionId);
   const locationId = optionMatch ? optionMatch[1] : null;
 
+  /** Gets the place, and asks whether it takes repair requests through this site. */
   useEffect(() => {
     if (locationId === null) return;
 
@@ -100,6 +84,7 @@ function OptionPage() {
     };
   }, [journey, locationId, zipcode, radius, category, serviceType]);
 
+  /** Goes back to the list the visitor came from, or to the start page when there was none. */
   const goBack = () => {
     if (context.kind === 'search') void navigate({ to: '/search', search });
     else if (context.kind === 'journey')
@@ -146,7 +131,10 @@ function OptionPage() {
     );
   }
 
-  // The first contact makes the page ask how the visit went, now and when the visitor comes back.
+  /**
+   * Counts that someone called, asked for directions, or opened the website. From then on the
+   * page asks how the visit went, until it gets an answer.
+   */
   const onContact = (kind: 'call' | 'directions' | 'website') => {
     recordEngagement(kind, locationId);
     if (readVisit(locationId) === 'reported') return;
@@ -154,7 +142,7 @@ function OptionPage() {
     setAskOutcome(true);
   };
 
-  // The detail view. The cost label follows the cost group of the option.
+  // The words for the cost.
   const costLabel =
     option.costGroup === 'free'
       ? 'Listed as free'
@@ -162,8 +150,8 @@ function OptionPage() {
         ? 'Paid service; ask for an estimate'
         : 'Cost not provided';
 
-  // The sticky bar holds one outbound action. Order of choice: call the phone number, else open
-  // the website, else open the directions link. The content below lists the other actions.
+  // The bar has room for one action. A phone call is best, because it answers "will you take my
+  // item?" right away. Then the website, then the directions.
   const directionsHref = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(option.address)}`;
   const barAction = option.phone
     ? { href: `tel:${option.phone}`, label: 'Call provider', kind: 'call' as const, external: false }
@@ -205,8 +193,8 @@ function OptionPage() {
             Confirm that this provider can help with your exact item, then ask about cost, timing,
             item condition requirements, and any appointment or registration requirement.
           </p>
-          {/* These links offer the website and the directions whenever the bar holds a different
-              action. */}
+          {/* The other ways to reach the place, as far as the bar does not show them
+              already. */}
           <div className="decision-actions">
             {option.website && barAction.label !== 'Visit website' && (
               <a
@@ -288,8 +276,7 @@ function OptionPage() {
           </button>
         </section>
       </OptionDetail>
-      {/* The bar is the last child of the layout, so the Tab order reaches it after the contact
-          actions and the registration form. */}
+      {/* The bar comes last, so the Tab key reaches it after everything on the page. */}
       <StickyActionBar ariaLabel={barAction.label}>
         <a
           className="decision-button"

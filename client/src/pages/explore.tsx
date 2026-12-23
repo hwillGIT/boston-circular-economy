@@ -1,10 +1,10 @@
 /**
- * Renders the Explore page at `/explore`: a provider map with a filterable list.
+ * @fileoverview explore.tsx
  *
- * The hook `useExploreLocations` loads the providers and owns the filters, the selection, and the
- * map-move state. The page connects that state to the map, the legend, the detail panel, the
- * sidebar list, and the activity log form.
+ * The page for looking around without answering questions: every place on a map, with a list
+ * beside it.
  */
+
 import type { LocationId } from '../lib/types';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useCallback, useEffect } from 'react';
@@ -19,32 +19,23 @@ import { NO_PROVIDER_LIST } from '../lib/api';
 import '../styles/forms.css';
 import './Explore.css';
 
-/** Registers the route for `/explore`. Its component is {@link ExplorePage}. */
+/** Puts this page at `/explore`. */
 export const Route = createFileRoute('/explore')({
   component: ExplorePage,
 });
 
 /**
- * Renders the map, the legend, the detail panel, the sidebar list, and the activity log form.
- *
- * @remarks
- * 1. The page calls `useExploreLocations()` and keeps its result as `hook`.
- * 2. The map receives `hook.filteredLocations`, one marker for each location, with the service
- *    text from `serviceText`.
- * 3. The legend lists the cost kinds `community`, `professional`, `mixed`, `unknown`, and `bcyf`
- *    in that order. An entry appears when `hook.costKindCounts` has a count for it.
- * 4. A marker pick or a card pick sets `hook.selectedId`. An effect then focuses the matching
- *    card.
- * 5. The detail panel shows for `hook.selectedLocation`. Its log button opens the activity form,
- *    and a saved activity closes the form and the panel.
+ * Puts the map, the list, the legend, and the details next to each other. All choices are kept
+ * in `useExploreLocations.ts`.
  */
 function ExplorePage() {
   const navigate = useNavigate();
   const hook = useExploreLocations();
 
-  // A selection moves focus to the matching list card. The selector includes the class
-  // `location-card` because the marker button carries the same `data-location-id`, and the map
-  // comes first in the DOM.
+  /**
+   * Moves the keyboard to a place in the list when it was picked on the map. Someone who cannot
+   * see the map ends up right where the details are.
+   */
   useEffect(() => {
     if (hook.selectedId === null) return;
     document
@@ -52,25 +43,24 @@ function ExplorePage() {
       ?.focus({ preventScroll: false });
   }, [hook.selectedId]);
 
-  // A cluster at the maximum zoom is fully expanded, so activation selects the first location of
-  // the cluster. The selection opens its detail, and the effect above focuses its card.
+  /** Opens the first place of a group that the map cannot spread out any further. */
   const handleClusterFocusFirst = useCallback(
     (locationIds: LocationId[]) => {
       const firstId = locationIds[0];
       if (firstId !== undefined) hook.handleMarkerClick(firstId);
     },
-    // `handleMarkerClick` is a stable `useCallback` in the hook. The hook object is rebuilt on
-    // each render, so the dependency list holds the callback.
+    // `hook` is a new object each time the page redraws, and this function in it stays the
+    // same. Listing only the function avoids needless work.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [hook.handleMarkerClick],
   );
 
-  // A server without the route gives the same answer to a second call, so that failure has no retry.
+  // When the server has no list of places at all, trying again would not help.
   const retry = hook.error === NO_PROVIDER_LIST ? undefined : hook.retry;
 
   return (
     <div className="explore-page">
-      {/* The skip link focuses the map container, `#explore-map .map-view-container`. */}
+      {/* Lets people with a keyboard skip straight to the map. */}
       <a
         className="skip-to-map-link"
         href="#explore-map"
@@ -85,9 +75,9 @@ function ExplorePage() {
         Skip to map
       </a>
 
-      {/* Map area: the map, its search-this-area button, the legend, and the detail panel. */}
-      {/* The map is first in the DOM, so the map precedes the sidebar list in Tab order. The flex
-        `order` rule in `Explore.css` keeps the sidebar on the left. */}
+      {/* The map with everything that lies on top of it. */}
+      {/* The map comes first for the Tab key and for screen readers. The stylesheet puts
+          the list on the left for the eye. */}
       <div className="explore-map" id="explore-map">
         {hook.mapMoved && (
             <button className="search-area-btn btn" onClick={hook.handleSearchArea}>
@@ -111,17 +101,15 @@ function ExplorePage() {
           hoveredLocationId={hook.hoveredId}
           className="explore-map-container"
           mapLabel="Map of providers. The list beside the map has the same providers in text."
-          // A provider fetch failure shows as text in the map area, with the request id and a retry.
+          // Problems with loading the places are told here, in words.
           providersError={hook.error}
           providersRequestId={hook.errorRequestId}
           onRetryProviders={retry}
-          // After the fetch finishes, a query that matches no location shows as text in the map
-          // area. During loading the map shows its loading state.
+          // "Nothing found" may only show once loading is done.
           noResults={!hook.loading && !hook.error && hook.filteredLocations.length === 0}
         />
 
-        {/* The legend lists the cost kinds in a fixed order with the count of each. Selecting an
-          entry filters the map and the list to that kind through `hook.setActiveCostKind`. */}
+        {/* The legend. Its numbers come from the places before the legend's own filter. */}
         <MapLegend
           categories={['community', 'professional', 'mixed', 'unknown', 'bcyf']
             .map((key) => {
@@ -139,8 +127,7 @@ function ExplorePage() {
           onSelect={hook.setActiveCostKind}
         />
 
-        {/* The detail panel renders while `hook.selectedLocation` is set. Its log button opens the
-          activity log form below. */}
+        {/* The details of the chosen place. */}
         {hook.selectedLocation && (
           <div className={`explore-detail-overlay ${hook.selectedLocation ? 'open' : ''}`}>
             <LocationDetail
@@ -174,8 +161,7 @@ function ExplorePage() {
         handleCardClick={hook.handleCardClick}
       />
 
-      {/* The activity log form renders when `hook.showActivityForm` is set, outside the map
-        container and its stacking context. */}
+      {/* The form sits outside the map, so nothing on the map can cover it. */}
       {hook.showActivityForm && (
         <ActivityLogForm
           location={hook.selectedLocation}

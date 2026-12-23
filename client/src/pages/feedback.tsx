@@ -1,10 +1,12 @@
 /**
- * Collects a report about a listing or about the tool, at `/feedback`.
+ * @fileoverview feedback.tsx
  *
- * One form serves two kinds of report: `provider` reports a listing and `tool` reports a page of
- * the tool. The form asks for a category, a message, an optional email address, and an optional
- * reference code. The page posts each report through `submitFeedback`.
+ * The page where visitors tell us what is wrong, either with a place or with the site itself.
+ *
+ * Our data comes from many sources and goes out of date. The people who stood in front of a
+ * closed door are the best ones to tell us.
  */
+
 import { isLocationId } from '../lib/types';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
@@ -12,45 +14,23 @@ import { StickyActionBar } from '../decision';
 import { ApiError, getLocation, isServiceMissing, submitFeedback, type FeedbackKind } from '../lib/api';
 import './Feedback.css';
 
-/**
- * Registers the route for `/feedback`.
- *
- * `validateSearch` runs {@link parseFeedbackSearchParams}. The page component is
- * {@link FeedbackPage}.
- */
+/** Puts this page at `/feedback` and reads its address. */
 export const Route = createFileRoute('/feedback')({
   validateSearch: (search) => parseFeedbackSearchParams(search),
   component: FeedbackPage,
 });
 
-/**
- * Holds the search params of `/feedback`.
- *
- * `kind` picks the form. `location` is the listing id for a `provider` report. `page` is the page
- * that a `tool` report came from. The router coerces a numeric-looking value to a number, so
- * `location` is a `string` or a `number`.
- */
+/** What the address says about where the visitor came from. */
 export interface FeedbackSearchParams {
+  /** What the feedback is about: a place (`provider`) or the site (`tool`). */
   kind?: FeedbackKind;
+  /** The place, when it is about one. */
   location?: string | number;
+  /** The page they came from, when it is about the site. */
   page?: string;
 }
 
-/**
- * Keeps the three params that have the right shape and drops every other value.
- *
- * @param raw - The search object from the router.
- * @returns A new object with `kind`, `location`, and `page`. `kind` is `'provider'` or `'tool'`,
- *   else `undefined`. `location` is a `string` or an integer `number`, else `undefined`. `page` is
- *   a `string` that has a character other than whitespace, else `undefined`. `page` keeps its
- *   original spacing.
- *
- * @example
- * parseFeedbackSearchParams({ kind: 'provider', location: '24', page: '/explore' });
- * // { kind: 'provider', location: '24', page: '/explore' }
- * parseFeedbackSearchParams({ kind: 'x', location: 1.5, page: '  ' });
- * // { kind: undefined, location: undefined, page: undefined }
- */
+/** Picks those out of the address, and leaves out anything that makes no sense. */
 export function parseFeedbackSearchParams(
   raw: Record<string, unknown>,
 ): FeedbackSearchParams {
@@ -63,7 +43,7 @@ export function parseFeedbackSearchParams(
   return { kind, location, page };
 }
 
-/** Lists the category choices of a `provider` report. The `value` goes to the server as `category`. */
+/** What can be wrong with a place. */
 const PROVIDER_CATEGORIES = [
   { value: 'wrong-hours', label: 'The hours are wrong' },
   { value: 'wrong-address', label: 'The address is wrong' },
@@ -72,7 +52,7 @@ const PROVIDER_CATEGORIES = [
   { value: 'other', label: 'Something else is wrong' },
 ] as const;
 
-/** Lists the category choices of a `tool` report. The `value` goes to the server as `category`. */
+/** What can be wrong with the site. */
 const TOOL_CATEGORIES = [
   { value: 'page-not-working', label: 'A page does not work' },
   { value: 'hard-to-use', label: 'Something is hard to use' },
@@ -81,19 +61,8 @@ const TOOL_CATEGORIES = [
 ] as const;
 
 /**
- * Checks the shape of an email address.
- *
- * @param value - The text to check. The function reads it as given, so surrounding spaces count.
- * @returns `true` when the first `@` follows at least one character and the text after that `@`
- *   has a `.` at a middle position. Otherwise `false`. The check looks at the first `.` of that
- *   text, and a middle position is any position except the first and the last.
- *
- * @example
- * looksLikeEmail('a@b.co'); // true
- * looksLikeEmail('a@b.'); // false
- * looksLikeEmail('a@.co'); // false
- * looksLikeEmail('@b.co'); // false
- * looksLikeEmail('a@@b.co'); // true
+ * Says whether something could be an email address. It only catches slips of the finger.
+ * Whether the address really exists shows when someone writes to it.
  */
 export function looksLikeEmail(value: string): boolean {
   const at = value.indexOf('@');
@@ -102,35 +71,18 @@ export function looksLikeEmail(value: string): boolean {
   return domain.includes('.') && domain.indexOf('.') > 0 && domain.indexOf('.') < domain.length - 1;
 }
 
-/** Tracks the load progress of the listing name. A `tool` report starts at `ready` with an empty name. */
+/** Whether we know the name of the place yet. */
 type LoadState =
   | { status: 'loading' }
   | { status: 'load-error' }
   | { status: 'ready'; providerName: string };
 
-/**
- * Renders the feedback form, the confirmation of a sent report, or the listing-not-found view.
- *
- * @remarks
- * 1. The kind is `search.kind`, or `tool` when absent. The listing id is `search.location` as a
- *    number. A `tool` report is always valid. A `provider` report is valid when the id is a whole
- *    number above 0.
- * 2. A `provider` report starts in `loading`, and an effect calls `getLocation(locationId)` to
- *    read the listing name. A failure sets `load-error`.
- * 3. The submit handler validates the fields (see `handleSubmit`), then posts the report.
- * 4. The render picks one view in this order.
- *    - The not-found view, for a `provider` report with an invalid id or a `load-error`.
- *    - The confirmation, once `reportId` is set.
- *    - The form.
- *
- * Each `provider` report carries `location_id`. Each `tool` report carries `source_page` when
- * `search.page` has a value.
- */
+/** Draws the form, and the thank-you afterwards. */
 function FeedbackPage() {
   const navigate = useNavigate();
   const search = Route.useSearch();
   const kind: FeedbackKind = search.kind ?? 'tool';
-  // The router reads an id made only of digits as a number.
+  // The router turns a name tag made of digits into a number. This turns it back into text.
   const locationId = search.location === undefined ? undefined : String(search.location);
   const locationValid = kind === 'tool' || isLocationId(locationId);
 
@@ -140,8 +92,7 @@ function FeedbackPage() {
   const [category, setCategory] = useState('');
   const [message, setMessage] = useState('');
   const [contactEmail, setContactEmail] = useState('');
-  // The optional reference code from an earlier failed request. It goes to the server as
-  // `request_id`.
+  // The number a visitor got with an earlier problem. It helps us find out what happened.
   const [requestId, setRequestId] = useState('');
   const [categoryError, setCategoryError] = useState('');
   const [messageError, setMessageError] = useState('');
@@ -150,6 +101,7 @@ function FeedbackPage() {
   const [sending, setSending] = useState(false);
   const [reportId, setReportId] = useState<number | null>(null);
 
+  /** Gets the name of the place, so the form can say which one it is about. */
   useEffect(() => {
     if (kind !== 'provider' || !locationValid || locationId === undefined) return;
     let cancelled = false;
@@ -166,9 +118,10 @@ function FeedbackPage() {
     };
   }, [kind, locationId, locationValid]);
 
-  // Switching the kind clears the category and every error message, keeps the typed text, and
-  // navigates to `/feedback`. A `provider` target keeps `location` and `page`. A `tool` target
-  // keeps `page`.
+  /**
+   * Switches between "about a place" and "about the site". The message stays, since people
+   * often notice halfway that they picked the wrong one.
+   */
   const switchKind = (next: FeedbackKind) => {
     setCategory('');
     setCategoryError('');
@@ -182,8 +135,7 @@ function FeedbackPage() {
     });
   };
 
-  // Send another report: every field, every error message, and the report number return to their
-  // starting values.
+  /** Empties the form for another message. */
   const resetForm = () => {
     setCategory('');
     setMessage('');
@@ -196,12 +148,10 @@ function FeedbackPage() {
     setReportId(null);
   };
 
-  // Submit sequence:
-  // 1. Validate every field, so one pass shows every error. The rules: a category is chosen, the
-  //    trimmed message has 1 to 2000 characters, and a non-blank email passes `looksLikeEmail`.
-  //    Each rule sets its own message, or clears it.
-  // 2. Stop when any rule failed, or when a `provider` report has no listing id.
-  // 3. Post the report with the trimmed text, and store the returned report number.
+  /**
+   * Checks the form, says what to fix, and sends it. Every problem shows up at once, next to
+   * its field.
+   */
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     let ok = true;
@@ -226,10 +176,10 @@ function FeedbackPage() {
     } else {
       setEmailError('');
     }
-    // Step 2: stop on a failed rule, or on a `provider` report without a listing id.
+    // Something is missing, or we do not know which place this is about.
     if (!ok) return;
     if (kind === 'provider' && locationId === undefined) return;
-    // Step 3: post the report and store the returned report number.
+    // Send it, and remember the number of the report for the thank-you page.
     setSending(true);
     setSubmitError('');
     try {
@@ -244,10 +194,8 @@ function FeedbackPage() {
       });
       setReportId(record.id);
     } catch (err) {
-      // `fetchJSON` sets the error message to the server's message when the response body has one,
-      // and to `API <status>: ...` otherwise. The form shows any non-empty message that does not
-      // start with `API `. A missing route, or a 422 from a server with another report body, gets
-      // the service sentence. Every other case gets a retry line.
+      // Show the server's own explanation when there is one. A message that starts with `API`
+      // is meant for developers, so visitors get a friendlier sentence instead.
       const text = err instanceof Error ? err.message : '';
       const refused = isServiceMissing(err) || (err instanceof ApiError && err.status === 422);
       if (text !== '' && !text.startsWith('API ')) setSubmitError(text);
@@ -259,8 +207,7 @@ function FeedbackPage() {
     }
   };
 
-  // View 1: a `provider` report with an invalid listing id, or a listing that failed to load,
-  // links to Explore and to the `tool` form.
+  // We do not know which place this is about. Offer a way back and the form about the site.
   if (kind === 'provider' && (!locationValid || load.status === 'load-error')) {
     return (
       <div className="feedback-page">
@@ -284,7 +231,7 @@ function FeedbackPage() {
     );
   }
 
-  // View 2: the confirmation shows the report number, with a link to Explore and a reset button.
+  // Say thank you, with the number of the report.
   if (reportId !== null) {
     return (
       <div className="feedback-page">
@@ -308,7 +255,7 @@ function FeedbackPage() {
     );
   }
 
-  // View 3: the form. The category list follows the kind.
+  // The form. What can be wrong depends on what the feedback is about.
   const categories = kind === 'provider' ? PROVIDER_CATEGORIES : TOOL_CATEGORIES;
   const providerName = load.status === 'ready' ? load.providerName : '';
 
@@ -449,9 +396,7 @@ function FeedbackPage() {
           </p>
         )}
 
-        {/* The submit button sits in the sticky action bar, inside the form, so it submits the form.
-            The button is disabled while a send is in flight, and for a `provider` report that has
-            no `location` param. */}
+        {/* The button stays gray while the message is on its way, so it is not sent twice. */}
         <StickyActionBar ariaLabel="Send feedback">
           <button
             type="submit"

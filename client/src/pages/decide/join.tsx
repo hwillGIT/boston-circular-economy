@@ -1,37 +1,26 @@
+/**
+ * @fileoverview join.tsx
+ *
+ * The page for people who would like to help: ways to join in, from giving things away to
+ * fixing them for others.
+ */
+
 import { useEffect, useState } from 'react';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { DecisionLayout } from '../../decision';
 import { getLocations } from '../../lib/api/locations';
 
-/**
- * Renders route `/decide/join`, which lists four ways to take part. The ways are volunteer, host a
- * repair event, offer a skill, and donate an item.
- *
- * @remarks
- * Steps in the order the page runs them:
- *
- * 1. `JoinPage` starts with `donationCount` as `null`.
- * 2. After the first render, an effect requests one location with the activity `donation_drop`.
- *    `limit: 1` keeps the response small, because the page reads only `meta.total`.
- * 3. A successful response stores `meta.total` in `donationCount`. A failed response keeps it `null`.
- * 4. The donate row reads `The app lists N donation drop-off points.` when `donationCount` is a
- *    number. Otherwise it reads `Donation drop-off points are listed in the app.`.
- * 5. The donate row links to `/decide/reuse` with `goal=reuse`. The volunteer, host, and skill rows
- *    state that the app lists no such offers and name the nearest step: contact a provider.
- * 6. The page links to `/decide` and to `/explore`. Back navigates to `/decide`.
- *
- * The count comes from the locations API on each mount, so the sentence follows the data.
- */
+/** Puts this page at `/decide/join`. */
 export const Route = createFileRoute('/decide/join')({
   component: JoinPage,
 });
 
+/** Draws the page. It also says how many places take donations, when we can find out. */
 function JoinPage() {
   const navigate = useNavigate();
   const [donationCount, setDonationCount] = useState<number | null>(null);
 
-  // Steps 2 and 3. `live` turns false in the cleanup, so a response that arrives after the
-  // page unmounts leaves the state unchanged.
+  /** Asks the server for that number. The page reads fine without it, so a failure stays quiet. */
   useEffect(() => {
     let live = true;
     void getLocations({ limit: 1, activity: 'donation_drop' })
@@ -39,14 +28,14 @@ function JoinPage() {
         if (live) setDonationCount(meta.total);
       })
       .catch(() => {
-        // Step 3: `donationCount` stays `null`, so step 4 reads the row without a number.
+        // The sentence works without the number too.
       });
     return () => {
       live = false;
     };
   }, []);
 
-  // Steps 4 to 6: render the intro, the four rows, and the two action links.
+  // An introduction, four ways to help, and two links.
   return (
     <DecisionLayout onBack={() => void navigate({ to: '/decide' })}>
       <p className="decision-kicker">Take part</p>

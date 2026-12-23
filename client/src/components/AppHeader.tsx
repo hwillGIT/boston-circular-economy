@@ -1,36 +1,26 @@
 /**
- * Renders the site header: the logo link, the main navigation and the prototype notice.
+ * @fileoverview AppHeader.tsx
  *
- * The left block links to `/`. The centre `nav` lists the links of `NAV_ITEMS`
- * and then the `children` of the header. The right block shows the notice
- * `No account needed` and the `PROTOTYPE` badge.
+ * The bar at the top of every page, with the name of the site and the main links.
  */
+
 import React from 'react';
 import { Link, useMatchRoute } from '@tanstack/react-router';
 import './AppHeader.css';
 
+/** What the bar can take. */
 interface AppHeaderProps {
-  /** Adds navigation content, rendered inside the `nav` after the links. */
+  /** Anything extra a page wants to put in it. */
   children?: React.ReactNode;
 }
 
-/**
- * Lists the navigation links, in display order. `icon` is a short text token drawn before the
- * label and hidden from assistive technology.
- */
+/** The main links. Keep this list short, because it has to fit on a small phone. */
 const NAV_ITEMS = [
   { to: '/decision/goal', label: 'Find repair help', icon: 'START' },
   { to: '/explore', label: 'Explore', icon: 'MAP' },
 ] as const;
 
-/**
- * Renders the header.
- *
- * @returns A `header` element with three blocks in this order: the logo link, the `nav` and the
- *   notice block.
- * @remarks A link receives the `active` class when the current route matches its `to` target or
- *   a route below it. A route under `/explore` keeps `Explore` active.
- */
+/** Draws the bar and marks the link of the current page. */
 const AppHeader: React.FC<AppHeaderProps> = ({ children }) => {
   const matchRoute = useMatchRoute();
 
@@ -48,7 +38,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({ children }) => {
         </Link>
       </div>
 
-      {/* Each link tests the current route with `fuzzy: true`. A truthy match adds `active`. */}
+      {/* A link counts as current on the pages below it too, thanks to `fuzzy`. */}
       <nav className="app-header-nav" aria-label="Main navigation">
         {NAV_ITEMS.map((item) => {
           const isActive = matchRoute({ to: item.to, fuzzy: true });
@@ -74,4 +64,5 @@ const AppHeader: React.FC<AppHeaderProps> = ({ children }) => {
   );
 };
 
+/** Lets other files use the bar. */
 export default AppHeader;

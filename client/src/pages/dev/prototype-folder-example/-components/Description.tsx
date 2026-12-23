@@ -1,11 +1,11 @@
 /**
- * Renders a paragraph that states where development routes and their route-local components live.
+ * @fileoverview Description.tsx
  *
- * @remarks
- * A development route sits in `src/pages/dev/<name>/index.tsx`. A component that only that route
- * uses sits in the `-components` folder beside the `index.tsx`. The leading `-` makes the router
- * ignore the folder, which the `routeFileIgnorePrefix` of the route generator sets.
+ * A part that only the example uses. The dash in front of `-components` tells the router that
+ * the folder holds no pages.
  */
+
+/** Explains where experiments go. */
 export function Description() {
   return (
     <p>

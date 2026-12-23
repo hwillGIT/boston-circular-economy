@@ -1,17 +1,20 @@
 /**
- * Renders the Questions page at `/faq`.
+ * @fileoverview faq.tsx
  *
- * The page content is five question and answer pairs, held in the `QUESTIONS` array below. Each
- * pair renders as an accordion row that starts closed.
+ * Questions people often ask, with short answers.
  */
+
 import { useState } from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import './Faq.css';
 
-/** Registers the route for `/faq`. Its component is {@link Faq}. */
+/** Puts this page at `/faq`. */
 export const Route = createFileRoute('/faq')({ component: Faq });
 
-/** Holds the page content: question and answer text in display order. */
+/**
+ * The questions and answers, in the order they appear. Add one here and it shows up on the
+ * page.
+ */
 const QUESTIONS: Array<{ question: string; answer: string }> = [
   {
     question: 'Is it free?',
@@ -39,16 +42,7 @@ const QUESTIONS: Array<{ question: string; answer: string }> = [
   },
 ];
 
-/**
- * Renders the page: a back link to `/`, the heading `Questions`, and the list of rows.
- *
- * @remarks
- * 1. The component reads `QUESTIONS` in array order.
- * 2. Each entry becomes one {@link FaqRow}, keyed by its question text and given its array index.
- *
- * A row is a `button`. The label is plain text inside it, and the page CSS draws the triangle
- * (`faq-page__triangle`).
- */
+/** Draws the page. */
 function Faq() {
   return (
     <div className="faq-page">
@@ -65,19 +59,7 @@ function Faq() {
   );
 }
 
-/**
- * Renders one accordion row: the question button and the answer panel that the button opens.
- *
- * @param props.item - The question text for the button and the answer text for the panel.
- * @param props.index - The row position. It builds the panel id `faq-answer-<index>`.
- * @remarks
- * 1. State `open` starts `false`, so the panel renders with the `hidden` attribute.
- * 2. A click on the button flips `open`.
- * 3. The button sets `aria-expanded` to `open` and `aria-controls` to the panel id, so a screen
- *    reader announces the state.
- *
- * Each row holds its own `open` state, so rows open and close independently.
- */
+/** One question. The answer unfolds when it is pressed. */
 function FaqRow({
   item,
   index,

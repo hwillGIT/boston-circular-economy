@@ -1,48 +1,36 @@
 /**
- * Renders the result card for one provider location: name, cost badge, open state, address,
- * activity tags and cost or transit details.
+ * @fileoverview LocationCard.tsx
  *
- * The cost badge uses the legend words of `MARKER_LABELS`, so the card, the legend and the map
- * markers name each cost kind in one way.
+ * One place in the list of the Explore page, with just enough to decide whether to open it.
  */
+
 import React from 'react';
 import type { Location } from '../lib/types';
 import { MARKER_LABELS } from '../lib/types';
 import './LocationCard.css';
 
+/** What the card needs. */
 export interface LocationCardProps {
-  /** Supplies the provider to show. */
+  /** The place. */
   location: Location;
-  /** Fires on a click, and on the Enter key or the Space key while the card has focus. */
+  /** Runs when the card is picked. */
   onClick: () => void;
-  /** Fires when the pointer enters the card. */
+  /** Runs when the mouse moves onto the card. */
   onMouseEnter?: () => void;
-  /** Fires when the pointer leaves the card. */
+  /** Runs when the mouse moves away again. */
   onMouseLeave?: () => void;
-  /** Adds the `is-hovered` class when `true`. Defaults to `false`. */
+  /** Whether to show it as pointed at, for example from the map. */
   isHovered?: boolean;
-  /** Adds the `is-selected` class when `true`. Defaults to `false`. */
+  /** Whether it is the chosen place. */
   isSelected?: boolean;
 }
 
 /**
- * Renders the card as a focusable element with `role="button"` and `data-location-id` set to
- * `location.id`.
+ * Draws the card.
  *
- * @remarks
- * The render runs these steps:
- * 1. It reads `hours` from `location.hours`, or from `opening_hours` when `hours` is empty.
- * 2. With `hours` set, it looks for today's entry. Entries are separated by `; `. Today's entry
- *    starts with the long English weekday name of the local date. An entry that contains
- *    `Closed` gives the state `Closed`. Any other entry gives `Open`.
- * 3. With `hours` set and no entry for today, the badge reads `Hours available`. Without
- *    `hours`, the hours block is absent.
- * 4. The type badge shows `BCYF Center` for source `bcyf`. Any other source shows the
- *    `MARKER_LABELS` word of `location.type`, or `Cost to confirm` for a type outside that table.
- * 5. Each activity becomes a tag with underscores replaced by spaces and each word capitalized.
- * 6. The footer repeats the type badge text and adds `cost_tier` when present. It adds the walking
- *    time to the nearest Massachusetts Bay Transportation Authority (MBTA) station when
- *    `walk_minutes` and `mbta_station` are both truthy.
+ * It says "Open" or "Closed" for the whole day, and only when the hours name today in full, as in
+ * "Monday 9-5". OpenStreetMap writes "Mo-Fr 09:00-17:00" instead. Those places show "Hours
+ * available", and the visitor finds the hours in the details.
  */
 const LocationCard: React.FC<LocationCardProps> = ({
   location,
@@ -52,7 +40,7 @@ const LocationCard: React.FC<LocationCardProps> = ({
   isHovered = false,
   isSelected = false,
 }) => {
-  // Steps 1 to 3: the open state is `true`, `false` or `null` for no entry today.
+  // `true` means open today, `false` means closed today, and `null` means we do not know.
   let isOpen = null;
   const hours = location.hours || (location as any).opening_hours;
   if (hours) {
@@ -82,7 +70,7 @@ const LocationCard: React.FC<LocationCardProps> = ({
     >
       <div className="location-card-header">
         <h3 className="location-card-name">{location.name}</h3>
-        {/* Step 4: the badge shows the legend cost word of the type. */}
+        {/* What it costs, in the same words as the legend. */}
         <span className="location-card-type">
           {location.source === 'bcyf'
             ? 'BCYF Center'
@@ -116,7 +104,7 @@ const LocationCard: React.FC<LocationCardProps> = ({
           <span className="location-card-source-icon" aria-hidden="true">
             ✓
           </span>
-          {/* Step 6: the footer source text repeats the step 4 badge text. */}
+          {/* City youth centers show their name here. Every other place repeats what it costs. */}
           {location.source === 'bcyf'
             ? 'BCYF Center'
             : (MARKER_LABELS[location.type] ?? 'Cost to confirm')}
@@ -135,4 +123,5 @@ const LocationCard: React.FC<LocationCardProps> = ({
   );
 };
 
+/** Lets other files use the card. */
 export default LocationCard;

@@ -1,3 +1,10 @@
+/**
+ * @fileoverview travel.tsx
+ *
+ * The last step of the questions: where are you, how do you get around, and how far would you
+ * go?
+ */
+
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import {
@@ -15,20 +22,8 @@ import {
 import { DECISION_STEPS } from '../../decision/steps';
 
 /**
- * Serves route `/decision/travel`, step 5 of the five-step decision flow. It collects the travel
- * mode, the location, and the willing distance, and then opens the results.
- *
- * @remarks
- * The route runs in these steps:
- * 1. `validateSearch` parses the URL search object with `parseDecisionSearchParams`.
- * 2. `beforeLoad` merges the valid values into the stored journey with `hydrateJourneyFromSearch`.
- *    The merge runs before the first render, so the form starts from the answers that a shared link
- *    carries.
- * 3. `TravelPage` creates its form state from the stored journey and redirects an incomplete
- *    journey.
- * 4. Each answer change updates the form state, the stored journey, and the URL.
- * 5. Show my options validates the three answers, stores them, and navigates to `/results` with the
- *    journey in the URL.
+ * Puts this page at `/decision/travel`. Answers in the address go onto the notepad before the
+ * page opens.
  */
 export const Route = createFileRoute('/decision/travel')({
   validateSearch: (search) => parseDecisionSearchParams(search),
@@ -38,8 +33,7 @@ export const Route = createFileRoute('/decision/travel')({
   component: TravelPage,
 });
 
-// The four travel mode cards, in display order. Each `id` is a `TravelMode` value, which the
-// journey stores.
+/** The ways of getting around. */
 const TRAVEL_MODES = [
   { id: 'walk', label: 'Walk', description: 'I prefer options reachable on foot.' },
   { id: 'transit', label: 'Public transit', description: 'I can use the MBTA.' },
@@ -47,10 +41,10 @@ const TRAVEL_MODES = [
   { id: 'drive', label: 'Drive', description: 'I can travel by car.' },
 ];
 
+/** Asks the three questions. After this one comes the list of places. */
 function TravelPage() {
   const navigate = useNavigate();
-  // Step 3: the form state starts from the stored journey, which step 2 hydrated before this
-  // render. `showError` starts false and turns true on a failed submit in step 5.
+  // Start with what the notepad has. A shared link has filled it in by now.
   const journey = useJourneyState();
   const [travelMode, setTravelMode] = useState<TravelMode | undefined>(journey.travelMode);
   const [locationInput, setLocationInput] = useState(journey.locationInput);
@@ -59,10 +53,7 @@ function TravelPage() {
   );
   const [showError, setShowError] = useState(false);
 
-  // Step 3: a journey without a goal redirects to `/decision/goal`. Then a journey without items
-  // redirects to `/decision/items`, and a journey without a priority redirects to
-  // `/decision/preferences`. Each redirect carries the journey as search parameters and uses
-  // `replace`.
+  /** Sends the visitor back to the first question that has no answer yet. */
   useEffect(() => {
     if (!journey.goal)
       void navigate({ to: '/decision/goal', search: searchParamsFromJourney(journey), replace: true });
@@ -76,9 +67,10 @@ function TravelPage() {
       });
   }, [journey.goal, journey.items.length, journey.priority, navigate]);
 
-  // Step 4: `syncTravel` stores one changed answer with `updateJourneyState` and writes the stored
-  // journey to the URL. The `replace` navigation keeps one history entry for the whole page, so
-  // Back returns to the previous decision step.
+  /**
+   * Saves one answer and writes it into the address. The Back button still goes to the previous
+   * question, however often an answer changes.
+   */
   const syncTravel = (patch: {
     travelMode?: TravelMode;
     locationInput?: string;
@@ -92,11 +84,11 @@ function TravelPage() {
     });
   };
 
-  // Step 5: `continueJourney` runs on Show my options. `locationIsValid` also drives the error list
-  // and the `aria-invalid` flag of the location field in the render.
+  // Also used to mark the box when the visitor pressed the button too early.
   const locationIsValid = isValidLocationInput(locationInput);
+  /** Shows the places, or says which answer is still missing. */
   const continueJourney = () => {
-    // A missing answer shows the error summary, and the function stops before it stores anything.
+    // Say what is missing, and stay here.
     if (!travelMode || !locationIsValid || !willingDistance) {
       setShowError(true);
       return;
@@ -106,15 +98,12 @@ function TravelPage() {
       locationInput: locationInput.trim(),
       willingDistance,
     });
-    // `/results` reads the whole journey: every item category and the priority. The willing
-    // distance orders the list there, so a farther provider stays listed. The URL carries the
-    // journey, so a shared link opens the same list.
+    // The results page reads the whole notepad. The answers travel in the address as well, so
+    // the visitor can share it.
     void navigate({ to: '/results', search: searchParamsFromJourney(next) });
   };
 
-  // Render: `currentStep` 5 is the fifth entry of `DECISION_STEPS`, which is `travel`. The error
-  // summary lists each missing answer after a failed submit. The distance options are 1, 3, 5, 10,
-  // and 20 miles, and the select stores the chosen value as a number.
+  // This is step five of five.
   return (
     <DecisionLayout
       currentStep={5}
@@ -192,7 +181,7 @@ function TravelPage() {
           </select>
         </label>
       </div>
-      {/* The sticky action bar holds Show my options, which runs `continueJourney` from step 5. */}
+      {/* The bar keeps this button in view, however far someone scrolls. */}
       <StickyActionBar ariaLabel="Show my options">
         <button className="decision-button" type="button" onClick={continueJourney}>
           Show my options
