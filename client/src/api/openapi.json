@@ -12,6 +12,7 @@
           "public"
         ],
         "summary": "Ping",
+        "description": "Answers \"pong\". This is the quickest way to see whether the server is awake.",
         "operationId": "ping_api_v1_ping_get",
         "responses": {
           "200": {
@@ -31,6 +32,7 @@
           "public"
         ],
         "summary": "Search",
+        "description": "Gives every place the site knows. The website does the filtering, so it can react\nright away when a visitor picks something else.",
         "operationId": "search_api_v1_search_get",
         "responses": {
           "200": {
@@ -55,6 +57,7 @@
           "public"
         ],
         "summary": "Submit User Feedback",
+        "description": "Will take feedback one day. For now it checks the message and answers 501, \"not\nthere yet\".",
         "operationId": "submit_user_feedback_api_v1_feedback_post",
         "requestBody": {
           "content": {
@@ -97,7 +100,7 @@
           "repair requests"
         ],
         "summary": "List Clinics",
-        "description": "Lists the places that receive repair requests through this site.",
+        "description": "Lists the places that take repair requests through this site.",
         "operationId": "list_clinics_api_v1_clinics_get",
         "responses": {
           "200": {
@@ -126,7 +129,7 @@
           "repair requests"
         ],
         "summary": "Submit Repair Request",
-        "description": "Sends a request to a clinic. Sending the same `submission_id` again returns the first request.",
+        "description": "Sends a request to a clinic.\n\nWhen the connection drops, send it again with the same `submission_id`. The answer is\nthen the first request, and nothing is saved twice.",
         "operationId": "submit_repair_request_api_v1_repair_requests_post",
         "requestBody": {
           "content": {
@@ -174,6 +177,7 @@
           "repair requests"
         ],
         "summary": "Get Repair Request",
+        "description": "Shows where a request is now, and everything that happened to it. It never shows a\nname, an email address, or a phone number, because a tracking code can end up in the\nwrong hands.",
         "operationId": "get_repair_request_api_v1_repair_requests__tracking_code__get",
         "parameters": [
           {
@@ -222,7 +226,7 @@
           "repair requests"
         ],
         "summary": "Cancel Repair Request",
-        "description": "Cancels a request for the resident. Answers 422 once the clinic has the item.",
+        "description": "Takes a request back. Once the clinic has the item, it answers 422 and the visitor\nhas to call.",
         "operationId": "cancel_repair_request_api_v1_repair_requests__tracking_code__cancel_post",
         "parameters": [
           {
@@ -271,7 +275,7 @@
           "impact"
         ],
         "summary": "Report Visit Outcome",
-        "description": "Saves an anonymous answer to \"Did it work out?\". A visit gives one answer about each place.",
+        "description": "Saves an answer to \"Did it work out?\". Nobody has to say who they are. A second\nanswer about the same place in the same visit replaces the first.",
         "operationId": "report_visit_outcome_api_v1_visit_outcomes_post",
         "requestBody": {
           "content": {
@@ -309,7 +313,7 @@
           "impact"
         ],
         "summary": "Get Impact",
-        "description": "Gives points, credits, and badges for the whole city and for each ZIP code.",
+        "description": "Gives the points, credits, and badges of the whole city and of each ZIP code.",
         "operationId": "get_impact_api_v1_impact_get",
         "responses": {
           "200": {
@@ -334,7 +338,7 @@
           "personas"
         ],
         "summary": "Save Persona Visit",
-        "description": "Saves a visit as it stands so far. Send it again whenever the visit changes.",
+        "description": "Saves a visit as it stands so far. The site sends it again whenever something\nchanges, and it still counts once.",
         "operationId": "save_persona_visit_api_v1_persona_visits_post",
         "requestBody": {
           "content": {
@@ -372,7 +376,7 @@
           "personas"
         ],
         "summary": "Get Usage Totals",
-        "description": "Counts visits, searches, opened places, and contacts, and what visitors did at each question.",
+        "description": "Counts visits, searches, opened places, and contacts. It also shows at which\nquestion people changed their mind or gave up.",
         "operationId": "get_usage_totals_api_v1_persona_visits_totals_get",
         "responses": {
           "200": {
@@ -397,6 +401,7 @@
           "clinic"
         ],
         "summary": "List Repair Requests",
+        "description": "Lists the requests that were sent to this clinic, oldest first.",
         "operationId": "list_repair_requests_api_v1_clinic_repair_requests_get",
         "responses": {
           "200": {
@@ -433,7 +438,7 @@
           "clinic"
         ],
         "summary": "Change Repair Request Stage",
-        "description": "Moves a request to one of its `next_stages`. Answers 422 for any other stage.",
+        "description": "Moves a request to one of its `next_stages`. Any other stage gets a 422 with the reason.",
         "operationId": "change_repair_request_stage_api_v1_clinic_repair_requests__tracking_code__stage_post",
         "security": [
           {
@@ -504,7 +509,8 @@
           "renting",
           "lending"
         ],
-        "title": "Activity"
+        "title": "Activity",
+        "description": "Everything you can do at a place, seen through the eyes of a visitor."
       },
       "Address": {
         "properties": {
@@ -554,7 +560,8 @@
           }
         },
         "type": "object",
-        "title": "Address"
+        "title": "Address",
+        "description": "Where a place is. Any part can be missing, because the sources are not complete."
       },
       "AreaImpact": {
         "properties": {
@@ -601,7 +608,8 @@
           "badges",
           "zipcode"
         ],
-        "title": "AreaImpact"
+        "title": "AreaImpact",
+        "description": "What people in one ZIP code have achieved together."
       },
       "AreaUsage": {
         "properties": {
@@ -640,7 +648,8 @@
           "outcomes_reported",
           "zipcode"
         ],
-        "title": "AreaUsage"
+        "title": "AreaUsage",
+        "description": "How often things happened among visitors from one ZIP code."
       },
       "Availability": {
         "properties": {
@@ -662,7 +671,8 @@
           }
         },
         "type": "object",
-        "title": "Availability"
+        "title": "Availability",
+        "description": "When a place is there."
       },
       "Choice": {
         "properties": {
@@ -692,7 +702,7 @@
           "answer"
         ],
         "title": "Choice",
-        "description": "One answer as it was given. A visitor who changes their mind gives a second one."
+        "description": "One answer, the moment it was given. Someone who changes their mind gives a second\none, and we keep both."
       },
       "Clinic": {
         "properties": {
@@ -710,7 +720,8 @@
           "location_id",
           "name"
         ],
-        "title": "Clinic"
+        "title": "Clinic",
+        "description": "A place that takes repair requests through this site."
       },
       "ClinicRepairRequest": {
         "properties": {
@@ -844,6 +855,7 @@
           "can_cancel": {
             "type": "boolean",
             "title": "Can Cancel",
+            "description": "Whether the visitor can still take it back. The page shows the button only then.",
             "readOnly": true
           },
           "next_stages": {
@@ -852,6 +864,7 @@
             },
             "type": "array",
             "title": "Next Stages",
+            "description": "The stages this request may go to next. The clinic's page makes a button for\neach, and so never has to know the rules.",
             "readOnly": true
           }
         },
@@ -878,7 +891,7 @@
           "next_stages"
         ],
         "title": "ClinicRepairRequest",
-        "description": "What the clinic sees. The contact fields are empty once the request is finished."
+        "description": "What the clinic sees: everything above, the details of the item, and how to reach\nthe visitor. The contact details disappear once the request is finished."
       },
       "Contact": {
         "properties": {
@@ -928,7 +941,8 @@
           }
         },
         "type": "object",
-        "title": "Contact"
+        "title": "Contact",
+        "description": "How to reach a place."
       },
       "Engagement": {
         "properties": {
@@ -966,7 +980,8 @@
           "kind",
           "times"
         ],
-        "title": "Engagement"
+        "title": "Engagement",
+        "description": "Something a visitor did, and how often."
       },
       "FeedbackInput": {
         "properties": {
@@ -996,7 +1011,8 @@
         "required": [
           "reaction"
         ],
-        "title": "FeedbackInput"
+        "title": "FeedbackInput",
+        "description": "What a visitor can tell us."
       },
       "HTTPValidationError": {
         "properties": {
@@ -1051,7 +1067,8 @@
           "credits",
           "badges"
         ],
-        "title": "Impact"
+        "title": "Impact",
+        "description": "What people have achieved together."
       },
       "ImpactTotals": {
         "properties": {
@@ -1078,7 +1095,8 @@
           "areas",
           "areas_not_shown"
         ],
-        "title": "ImpactTotals"
+        "title": "ImpactTotals",
+        "description": "Everything the impact page shows."
       },
       "ItemCategory": {
         "type": "string",
@@ -1090,7 +1108,8 @@
           "furniture",
           "tools"
         ],
-        "title": "ItemCategory"
+        "title": "ItemCategory",
+        "description": "The groups of items a visitor can bring."
       },
       "Outcome": {
         "type": "string",
@@ -1099,7 +1118,8 @@
           "donated",
           "unresolved"
         ],
-        "title": "Outcome"
+        "title": "Outcome",
+        "description": "How a visit can end."
       },
       "OutcomeInput": {
         "properties": {
@@ -1156,7 +1176,8 @@
           "zipcode",
           "outcome"
         ],
-        "title": "OutcomeInput"
+        "title": "OutcomeInput",
+        "description": "The answer to \"Did it work out?\"."
       },
       "Persona": {
         "properties": {
@@ -1278,7 +1299,7 @@
         },
         "type": "object",
         "title": "Persona",
-        "description": "One set of preferences and responses. Visitors who answer alike have the same persona."
+        "description": "One set of answers. A question that was not answered stays empty."
       },
       "PersonaUsage": {
         "properties": {
@@ -1316,7 +1337,8 @@
           "outcomes_reported",
           "persona"
         ],
-        "title": "PersonaUsage"
+        "title": "PersonaUsage",
+        "description": "How often things happened among visitors with the same persona."
       },
       "PersonaVisitInput": {
         "properties": {
@@ -1373,7 +1395,8 @@
         "required": [
           "visit_id"
         ],
-        "title": "PersonaVisitInput"
+        "title": "PersonaVisitInput",
+        "description": "One visit, from opening the site to closing the tab."
       },
       "QuestionUsage": {
         "properties": {
@@ -1415,7 +1438,7 @@
           "left_after"
         ],
         "title": "QuestionUsage",
-        "description": "What visitors did at one question."
+        "description": "What happened at one question. This is where we see which question makes people leave."
       },
       "RepairRequestInput": {
         "properties": {
@@ -1546,7 +1569,8 @@
           "name",
           "email"
         ],
-        "title": "RepairRequestInput"
+        "title": "RepairRequestInput",
+        "description": "What the form sends."
       },
       "RepairRequestStatus": {
         "properties": {
@@ -1591,6 +1615,7 @@
           "can_cancel": {
             "type": "boolean",
             "title": "Can Cancel",
+            "description": "Whether the visitor can still take it back. The page shows the button only then.",
             "readOnly": true
           }
         },
@@ -1606,7 +1631,7 @@
           "can_cancel"
         ],
         "title": "RepairRequestStatus",
-        "description": "What anyone with the tracking code can see. It never holds a name, email, or phone number."
+        "description": "What anyone with the tracking code can see. It never holds a name, an email address,\nor a phone number."
       },
       "SearchResponse": {
         "properties": {
@@ -1620,7 +1645,8 @@
           }
         },
         "type": "object",
-        "title": "SearchResponse"
+        "title": "SearchResponse",
+        "description": "The answer to a search. The list sits inside an object, so we can add something next\nto it later without breaking the website."
       },
       "SearchResult": {
         "properties": {
@@ -1680,7 +1706,8 @@
           "contact",
           "availability"
         ],
-        "title": "SearchResult"
+        "title": "SearchResult",
+        "description": "One place, the way the website receives it."
       },
       "Service": {
         "properties": {
@@ -1696,7 +1723,8 @@
           "activity",
           "item_category"
         ],
-        "title": "Service"
+        "title": "Service",
+        "description": "One thing a place does for one kind of item, such as \"paid repair of shoes\"."
       },
       "Stage": {
         "type": "string",
@@ -1709,7 +1737,8 @@
           "resolved_unfixable",
           "abandoned"
         ],
-        "title": "Stage"
+        "title": "Stage",
+        "description": "Every stage a request can be in."
       },
       "StageChange": {
         "properties": {
@@ -1739,7 +1768,8 @@
           "note",
           "changed_at"
         ],
-        "title": "StageChange"
+        "title": "StageChange",
+        "description": "One line in the history of a request."
       },
       "StageChangeInput": {
         "properties": {
@@ -1793,7 +1823,8 @@
         "required": [
           "stage"
         ],
-        "title": "StageChangeInput"
+        "title": "StageChangeInput",
+        "description": "What a clinic sends to move a request along."
       },
       "Usage": {
         "properties": {
@@ -1827,7 +1858,8 @@
           "contacts",
           "outcomes_reported"
         ],
-        "title": "Usage"
+        "title": "Usage",
+        "description": "How often things happened."
       },
       "UsageTotals": {
         "properties": {
@@ -1876,7 +1908,8 @@
           "areas_not_shown",
           "questions"
         ],
-        "title": "UsageTotals"
+        "title": "UsageTotals",
+        "description": "What may be shown to everyone."
       },
       "ValidationError": {
         "properties": {
