@@ -23,8 +23,9 @@ import {
   type SearchParams,
 } from '../decision';
 import { providerContext } from '../decision/providerDetail';
-import { findClinic, getLocation, refusalReason, submitRepairRequest, type Clinic } from '../lib/api';
-import { mapBrowserErrorToCatalog } from '../lib/errors/errorCatalog';
+import { findClinic, getLocation, submitRepairRequest, type Clinic } from '../lib/api';
+import { ERROR_CATALOG, type ErrorDefinition } from '../lib/errors/errorCatalog';
+import { explainRefusal, withCause } from '../lib/errors/explainError';
 import { readRegistration } from '../lib/registrationStore';
 
 /** Puts this page at `/repair-form` and reads its address. */
@@ -63,30 +64,30 @@ const ZIP_CODE = /^0(1\d|2[0-7])\d{2}$/;
 /** The verdict on the address: good, or a list of what is wrong with it. */
 export type RepairFormCheck =
   | { valid: true; params: { registrationId?: number; locationId: LocationId } }
-  | { valid: false; problems: string[] };
+  | { valid: false; problems: ErrorDefinition[] };
 
 /**
  * Checks the address. The place has to be there. The sign-up may be missing, but it may not be
  * nonsense.
  */
 export function checkRepairFormParams(search: RepairFormSearchParams): RepairFormCheck {
-  const problems: string[] = [];
+  const problems: ErrorDefinition[] = [];
   /** Turns a value into a number, or notes the problem. */
-  const toId = (value: string | number | undefined, label: string): number | null => {
+  const toId = (value: string | number | undefined): number | null => {
     const id = typeof value === 'number' ? value : Number(value);
     if (value === undefined || !Number.isInteger(id) || id <= 0) {
-      problems.push(`${label} is missing or not a valid number.`);
+      problems.push(ERROR_CATALOG.LINK_REGISTRATION_WRONG);
       return null;
     }
     return id;
   };
   // The router turns a name tag made of digits into a number. This turns it back into text.
   const locationId = search.location === undefined ? undefined : String(search.location);
-  if (!isLocationId(locationId)) problems.push('Provider is missing or not valid.');
+  if (!isLocationId(locationId)) problems.push(ERROR_CATALOG.LINK_PROVIDER_WRONG);
   let registrationId: number | undefined;
   let registrationBad = false;
   if (search.registration !== undefined) {
-    const id = toId(search.registration, 'Registration');
+    const id = toId(search.registration);
     if (id !== null) registrationId = id;
     else registrationBad = true;
   }
@@ -247,7 +248,7 @@ function RepairFormPage() {
   // ends with the note.
   const [clinic, setClinic] = useState<Clinic>();
   const [sending, setSending] = useState(false);
-  const [sendError, setSendError] = useState('');
+  const [sendError, setSendError] = useState<ErrorDefinition | null>(null);
   const submission = useRef<{ id?: string; content: string }>(undefined);
 
   // Shows "Copied" for three seconds.
@@ -311,9 +312,9 @@ function RepairFormPage() {
   // What is still missing on each page, in words. It shows next to the gray button.
   const step1Ready = item.trim().length > 0 && problem.trim().length > 0;
   const step1Reason = !item.trim()
-    ? 'Enter your item first.'
+    ? ERROR_CATALOG.REPAIR_ITEM_MISSING.message
     : !problem.trim()
-      ? 'Describe what is wrong with it first.'
+      ? ERROR_CATALOG.REPAIR_PROBLEM_MISSING.message
       : '';
   const step2Ready =
     firstName.trim().length > 0 &&
@@ -323,8 +324,8 @@ function RepairFormPage() {
   const step2Reason = step2Ready
     ? ''
     : clinic
-      ? 'Add your name, email, and ZIP code first.'
-      : 'Add your name and email first.';
+      ? ERROR_CATALOG.REPAIR_CONTACT_OR_ZIP_MISSING.message
+      : ERROR_CATALOG.REPAIR_CONTACT_MISSING.message;
 
   /** Collects what was typed into the shape that the note needs. */
   const noteDetails = (): RepairNoteDetails => ({
@@ -379,7 +380,7 @@ function RepairFormPage() {
    */
   async function sendRequest(to: Clinic) {
     setSending(true);
-    setSendError('');
+    setSendError(null);
     try {
       const request = {
         clinic_id: to.location_id,
@@ -409,8 +410,7 @@ function RepairFormPage() {
       void navigate({ to: '/track/$code', params: { code: sent.tracking_code } });
     } catch (error) {
       setSendError(
-        refusalReason(error) ??
-          `Your request was not sent. ${mapBrowserErrorToCatalog(error).message}`,
+        explainRefusal(error) ?? withCause(ERROR_CATALOG.REPAIR_REQUEST_NOT_SENT, error),
       );
       setSending(false);
     }
@@ -426,14 +426,11 @@ function RepairFormPage() {
       >
         <p className="decision-kicker">Repair form</p>
         <h1 className="decision-title">Repair form</h1>
-        <DecisionEmptyState title="We could not open this repair form">
-          <p>
-            This repair-form link does not name a provider. The link may be mistyped, or it may
-            have been shared without the provider.
-          </p>
+        <DecisionEmptyState title={ERROR_CATALOG.REPAIR_FORM_LINK_BROKEN.title}>
+          <p>{ERROR_CATALOG.REPAIR_FORM_LINK_BROKEN.message}</p>
           <ul>
-            {check.problems.map((problemText) => (
-              <li key={problemText}>{problemText}</li>
+            {check.problems.map((linkProblem) => (
+              <li key={linkProblem.code}>{linkProblem.message}</li>
             ))}
           </ul>
           <div className="decision-actions decision-actions--centered">
@@ -484,14 +481,14 @@ function RepairFormPage() {
         <p className="decision-kicker">Repair form</p>
         <h1 className="decision-title">Repair form</h1>
         <DecisionEmptyState
-          title="The repair form did not load"
+          title={ERROR_CATALOG.REPAIR_FORM_NOT_LOADED.title}
           actionLabel="Try again"
           onAction={() => {
             setState({ status: 'loading' });
             setAttempt((count) => count + 1);
           }}
         >
-          <p>We could not load the provider right now. Your answers are not lost.</p>
+          <p>{ERROR_CATALOG.REPAIR_FORM_NOT_LOADED.message}</p>
           <div className="decision-actions decision-actions--centered">
             <button className="decision-button" type="button" onClick={backToConfirmation}>
               Back to confirmation
@@ -827,7 +824,7 @@ function RepairFormPage() {
               </label>
               {waiverError && (
                 <p className="registration-field-error" role="alert">
-                  Tick this box to continue.
+                  {ERROR_CATALOG.REPAIR_WAIVER_MISSING.message}
                 </p>
               )}
               <p>
@@ -848,7 +845,7 @@ function RepairFormPage() {
                   missing. */}
               {sendError && (
                 <p className="registration-field-error" role="alert">
-                  {sendError}
+                  {sendError.message}
                 </p>
               )}
               <StickyActionBar ariaLabel="Submit repair form">

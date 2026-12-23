@@ -6,8 +6,8 @@ from typing import Annotated
 
 from api.dependencies import NO_DATABASE, CurrentDatabase
 from api.public.repair_requests import UNKNOWN_CODE
-from api.refusals import explains_refusals
-from fastapi import APIRouter, Depends, HTTPException, status
+from api.refusals import Refusal, explains_refusals
+from fastapi import APIRouter, Depends, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from repairs import actions
 from repairs.models import Clinic, ClinicRepairRequest, StageChangeInput
@@ -30,8 +30,9 @@ def get_clinic(
     """
     clinic = actions.find_clinic_by_key(database, credentials.credentials) if credentials else None
     if clinic is None:
-        raise HTTPException(
+        raise Refusal(
             status.HTTP_401_UNAUTHORIZED,
+            "AUTH_401",
             "This clinic key does not work.",
             headers={"WWW-Authenticate": "Bearer"},
         )

@@ -8,13 +8,10 @@
 
 import type { LocationId } from '../lib/types';
 import { useState, useEffect, useMemo, useCallback } from 'react';
-import { getAllLocations, isServiceMissing, NO_PROVIDER_LIST } from '../lib/api';
+import { getAllLocations, isServiceMissing } from '../lib/api';
+import { ERROR_CATALOG, type ErrorDefinition } from '../lib/errors/errorCatalog';
 import type { Location } from '../lib/types';
 import { findNearestStation, getNearbyLines } from '../lib/mbta';
-
-/** What we say when the places could not be loaded, with something the visitor can try. */
-export const EXPLORE_PROVIDERS_ERROR =
-  'We could not load the providers. Check your connection and try again.';
 
 /**
  * Loads the places once, then narrows them down as the visitor searches and filters.
@@ -25,7 +22,7 @@ export const EXPLORE_PROVIDERS_ERROR =
 export function useExploreLocations() {
   const [locations, setLocations] = useState<Location[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<ErrorDefinition | null>(null);
 
   // What the visitor is looking for. Changing any of these three also lets go of the chosen
   // area.
@@ -84,7 +81,11 @@ export function useExploreLocations() {
       })
       // Say what happened in plain words.
       .catch((err: unknown) => {
-        setError(isServiceMissing(err) ? NO_PROVIDER_LIST : EXPLORE_PROVIDERS_ERROR);
+        setError(
+          isServiceMissing(err)
+            ? ERROR_CATALOG.EXPLORE_NOT_OFFERED
+            : ERROR_CATALOG.EXPLORE_NOT_LOADED,
+        );
         setLoading(false);
       });
   }, []);

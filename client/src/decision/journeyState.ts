@@ -34,12 +34,10 @@ export type RepairMode = 'event' | 'shop';
  *
  * - `resultTitle`: the title of the page.
  * - `optionNoun`: the word that goes in front of "options".
- * - `noMatchTitle`: what the page says when nothing fits.
  */
 export interface GoalPresentation {
   resultTitle: string;
   optionNoun: string;
-  noMatchTitle: string;
 }
 
 /** The advice in the middle of the questions: a title, the reason, and what to do next. */
@@ -286,25 +284,21 @@ export function goalPresentation(goal?: DecisionGoal): GoalPresentation {
       return {
         resultTitle: 'Your reuse options',
         optionNoun: 'reuse',
-        noMatchTitle: 'No reuse match is available in the preview data',
       };
     case 'circular':
       return {
         resultTitle: 'Your circular options',
         optionNoun: 'circular',
-        noMatchTitle: 'No circular match is available in the preview data',
       };
     case 'recycle':
       return {
         resultTitle: 'Your recycling options',
         optionNoun: 'recycling',
-        noMatchTitle: 'No recycling match is available in the preview data',
       };
     default:
       return {
         resultTitle: 'Your repair options',
         optionNoun: 'repair',
-        noMatchTitle: 'No repair match is available in the preview data',
       };
   }
 }

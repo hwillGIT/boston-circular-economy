@@ -37,7 +37,9 @@ import MapLegend from '../components/MapLegend';
 import ResultsSheet from '../components/ResultsSheet';
 import ViewSwitch, { type ResultsView } from '../components/ViewSwitch';
 import { COST_GROUP_WORDS, MARKER_COLORS, MARKER_LABELS } from '../lib/types';
-import { getLocations, isServiceMissing, NO_PROVIDER_LIST } from '../lib/api';
+import { getLocations, isServiceMissing } from '../lib/api';
+import { ERROR_CATALOG, type TitledError } from '../lib/errors/errorCatalog';
+import { fillIn } from '../lib/errors/explainError';
 import { personaFromJourney } from '../personas/persona';
 import { recordSearch } from '../personas/visit';
 
@@ -75,14 +77,11 @@ function ResultsRoute() {
     return (
       <DecisionLayout onBack={() => void navigate({ to: '/' })} backLabel="Back to start">
         <DecisionEmptyState
-          title="This link did not open"
+          title={ERROR_CATALOG.RESULTS_LINK_NOT_SAVED.title}
           actionLabel="Try again"
           onAction={() => window.location.reload()}
         >
-          <p>
-            This browser did not save the answers in the link, so this page shows no list. Free some
-            browser storage, or allow storage for this site, then try again.
-          </p>
+          <p>{ERROR_CATALOG.RESULTS_LINK_NOT_SAVED.message}</p>
         </DecisionEmptyState>
       </DecisionLayout>
     );
@@ -112,7 +111,7 @@ function ResultsPage() {
   const journey = useJourneyState();
   const [options, setOptions] = useState<RepairOption[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [error, setError] = useState<TitledError | null>(null);
   const [costFilter, setCostFilter] = useState<CostFilter>('all');
   // The page opens with the list. The map is one press away.
   const [view, setView] = useState<ResultsView>('list');
@@ -226,8 +225,8 @@ function ResultsPage() {
         if (!cancelled) {
           setError(
             isServiceMissing(err)
-              ? NO_PROVIDER_LIST
-              : 'We could not load preview listings right now.',
+              ? ERROR_CATALOG.RESULTS_NOT_OFFERED
+              : ERROR_CATALOG.RESULTS_NOT_LOADED,
           );
         }
       } finally {
@@ -690,19 +689,16 @@ function ResultsPage() {
       )}
       {error && (
         <DecisionEmptyState
-          title="The listings did not load"
-          actionLabel={error === NO_PROVIDER_LIST ? undefined : 'Try again'}
+          title={error.title}
+          actionLabel={error === ERROR_CATALOG.RESULTS_NOT_OFFERED ? undefined : 'Try again'}
           onAction={() => window.location.reload()}
         >
-          <p>{error} Your answers are still saved for this browser session.</p>
+          <p>{error.message}</p>
         </DecisionEmptyState>
       )}
       {!loading && !error && options.length === 0 && (
-        <DecisionEmptyState title={presentation.noMatchTitle}>
-          <p>
-            Your answers are saved. Try changing the item description or choose another circular
-            path.
-          </p>
+        <DecisionEmptyState title={fillIn(ERROR_CATALOG.RESULTS_NO_MATCH, { kind: presentation.optionNoun }).title}>
+          <p>{ERROR_CATALOG.RESULTS_NO_MATCH.message}</p>
           {hasUncategorisedItem && (
             <p className="acceptance-warning" role="note">
               <strong>Your item has no category:</strong> these results are not filtered by what
@@ -734,11 +730,11 @@ function ResultsPage() {
       )}
       {!loading && !error && options.length > 0 && filteredOptions.length === 0 && (
         <DecisionEmptyState
-          title="No options match this filter"
+          title={ERROR_CATALOG.RESULTS_NO_FILTER_MATCH.title}
           actionLabel="Show all options"
           onAction={() => setCostFilter('all')}
         >
-          <p>Try another cost group. Your earlier answers will not change.</p>
+          <p>{ERROR_CATALOG.RESULTS_NO_FILTER_MATCH.message}</p>
         </DecisionEmptyState>
       )}
 

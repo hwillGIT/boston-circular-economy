@@ -20,6 +20,7 @@ import {
   type TravelMode,
 } from '../../decision';
 import { DECISION_STEPS } from '../../decision/steps';
+import { ERROR_CATALOG } from '../../lib/errors/errorCatalog';
 
 /**
  * Puts this page at `/decision/travel`. Answers in the address go onto the notepad before the
@@ -121,11 +122,11 @@ function TravelPage() {
       </p>
       {showError && (
         <div className="decision-error-summary" role="alert">
-          <strong>Check the fields below.</strong>
+          <strong>{ERROR_CATALOG.TRAVEL_ANSWERS_MISSING.message}</strong>
           <ul>
-            {!travelMode && <li>Choose a travel mode.</li>}
-            {!locationIsValid && <li>Enter a five-digit Boston ZIP code or a city name.</li>}
-            {!willingDistance && <li>Choose a travel distance.</li>}
+            {!travelMode && <li>{ERROR_CATALOG.TRAVEL_MODE_MISSING.message}</li>}
+            {!locationIsValid && <li>{ERROR_CATALOG.TRAVEL_START_WRONG.message}</li>}
+            {!willingDistance && <li>{ERROR_CATALOG.TRAVEL_DISTANCE_MISSING.message}</li>}
           </ul>
         </div>
       )}

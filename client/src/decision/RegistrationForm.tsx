@@ -15,6 +15,7 @@ import { saveRegistration } from '../lib/registrationStore';
 import { useJourneyState } from './journeyState';
 import { registrationContext } from './providerDetail';
 import { searchContext } from './searchParams';
+import { ERROR_CATALOG, type ErrorDefinition } from '../lib/errors/errorCatalog';
 import './decision.css';
 
 /**
@@ -41,24 +42,22 @@ export function isPlausibleContact(value: string): boolean {
   return false;
 }
 
-/** What is wrong with the form, one sentence for each field. */
+/** What is wrong with the form, one entry for each field. */
 export interface RegistrationErrors {
   /** What is wrong with the name. */
-  name?: string;
+  name?: ErrorDefinition;
   /** What is wrong with the phone number or email address. */
-  contact?: string;
+  contact?: ErrorDefinition;
 }
 
 /** Checks both fields and says what to fix. */
 export function validateRegistrationInput(name: string, contact: string): RegistrationErrors {
   const errors: RegistrationErrors = {};
   if (name.trim().length === 0) {
-    errors.name = 'Enter your name.';
+    errors.name = ERROR_CATALOG.REGISTRATION_NAME_MISSING;
   }
-  if (contact.trim().length === 0) {
-    errors.contact = 'Enter a phone number or an email address.';
-  } else if (!isPlausibleContact(contact)) {
-    errors.contact = 'Enter a phone number or an email address.';
+  if (!isPlausibleContact(contact)) {
+    errors.contact = ERROR_CATALOG.REGISTRATION_CONTACT_WRONG;
   }
   return errors;
 }
@@ -83,7 +82,7 @@ export function RegistrationForm({ locationId, providerName }: RegistrationFormP
   const [contact, setContact] = useState('');
   const [errors, setErrors] = useState<RegistrationErrors>({});
   const [submitting, setSubmitting] = useState(false);
-  const [submitError, setSubmitError] = useState('');
+  const [submitError, setSubmitError] = useState<ErrorDefinition | null>(null);
 
   /**
    * Runs when the visitor presses the button.
@@ -100,7 +99,7 @@ export function RegistrationForm({ locationId, providerName }: RegistrationFormP
     // Check both fields, and show what is wrong next to them.
     const fieldErrors = validateRegistrationInput(name, contact);
     setErrors(fieldErrors);
-    setSubmitError('');
+    setSubmitError(null);
     // Something is missing, so stop here.
     if (Object.keys(fieldErrors).length > 0) return;
     // Gray out the button, so nobody sends the form twice.
@@ -129,8 +128,8 @@ export function RegistrationForm({ locationId, providerName }: RegistrationFormP
       // If the server cannot take sign-ups yet, say so. Trying again would not help.
       setSubmitError(
         isServiceMissing(err)
-          ? 'This server does not accept registrations yet. Contact the provider directly.'
-          : 'Your request could not be recorded. Check your connection and try again.',
+          ? ERROR_CATALOG.REGISTRATION_NOT_OFFERED
+          : ERROR_CATALOG.REGISTRATION_NOT_SAVED,
       );
     } finally {
       // The button works again, whatever happened.
@@ -155,10 +154,10 @@ export function RegistrationForm({ locationId, providerName }: RegistrationFormP
       </p>
       {errorList.length > 0 && (
         <div className="decision-error-summary" role="alert">
-          <p>There is a problem with your registration:</p>
+          <p>{ERROR_CATALOG.REGISTRATION_PROBLEMS.message}</p>
           <ul>
-            {errorList.map((message) => (
-              <li key={message}>{message}</li>
+            {errorList.map((problem) => (
+              <li key={problem.code}>{problem.message}</li>
             ))}
           </ul>
         </div>
@@ -180,7 +179,7 @@ export function RegistrationForm({ locationId, providerName }: RegistrationFormP
           </label>
           {errors.name && (
             <p className="registration-field-error" id="registration-name-error">
-              {errors.name}
+              {errors.name.message}
             </p>
           )}
           <label htmlFor="registration-contact">
@@ -198,7 +197,7 @@ export function RegistrationForm({ locationId, providerName }: RegistrationFormP
           </label>
           {errors.contact && (
             <p className="registration-field-error" id="registration-contact-error">
-              {errors.contact}
+              {errors.contact.message}
             </p>
           )}
         </div>

@@ -52,8 +52,11 @@ A business folder uses the same file names as the others:
    either. Personas and visits have random ids that are never linked to a request.
 10. **An address on the site holds what the visitor is looking at, never who they are.** Search filters
     belong in the address, so a refresh or a shared link shows the same page. Contact details do not.
-11. **A refusal is an exception with a plain name.** `api/refusals.py` turns it into the answer the
-    visitor reads. Its message must make sense to someone who has never seen the code.
+11. **A refusal is an exception with a plain name and a code.** `api/refusals.py` gives it the code of its
+    entry in the website's
+    [`errorCatalog.ts`](../client/src/lib/errors/errorCatalog.ts). Visitors read the words in that entry,
+    which the product team writes. Its own message is for people who use the API without the website.
+    (checked by `tests/test_error_catalog.py` in the root)
 12. **Every file, class, function, and constant explains itself in everyday words.** (checked by
     `tests/test_comments.py` in the root) [CONTRIBUTING.md](../CONTRIBUTING.md#how-do-i-comment-code) says
     how. Docstrings of routes and of the models they use also appear in the API documentation at `/docs`,

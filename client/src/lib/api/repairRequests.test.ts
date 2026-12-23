@@ -6,7 +6,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { changeStage, findClinic, getRepairRequest, refusalReason } from './repairRequests';
+import { changeStage, findClinic } from './repairRequests';
 
 /** Pretends to be the server, with one answer. */
 function answer(status: number, body?: unknown) {
@@ -14,13 +14,6 @@ function answer(status: number, body?: unknown) {
     body === undefined ? new Response(null, { status }) : Response.json(body, { status });
   vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => response()));
 }
-
-/** Waits for something to fail, and hands over the failure. */
-const caught = (promise: Promise<unknown>) =>
-  promise.then(
-    () => undefined,
-    (error: unknown) => error,
-  );
 
 beforeEach(() => vi.stubGlobal('localStorage', { getItem: () => null }));
 afterEach(() => vi.unstubAllGlobals());
@@ -54,28 +47,5 @@ describe('changeStage', () => {
         headers: expect.objectContaining({ Authorization: 'Bearer secret' }),
       }),
     );
-  });
-});
-
-/** Picking the sentence a visitor can read out of a refusal. */
-describe('refusalReason', () => {
-  it('reads the explanation from `message` as well as `detail`', async () => {
-    answer(422, { code: 'INVALID_INPUT', message: 'Call the clinic.' });
-    expect(refusalReason(await caught(getRepairRequest('x')))).toBe('Call the clinic.');
-  });
-
-  it('reads the sentence of the server', async () => {
-    answer(422, { detail: 'Choose an appointment time in the future.' });
-    expect(refusalReason(await caught(getRepairRequest('x')))).toBe(
-      'Choose an appointment time in the future.',
-    );
-  });
-
-  it('gives nothing for a list of field errors, a server fault, or a lost connection', async () => {
-    answer(422, { detail: [{ loc: ['body', 'email'], msg: 'String should match' }] });
-    expect(refusalReason(await caught(getRepairRequest('x')))).toBeUndefined();
-    answer(503, { detail: 'This part of the site is not available yet.' });
-    expect(refusalReason(await caught(getRepairRequest('x')))).toBeUndefined();
-    expect(refusalReason(new TypeError('Failed to fetch'))).toBeUndefined();
   });
 });

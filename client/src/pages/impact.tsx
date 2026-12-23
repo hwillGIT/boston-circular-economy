@@ -13,6 +13,7 @@ import { useEffect, useState } from 'react';
 import { DecisionEmptyState, DecisionLayout } from '../decision';
 import { getAreaImpact, getUsageTotals, type ImpactTotals, type UsageTotals } from '../lib/api';
 import { describePersona } from '../personas/persona';
+import { ERROR_CATALOG } from '../lib/errors/errorCatalog';
 import '../repairs/repairs.css';
 
 /** Puts this page at `/impact`. */
@@ -69,14 +70,14 @@ function ImpactPage() {
           </div>
         ) : (
           <DecisionEmptyState
-            title="The totals did not load"
+            title={ERROR_CATALOG.IMPACT_NOT_LOADED.title}
             actionLabel="Try again"
             onAction={() => {
               setTotals('loading');
               setAttempt((tries) => tries + 1);
             }}
           >
-            <p>We could not reach the totals just now.</p>
+            <p>{ERROR_CATALOG.IMPACT_NOT_LOADED.message}</p>
           </DecisionEmptyState>
         )}
       </DecisionLayout>

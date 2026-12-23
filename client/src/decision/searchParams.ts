@@ -9,6 +9,8 @@
  */
 
 import type { ServiceType } from '../lib/activities';
+import { ERROR_CATALOG, type ErrorDefinition } from '../lib/errors/errorCatalog';
+import { fillIn } from '../lib/errors/explainError';
 
 /** Names the three service types that `/search` accepts. */
 export type { ServiceType };
@@ -105,10 +107,10 @@ export interface ValidSearchParams {
   serviceType: ServiceType;
 }
 
-/** The verdict: either good answers, or a list of sentences about what is wrong. */
+/** The verdict: either good answers, or a list of what is wrong. */
 export type SearchCheck =
   | { valid: true; params: ValidSearchParams }
-  | { valid: false; problems: string[] };
+  | { valid: false; problems: ErrorDefinition[] };
 
 /**
  * Checks the four answers and collects every problem at once, so nobody has to fix a link one
@@ -118,7 +120,7 @@ export type SearchCheck =
  */
 export function checkSearchParams(search: SearchParams): SearchCheck {
   // Collect every problem before giving the verdict.
-  const problems: string[] = [];
+  const problems: ErrorDefinition[] = [];
 
   // The router turned `02118` into the number 2118. This puts the zero back.
   const zipcode =
@@ -128,31 +130,31 @@ export function checkSearchParams(search: SearchParams): SearchCheck {
 
   // The ZIP code.
   if (!zipcode) {
-    problems.push('The ZIP code is missing from the link.');
+    problems.push(ERROR_CATALOG.SEARCH_LINK_ZIP_MISSING);
   } else if (!/^\d{5}$/.test(zipcode)) {
-    problems.push('The ZIP code must be exactly five digits.');
+    problems.push(ERROR_CATALOG.SEARCH_LINK_ZIP_WRONG);
   }
 
   // The distance.
   if (search.radius === undefined || Number.isNaN(search.radius)) {
-    problems.push('The search radius is missing from the link.');
+    problems.push(ERROR_CATALOG.SEARCH_LINK_RADIUS_MISSING);
   } else if (!Number.isFinite(search.radius) || search.radius <= 0) {
-    problems.push('The search radius must be more than zero miles.');
+    problems.push(ERROR_CATALOG.SEARCH_LINK_RADIUS_TOO_SMALL);
   } else if (search.radius > MAX_RADIUS_MILES) {
-    problems.push(`The search radius must be ${MAX_RADIUS_MILES} miles or less.`);
+    problems.push(
+      fillIn(ERROR_CATALOG.SEARCH_LINK_RADIUS_TOO_LARGE, { miles: MAX_RADIUS_MILES }),
+    );
   }
 
   // The group of items and the kind of help. Leaving out the group means "everything".
   if (search.category !== undefined && !isItemCategory(search.category)) {
-    problems.push(
-      'The item category must be shoes, electronics, clothing, books, furniture, or tools.',
-    );
+    problems.push(ERROR_CATALOG.SEARCH_LINK_CATEGORY_WRONG);
   }
 
   if (!search['service-type']) {
-    problems.push('The service type is missing from the link.');
+    problems.push(ERROR_CATALOG.SEARCH_LINK_SERVICE_MISSING);
   } else if (!isServiceType(search['service-type'])) {
-    problems.push('The service type must be repair, reuse, or donate.');
+    problems.push(ERROR_CATALOG.SEARCH_LINK_SERVICE_WRONG);
   }
 
   // Any problem means the address does not work. Otherwise every value has been checked by now.

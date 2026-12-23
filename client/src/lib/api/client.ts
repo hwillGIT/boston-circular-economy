@@ -43,14 +43,23 @@ export class ApiError extends Error {
   readonly code: string;
   /** The reference number of the request, when the server gave one. */
   readonly requestId: string | null;
+  /** Facts to fill in, such as the stage of a request, when the server gave some. */
+  readonly details: Readonly<Record<string, string>> | null;
 
   /** Keeps everything the page may want to show or look up later. */
-  constructor(status: number, code: string, message: string, requestId: string | null) {
+  constructor(
+    status: number,
+    code: string,
+    message: string,
+    requestId: string | null,
+    details: Readonly<Record<string, string>> | null = null,
+  ) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.code = code;
     this.requestId = requestId;
+    this.details = details;
   }
 }
 
@@ -69,7 +78,7 @@ export function requestIdOf(err: unknown): string | null {
  * always manage to follow the format.
  *
  * - `error`: the format of our first server.
- * - `code`, `message`, `request_id`: the format our server is moving to.
+ * - `code`, `message`, `request_id`, `details`: the format of our server today.
  */
 interface ApiErrorBody {
   error?: {
@@ -81,6 +90,7 @@ interface ApiErrorBody {
   code?: string;
   message?: string;
   request_id?: string | null;
+  details?: Record<string, string> | null;
 }
 
 /**
@@ -129,6 +139,7 @@ export async function fetchJSON<T>(url: string, options?: RequestInit): Promise<
       typeof body?.code === 'string' ? body.code : 'UNKNOWN',
       `API ${res.status}: ${res.statusText} — ${text}`,
       typeof body?.request_id === 'string' ? body.request_id : requestId,
+      body?.details ?? null,
     );
   }
   if (res.status === 204) {
@@ -136,12 +147,6 @@ export async function fetchJSON<T>(url: string, options?: RequestInit): Promise<
   }
   return res.json();
 }
-
-/**
- * What we tell a visitor when this server has no list of places. No "try again" button goes
- * with it, because trying again would not help.
- */
-export const NO_PROVIDER_LIST = 'This server does not give a provider list yet.';
 
 /**
  * Tells two kinds of "not found" apart: this one thing is missing, or the whole address is.
@@ -154,7 +159,7 @@ function namesMissingRecord(message: string): boolean {
   if (at < 0) return false;
   try {
     const body = JSON.parse(message.slice(at + 3)) as { detail?: unknown; message?: unknown } | null;
-    // The server is moving its explanation from `detail` to `message`, so we look at both.
+    // Our server explains itself in `message`. A server without our own answers uses `detail`.
     const explanation = body?.message ?? body?.detail;
     return explanation !== undefined && explanation !== 'Not Found';
   } catch {

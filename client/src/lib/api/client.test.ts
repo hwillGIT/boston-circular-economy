@@ -70,10 +70,15 @@ describe('fetchJSON errors (S8.3)', () => {
     expect((caught as ApiError).requestId).toBe('req-456');
   });
 
-  it('reads the code and the number from the format our server is moving to', async () => {
-    stubFailedFetch(500, { code: 'INTERNAL_SERVER_ERROR', message: 'x', request_id: 'r-1' }, null);
+  it('reads the code, the number, and the facts from the format of our server today', async () => {
+    const body = { code: 'DOM_003', message: 'x', request_id: 'r-1', details: { current: 'submitted' } };
+    stubFailedFetch(422, body, null);
     vi.stubGlobal('localStorage', { getItem: () => null });
-    await expect(fetchJSON('/x')).rejects.toMatchObject({ code: 'INTERNAL_SERVER_ERROR', requestId: 'r-1' });
+    await expect(fetchJSON('/x')).rejects.toMatchObject({
+      code: 'DOM_003',
+      requestId: 'r-1',
+      details: { current: 'submitted' },
+    });
   });
 
   it('falls back to the status line for a non-JSON error page', async () => {

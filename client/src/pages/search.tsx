@@ -30,7 +30,9 @@ import MapView from '../components/MapView';
 import MapLegend from '../components/MapLegend';
 import ViewSwitch, { type ResultsView } from '../components/ViewSwitch';
 import { COST_GROUP_WORDS, MARKER_COLORS, MARKER_LABELS } from '../lib/types';
-import { ApiError, getLocations, isServiceMissing, NO_PROVIDER_LIST } from '../lib/api';
+import { ApiError, getLocations, isServiceMissing } from '../lib/api';
+import { ERROR_CATALOG, type TitledError } from '../lib/errors/errorCatalog';
+import { fillIn } from '../lib/errors/explainError';
 import { getJourneyState } from '../decision/journeyState';
 import { personaFromSearch } from '../personas/persona';
 import { recordSearch } from '../personas/visit';
@@ -64,7 +66,7 @@ function SearchPage() {
   const [total, setTotal] = useState(0);
   const [shownCount, setShownCount] = useState(FIRST_PAGE_SIZE);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [error, setError] = useState<TitledError | null>(null);
   // The page opens with the list. The map is one press away.
   const [view, setView] = useState<ResultsView>('list');
   // The chosen place. List and map both find it by its name tag.
@@ -108,7 +110,7 @@ function SearchPage() {
     // Turns `true` when a newer search takes over. The answer to this one is then ignored.
     let cancelled = false;
     setLoading(true);
-    setError('');
+    setError(null);
     // Start at the top of the new list.
     setShownCount(FIRST_PAGE_SIZE);
     getLocations({
@@ -129,13 +131,11 @@ function SearchPage() {
         // A ZIP code nobody knows is something else than a broken server, and gets its own
         // sentence.
         if (err instanceof ApiError && err.code === 'ZIP_NOT_COVERED') {
-          setError(
-            `We could not find ZIP ${params.zipcode} in Massachusetts. Check the five digits and try again.`,
-          );
+          setError(fillIn(ERROR_CATALOG.SEARCH_ZIP_UNKNOWN, { zip: params.zipcode }));
         } else if (isServiceMissing(err)) {
-          setError(NO_PROVIDER_LIST);
+          setError(ERROR_CATALOG.SEARCH_NOT_OFFERED);
         } else {
-          setError('We could not load listings right now.');
+          setError(ERROR_CATALOG.SEARCH_NOT_LOADED);
         }
       })
       .finally(() => {
@@ -198,17 +198,14 @@ function SearchPage() {
       >
         <p className="decision-kicker">Search</p>
         <h1 className="decision-title">This search link needs a fix</h1>
-        <DecisionEmptyState title="We could not run this search">
-          <p>Something is missing or wrong in the link:</p>
+        <DecisionEmptyState title={ERROR_CATALOG.SEARCH_LINK_BROKEN.title}>
+          <p>{ERROR_CATALOG.SEARCH_LINK_BROKEN.message}</p>
           <ul>
             {check.problems.map((problem) => (
-              <li key={problem}>{problem}</li>
+              <li key={problem.code}>{problem.message}</li>
             ))}
           </ul>
-          <p>
-            A working search link looks like this: a five-digit ZIP code, a distance in miles, an
-            item category, and a service type of repair, reuse, or donate.
-          </p>
+          <p>{ERROR_CATALOG.SEARCH_LINK_BROKEN.hint}</p>
           <div className="decision-actions decision-actions--centered">
             <button
               className="decision-button"
@@ -488,11 +485,11 @@ function SearchPage() {
       )}
       {error && (
         <DecisionEmptyState
-          title="The listings did not load"
-          actionLabel={error === NO_PROVIDER_LIST ? undefined : 'Try again'}
+          title={error.title}
+          actionLabel={error === ERROR_CATALOG.SEARCH_NOT_OFFERED ? undefined : 'Try again'}
           onAction={() => window.location.reload()}
         >
-          <p>{error}</p>
+          <p>{error.message}</p>
           <div className="decision-actions decision-actions--centered">
             <button
               className="decision-button decision-button--secondary"
@@ -505,11 +502,15 @@ function SearchPage() {
         </DecisionEmptyState>
       )}
       {!loading && !error && options.length === 0 && (
-        <DecisionEmptyState title="No match is available in the preview data">
+        <DecisionEmptyState title={ERROR_CATALOG.SEARCH_NO_MATCH.title}>
           <p>
-            No {params.serviceType} provider is listed
-            {params.category ? ` for ${params.category}` : ''} near ZIP {params.zipcode} in the
-            preview data. Try another service type or item category.
+            {
+              fillIn(ERROR_CATALOG.SEARCH_NO_MATCH, {
+                service: params.serviceType,
+                what: params.category ? ` for ${params.category}` : '',
+                zip: params.zipcode,
+              }).message
+            }
           </p>
           <div className="decision-actions decision-actions--centered">
             <button
@@ -531,11 +532,11 @@ function SearchPage() {
       )}
       {!loading && !error && options.length > 0 && filteredOptions.length === 0 && (
         <DecisionEmptyState
-          title="No options match this filter"
+          title={ERROR_CATALOG.SEARCH_NO_FILTER_MATCH.title}
           actionLabel="Show all options"
           onAction={() => applyCostFilter('all')}
         >
-          <p>Try another cost group. Your search will not change.</p>
+          <p>{ERROR_CATALOG.SEARCH_NO_FILTER_MATCH.message}</p>
         </DecisionEmptyState>
       )}
 

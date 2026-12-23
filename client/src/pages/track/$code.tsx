@@ -12,10 +12,11 @@ import {
   ApiError,
   cancelRepairRequest,
   getRepairRequest,
-  refusalReason,
   type RepairRequestStatus,
 } from '../../lib/api';
 import { formatCode, formatWhen, STAGE_TEXT } from '../../repairs/stageText';
+import { ERROR_CATALOG, type ErrorDefinition } from '../../lib/errors/errorCatalog';
+import { explainRefusal } from '../../lib/errors/explainError';
 import '../../repairs/repairs.css';
 
 /** Puts this page at `/track/…`, with the tracking code at the end. */
@@ -31,7 +32,7 @@ function TrackPage() {
   const [request, setRequest] = useState<Loaded>('loading');
   const [attempt, setAttempt] = useState(0);
   const [confirming, setConfirming] = useState(false);
-  const [problem, setProblem] = useState('');
+  const [problem, setProblem] = useState<ErrorDefinition | null>(null);
 
   /** Gets the request from the server. */
   useEffect(() => {
@@ -54,11 +55,11 @@ function TrackPage() {
    * started, the server says no and the page explains why.
    */
   const cancel = async () => {
-    setProblem('');
+    setProblem(null);
     try {
       setRequest(await cancelRepairRequest(code));
     } catch (error) {
-      setProblem(refusalReason(error) ?? 'Your request was not cancelled. Try again.');
+      setProblem(explainRefusal(error) ?? ERROR_CATALOG.CANCEL_NOT_SAVED);
     }
     setConfirming(false);
   };
@@ -80,11 +81,11 @@ function TrackPage() {
     return (
       <DecisionLayout onBack={goHome} backLabel="Back to start">
         <DecisionEmptyState
-          title="We do not have a request with this code"
+          title={ERROR_CATALOG.TRACKING_CODE_UNKNOWN.title}
           actionLabel="Enter the code again"
           onAction={() => void navigate({ to: '/track' })}
         >
-          <p>Check the code for a missing or extra letter.</p>
+          <p>{ERROR_CATALOG.TRACKING_CODE_UNKNOWN.message}</p>
         </DecisionEmptyState>
       </DecisionLayout>
     );
@@ -94,14 +95,14 @@ function TrackPage() {
     return (
       <DecisionLayout onBack={goHome} backLabel="Back to start">
         <DecisionEmptyState
-          title="Your request did not load"
+          title={ERROR_CATALOG.TRACKING_NOT_LOADED.title}
           actionLabel="Try again"
           onAction={() => {
             setRequest('loading');
             setAttempt((count) => count + 1);
           }}
         >
-          <p>Your request is safe. We could not reach it just now.</p>
+          <p>{ERROR_CATALOG.TRACKING_NOT_LOADED.message}</p>
         </DecisionEmptyState>
       </DecisionLayout>
     );
@@ -139,7 +140,7 @@ function TrackPage() {
 
       {problem && (
         <p className="registration-field-error" role="alert">
-          {problem}
+          {problem.message}
         </p>
       )}
       {request.can_cancel && (

@@ -34,7 +34,7 @@ def test_the_visitor_reads_a_calm_sentence_and_the_log_gets_the_cause(broken_ser
     reference = response.json()["request_id"]
     assert response.status_code == 500
     assert response.json() == {
-        "code": "INTERNAL_SERVER_ERROR",
+        "code": "SYS_500",
         "message": "Something went wrong on our side. Try again in a few minutes.",
         "request_id": reference,
         "retryable": False,

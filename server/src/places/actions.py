@@ -23,7 +23,9 @@ SMALLEST_SHARE = 0.8
 class NoPlacesYet(Exception):
     """Nobody has loaded any places yet."""
 
-    pass
+    def __init__(self) -> None:
+        """Says it in a sentence."""
+        super().__init__("Location data is not available yet.")
 
 
 class NotLoaded(Exception):

@@ -23,6 +23,7 @@ import {
   type RepairItem,
 } from './journeyState';
 import { DECISION_STEPS } from './steps';
+import { ERROR_CATALOG } from '../lib/errors/errorCatalog';
 
 /** The pages this question has to know about. */
 export interface ItemsStepRoutes {
@@ -181,7 +182,7 @@ export function ItemsStep({ routes, serviceTypeFields, leadIn }: ItemsStepProps)
       {leadIn && <p className="decision-help">{leadIn}</p>}
       {showError && (
         <div className="decision-error-summary" role="alert">
-          <strong>Choose an item type for every item.</strong>
+          <strong>{ERROR_CATALOG.ITEM_TYPE_MISSING.message}</strong>
         </div>
       )}
       {serviceTypeFields && (

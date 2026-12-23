@@ -47,7 +47,58 @@ CANCELLABLE = frozenset({Stage.SUBMITTED, Stage.TRIAGED, Stage.SCHEDULED})
 
 
 class StageChangeRefused(Exception):
-    """This request cannot make this change. The message says why, in words a visitor can read."""
+    """This request cannot make this change. Each reason below is a kind of its own, so the website
+    can give each one its own words.
+    """
+
+    # Facts to fill in, such as the stage the request is in now.
+    details: dict[str, str] | None = None
+
+
+class RequestFinished(StageChangeRefused):
+    """The request has reached the end."""
+
+    def __init__(self) -> None:
+        """Says it in a sentence."""
+        super().__init__("This request is finished and cannot change.")
+
+
+class ClinicHasItem(StageChangeRefused):
+    """A visitor wants to change something after handing in the item."""
+
+    def __init__(self) -> None:
+        """Says it in a sentence."""
+        super().__init__("The clinic has your item. Call the clinic to change this request.")
+
+
+class StepNotAllowed(StageChangeRefused):
+    """The board has no arrow between these two stages. Often someone else moved the request
+    first.
+    """
+
+    def __init__(self, current: Stage, target: Stage) -> None:
+        """Says where the request is now, and where it cannot go."""
+        self.details = {"current": _words(current), "target": _words(target)}
+        super().__init__(
+            f"This request is now {_words(current)}, so it cannot move to {_words(target)}."
+            " Reload the page to see the latest."
+        )
+
+
+class AppointmentNotInFuture(StageChangeRefused):
+    """The appointment has no time, or a time that has passed."""
+
+    def __init__(self) -> None:
+        """Says it in a sentence."""
+        super().__init__("Choose an appointment time in the future.")
+
+
+class ClosingReasonMissing(StageChangeRefused):
+    """The clinic closes a request and does not say why."""
+
+    def __init__(self) -> None:
+        """Says it in a sentence."""
+        super().__init__("Tell the visitor why the clinic is closing this request.")
 
 
 def is_finished(stage: Stage) -> bool:
@@ -63,7 +114,7 @@ def check_change(
     appointment_at: datetime | None = None,
     note: str | None = None,
 ) -> None:
-    """Lets a change pass, or raises StageChangeRefused with the reason.
+    """Lets a change pass, or raises the kind of StageChangeRefused that fits.
 
     - A finished request stays as it is.
     - A visitor can only cancel, and only before the clinic has the item.
@@ -72,22 +123,19 @@ def check_change(
     - A clinic that closes a request has to say why.
     """
     if is_finished(current):
-        raise StageChangeRefused("This request is finished and cannot change.")
+        raise RequestFinished
     if changed_by is ChangedBy.RESIDENT and not (
         target is Stage.ABANDONED and current in CANCELLABLE
     ):
-        raise StageChangeRefused("The clinic has your item. Call the clinic to change this request.")
+        raise ClinicHasItem
     if target not in NEXT_STAGES[current]:
-        raise StageChangeRefused(
-            f"This request is now {_words(current)}, so it cannot move to {_words(target)}."
-            " Reload the page to see the latest."
-        )
+        raise StepNotAllowed(current, target)
     if target is Stage.SCHEDULED and (
         appointment_at is None or appointment_at <= datetime.now(UTC)
     ):
-        raise StageChangeRefused("Choose an appointment time in the future.")
+        raise AppointmentNotInFuture
     if target is Stage.ABANDONED and changed_by is ChangedBy.CLINIC and not note:
-        raise StageChangeRefused("Tell the visitor why the clinic is closing this request.")
+        raise ClosingReasonMissing
 
 
 def _words(stage: Stage) -> str:

@@ -6,7 +6,7 @@
  */
 
 import { useRouter, type ErrorComponentProps } from '@tanstack/react-router';
-import { mapBrowserErrorToCatalog } from '../lib/errors/errorCatalog';
+import { mapBrowserErrorToCatalog } from '../lib/errors/explainError';
 import ErrorNotice from './ErrorNotice';
 
 /** Draws the notice for a page that failed. Trying again also loads the page's data again. */

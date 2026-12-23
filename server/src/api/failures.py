@@ -23,9 +23,9 @@ class FailureAnswer(BaseModel):
     the server works inside.
     """
 
-    # A short name for the problem, for programs.
-    code: str = "INTERNAL_SERVER_ERROR"
-    # The same problem, for people.
+    # The code of this problem in the website's catalog of errors.
+    code: str = "SYS_500"
+    # The same problem, for people who use the API without the website.
     message: str = "Something went wrong on our side. Try again in a few minutes."
     # The reference code. The same one stands in the log.
     request_id: str

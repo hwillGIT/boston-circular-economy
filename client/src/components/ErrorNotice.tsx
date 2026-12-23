@@ -5,7 +5,8 @@
  * back to the start.
  */
 
-import type { MappedFrontendError } from '../lib/errors/errorCatalog';
+import { ERROR_CATALOG } from '../lib/errors/errorCatalog';
+import type { MappedFrontendError } from '../lib/errors/explainError';
 import '../decision/decision.css';
 import '../pages/NotFound.css';
 
@@ -27,7 +28,7 @@ export default function ErrorNotice({ error, onRetry }: ErrorNoticeProps) {
   const reload = error.nextStep === 'reload';
   return (
     <main className="not-found-page" role="alert" data-error-code={error.code}>
-      <h1>Something went wrong</h1>
+      <h1>{error.title ?? ERROR_CATALOG.INTERNAL_SERVER_ERROR.title}</h1>
       <p>{error.message}</p>
       <div className="decision-actions">
         {error.nextStep !== 'fix' && (

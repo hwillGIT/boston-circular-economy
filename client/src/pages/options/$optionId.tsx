@@ -25,6 +25,7 @@ import { findClinic, getLocation, isServiceMissing, type Clinic } from '../../li
 import { recordEngagement } from '../../personas/visit';
 import { VisitOutcome } from '../../repairs/VisitOutcome';
 import { readVisit, rememberVisit } from '../../repairs/visitMemory';
+import { ERROR_CATALOG, type TitledError } from '../../lib/errors/errorCatalog';
 
 /** Puts this page at `/options/…`, with the place's name tag at the end. */
 export const Route = createFileRoute('/options/$optionId')({
@@ -41,7 +42,7 @@ function OptionPage() {
   const journey = useJourneyState();
   const [option, setOption] = useState<RepairOption | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [error, setError] = useState<TitledError | null>(null);
   const [clinic, setClinic] = useState<Clinic>();
   const [askOutcome, setAskOutcome] = useState(false);
   const context = providerContext(search, journey);
@@ -64,15 +65,15 @@ function OptionPage() {
         const adapted = adaptProvider(location, linkContext, journey);
         if (adapted) setOption(adapted);
         else if (linkContext.kind === 'journey')
-          setError('This listing no longer matches the selected items.');
-        else setError('This listing has no matching service.');
+          setError(ERROR_CATALOG.OPTION_NO_LONGER_MATCHES);
+        else setError(ERROR_CATALOG.OPTION_WITHOUT_SERVICE);
       })
       .catch((err: unknown) => {
         if (!cancelled) {
           setError(
             isServiceMissing(err)
-              ? 'This server does not give provider details yet.'
-              : 'This preview listing could not be loaded.',
+              ? ERROR_CATALOG.OPTION_NOT_OFFERED
+              : ERROR_CATALOG.OPTION_NOT_LOADED,
           );
         }
       })
@@ -97,11 +98,11 @@ function OptionPage() {
     return (
       <DecisionLayout onBack={goBack}>
         <DecisionEmptyState
-          title="Option details are unavailable"
+          title={ERROR_CATALOG.OPTION_LINK_BROKEN.title}
           actionLabel={`Return to ${destination}`}
           onAction={goBack}
         >
-          <p>This option link is not valid.</p>
+          <p>{ERROR_CATALOG.OPTION_LINK_BROKEN.message}</p>
         </DecisionEmptyState>
       </DecisionLayout>
     );
@@ -118,14 +119,15 @@ function OptionPage() {
   }
 
   if (!option || error) {
+    const problem = error ?? ERROR_CATALOG.OPTION_NOT_FOUND;
     return (
       <DecisionLayout onBack={goBack}>
         <DecisionEmptyState
-          title="Option details are unavailable"
+          title={problem.title}
           actionLabel={`Return to ${destination}`}
           onAction={goBack}
         >
-          <p>{error || 'We could not find this option.'}</p>
+          <p>{problem.message}</p>
         </DecisionEmptyState>
       </DecisionLayout>
     );

@@ -14,6 +14,7 @@ import { MapFacade } from '../lib/map/MapFacade';
 import { mapAriaLabel } from '../lib/map/mapAriaLabel';
 import { isWebGLFailure } from '../lib/map/webglSupport';
 import { MARKER_COLORS } from '../lib/types';
+import { ERROR_CATALOG, type ErrorDefinition } from '../lib/errors/errorCatalog';
 import './MapView.css';
 
 /** What the map shows about a place. */
@@ -60,7 +61,7 @@ interface MapViewProps {
    * What went wrong while loading the places, if anything did. A map without places would be an
    * empty promise, so a message takes its spot.
    */
-  providersError?: string | null;
+  providersError?: ErrorDefinition | null;
   /** Runs when the visitor wants to load the places again. */
   onRetryProviders?: () => void;
   /** Whether the search found nothing. The map then says so. */
@@ -78,31 +79,6 @@ interface MapViewProps {
  * - `empty`: there is nothing to show.
  */
 type MapStatus = 'loading' | 'ready' | 'tile-failed' | 'failed' | 'webgl-failed' | 'empty';
-
-/** What we say when only the background is missing. */
-const TILE_FAILURE_TITLE = 'The map background did not load';
-/** What still works, and what to try. */
-const TILE_FAILURE_BODY =
-  'The list still shows all the providers — use the list to find one. Check your connection, then try the map again.';
-/** What we say when the map could not start. */
-const MAP_FAILURE_TITLE = 'The map did not load';
-/** What still works, and what to try. */
-const MAP_FAILURE_BODY =
-  'The list still shows all the providers — use the list to find one. Try the map again.';
-/** What we say when this browser cannot draw maps. */
-const WEBGL_FAILURE_TITLE =
-  'Your browser cannot show the map. The list below still shows all providers.';
-/** What still works. There is no "try again" here, because trying again would not help. */
-const WEBGL_FAILURE_BODY =
-  'The list still shows all the providers — use the list to find one.';
-/** What we say when the search found nothing. */
-const EMPTY_TITLE = 'No providers match this search';
-/** What to try instead. */
-const EMPTY_BODY = 'Try a different search or clear a filter — the map shows only providers that match.';
-/** What we say when the places could not be loaded. */
-const PROVIDERS_FAILURE_TITLE = 'The providers did not load';
-/** What to try. */
-const PROVIDERS_FAILURE_BODY = 'The map has nothing to show. Try loading the providers again.';
 
 /** Draws the map, or a message in its spot. */
 export default function MapView({
@@ -268,8 +244,8 @@ export default function MapView({
       {status === 'tile-failed' && !providersError && (
         // A strip at the top. The markers below it still work.
         <div className="map-view-notice" role="alert">
-          <p className="map-view-notice-title">{TILE_FAILURE_TITLE}</p>
-          <p>{TILE_FAILURE_BODY}</p>
+          <p className="map-view-notice-title">{ERROR_CATALOG.MAP_BACKGROUND_NOT_LOADED.title}</p>
+          <p>{ERROR_CATALOG.MAP_BACKGROUND_NOT_LOADED.message}</p>
           <button type="button" className="map-view-retry" onClick={() => setAttempt((n) => n + 1)}>
             Try the map again
           </button>
@@ -277,8 +253,8 @@ export default function MapView({
       )}
       {status === 'failed' && !providersError && (
         <div className="map-view-error" role="alert">
-          <p className="map-view-error-title">{MAP_FAILURE_TITLE}</p>
-          <p>{MAP_FAILURE_BODY}</p>
+          <p className="map-view-error-title">{ERROR_CATALOG.MAP_NOT_LOADED.title}</p>
+          <p>{ERROR_CATALOG.MAP_NOT_LOADED.message}</p>
           <button type="button" className="map-view-retry" onClick={() => setAttempt((n) => n + 1)}>
             Try the map again
           </button>
@@ -286,21 +262,21 @@ export default function MapView({
       )}
       {status === 'webgl-failed' && !providersError && (
         <div className="map-view-error" role="alert">
-          <p className="map-view-error-title">{WEBGL_FAILURE_TITLE}</p>
-          <p>{WEBGL_FAILURE_BODY}</p>
+          <p className="map-view-error-title">{ERROR_CATALOG.MAP_NOT_SUPPORTED.title}</p>
+          <p>{ERROR_CATALOG.MAP_NOT_SUPPORTED.message}</p>
         </div>
       )}
       {status === 'empty' && !providersError && (
         // Plain words in the spot where the map would be.
         <div className="map-view-empty" role="status">
-          <p className="map-view-empty-title">{EMPTY_TITLE}</p>
-          <p>{EMPTY_BODY}</p>
+          <p className="map-view-empty-title">{ERROR_CATALOG.MAP_NO_MATCH.title}</p>
+          <p>{ERROR_CATALOG.MAP_NO_MATCH.message}</p>
         </div>
       )}
       {providersError ? (
         <div className="map-view-error" role="alert">
-          <p className="map-view-error-title">{PROVIDERS_FAILURE_TITLE}</p>
-          <p>{onRetryProviders ? PROVIDERS_FAILURE_BODY : providersError}</p>
+          <p className="map-view-error-title">{ERROR_CATALOG.MAP_WITHOUT_PLACES.title}</p>
+          <p>{(onRetryProviders ? ERROR_CATALOG.MAP_WITHOUT_PLACES : providersError).message}</p>
           {onRetryProviders && (
             <button type="button" className="map-view-retry" onClick={onRetryProviders}>
               Try again

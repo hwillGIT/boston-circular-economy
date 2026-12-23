@@ -11,6 +11,7 @@ import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { reportVisitOutcome, type VisitOutcome as Outcome } from '../lib/api';
 import { currentVisitId } from '../personas/visit';
+import { ERROR_CATALOG, type ErrorDefinition } from '../lib/errors/errorCatalog';
 import './repairs.css';
 
 /**
@@ -41,7 +42,7 @@ export function VisitOutcome({ placeId, zipcode: knownZip = '', onAnswered }: Vi
   const [zipcode, setZipcode] = useState(MASSACHUSETTS_ZIP.test(knownZip) ? knownZip : '');
   const [weight, setWeight] = useState('');
   const [status, setStatus] = useState<'asking' | 'sending' | 'sent'>('asking');
-  const [problem, setProblem] = useState('');
+  const [problem, setProblem] = useState<ErrorDefinition | null>(null);
 
   /**
    * Checks the ZIP code and the weight, then sends the answer. When sending fails, the visitor
@@ -49,15 +50,15 @@ export function VisitOutcome({ placeId, zipcode: knownZip = '', onAnswered }: Vi
    */
   const answer = async (outcome: Outcome) => {
     if (!MASSACHUSETTS_ZIP.test(zipcode)) {
-      setProblem('Enter a five-digit Massachusetts ZIP code.');
+      setProblem(ERROR_CATALOG.VISIT_ZIP_WRONG);
       return;
     }
     const pounds = Number(weight);
     if (weight && !(pounds > 0 && pounds <= 500)) {
-      setProblem('Enter a weight between 0 and 500 pounds, or leave it blank.');
+      setProblem(ERROR_CATALOG.VISIT_WEIGHT_WRONG);
       return;
     }
-    setProblem('');
+    setProblem(null);
     setStatus('sending');
     try {
       await reportVisitOutcome({
@@ -70,7 +71,7 @@ export function VisitOutcome({ placeId, zipcode: knownZip = '', onAnswered }: Vi
       setStatus('sent');
       onAnswered();
     } catch {
-      setProblem('Your answer was not saved. Try again.');
+      setProblem(ERROR_CATALOG.VISIT_NOT_SAVED);
       setStatus('asking');
     }
   };
@@ -120,7 +121,7 @@ export function VisitOutcome({ placeId, zipcode: knownZip = '', onAnswered }: Vi
         </label>
         {problem && (
           <p className="registration-field-error" role="alert">
-            {problem}
+            {problem.message}
           </p>
         )}
       </div>

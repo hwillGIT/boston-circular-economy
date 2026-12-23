@@ -7,11 +7,13 @@ from contextlib import contextmanager
 from typing import Annotated
 
 import config
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, status
 from persistence.connection import DatabaseUnavailable
 from persistence.database import Database, open_database
 from persistence.place_files import PlaceFiles
 from places.storage import PlaceList
+
+from .refusals import Refusal
 
 # Tells readers of the documentation that a route can answer 503.
 NO_DATABASE = {status.HTTP_503_SERVICE_UNAVAILABLE: {"description": "No database is set up."}}
@@ -27,8 +29,10 @@ def get_database() -> Iterator[Database]:
         with open_database(config.DATABASE_URL) as database:
             yield database
     except DatabaseUnavailable:
-        raise HTTPException(
-            status.HTTP_503_SERVICE_UNAVAILABLE, "This part of the site is not available yet."
+        raise Refusal(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "SYS_503",
+            "This part of the site is not available yet.",
         )
 
 

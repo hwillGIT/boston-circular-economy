@@ -8,7 +8,7 @@
  * A service that collects errors can be connected later: pass it as `onError` in `main.tsx`.
  */
 
-import { mapBrowserErrorToCatalog, wasCancelled, type MappedFrontendError } from './errorCatalog';
+import { mapBrowserErrorToCatalog, wasCancelled, type MappedFrontendError } from './explainError';
 
 /**
  * Someone who writes errors down. `componentStack` tells which part of the page it was, when we

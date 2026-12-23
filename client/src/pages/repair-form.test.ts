@@ -13,6 +13,7 @@ import {
   splitRegistrationContact,
   splitRegistrationName,
 } from './repair-form';
+import { ERROR_CATALOG } from '../lib/errors/errorCatalog';
 
 /** What is picked out of the address. */
 describe('parseRepairFormSearchParams', () => {
@@ -55,7 +56,7 @@ describe('checkRepairFormParams', () => {
     const check = checkRepairFormParams({ registration: 3 });
     expect(check.valid).toBe(false);
     if (!check.valid) {
-      expect(check.problems).toContain('Provider is missing or not valid.');
+      expect(check.problems).toContain(ERROR_CATALOG.LINK_PROVIDER_WRONG);
     }
   });
 
@@ -63,7 +64,7 @@ describe('checkRepairFormParams', () => {
     const check = checkRepairFormParams({ registration: 'abc', location: 24 });
     expect(check.valid).toBe(false);
     if (!check.valid) {
-      expect(check.problems).toContain('Registration is missing or not a valid number.');
+      expect(check.problems).toContain(ERROR_CATALOG.LINK_REGISTRATION_WRONG);
     }
   });
 });

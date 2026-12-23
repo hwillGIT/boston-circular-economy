@@ -15,7 +15,7 @@ import LocationDetail from '../components/LocationDetail';
 import ActivityLogForm from '../components/ActivityLogForm';
 import ExploreSidebar from '../components/ExploreSidebar';
 import { useExploreLocations } from '../hooks/useExploreLocations';
-import { NO_PROVIDER_LIST } from '../lib/api';
+import { ERROR_CATALOG } from '../lib/errors/errorCatalog';
 import '../styles/forms.css';
 import './Explore.css';
 
@@ -56,7 +56,7 @@ function ExplorePage() {
   );
 
   // When the server has no list of places at all, trying again would not help.
-  const retry = hook.error === NO_PROVIDER_LIST ? undefined : hook.retry;
+  const retry = hook.error === ERROR_CATALOG.EXPLORE_NOT_OFFERED ? undefined : hook.retry;
 
   return (
     <div className="explore-page">

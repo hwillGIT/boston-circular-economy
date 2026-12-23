@@ -21,6 +21,7 @@ import {
   type RepairMode,
 } from './journeyState';
 import { DECISION_STEPS } from './steps';
+import { ERROR_CATALOG } from '../lib/errors/errorCatalog';
 
 /** The pages this question has to know about. */
 export interface PreferencesStepRoutes {
@@ -165,7 +166,7 @@ export function PreferencesStep({ routes, repairFields }: PreferencesStepProps) 
       </p>
       {showError && !effectivePriority && (
         <div className="decision-error-summary" role="alert">
-          <strong>Choose what matters most to continue.</strong>
+          <strong>{ERROR_CATALOG.PRIORITY_MISSING.message}</strong>
         </div>
       )}
       {repairFields && (

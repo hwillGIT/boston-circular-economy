@@ -8,7 +8,8 @@
 import React, { useState, useEffect } from 'react';
 import type { Location } from '../lib/types';
 import { isServiceMissing, logActivity } from '../lib/api';
-import { mapBrowserErrorToCatalog } from '../lib/errors/errorCatalog';
+import { ERROR_CATALOG, type ErrorDefinition } from '../lib/errors/errorCatalog';
+import { withCause } from '../lib/errors/explainError';
 import { recordActivity } from '../lib/streaks';
 import { estimateMultiImpact } from '../lib/co2';
 import '../styles/forms.css';
@@ -42,7 +43,7 @@ const ActivityLogForm: React.FC<ActivityLogFormProps> = ({ location, onClose, on
   const [notes, setNotes] = useState('');
   const [savings, setSavings] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<ErrorDefinition | null>(null);
   const [success, setSuccess] = useState(false);
   const [showOptional, setShowOptional] = useState(false);
 
@@ -126,8 +127,8 @@ const ActivityLogForm: React.FC<ActivityLogFormProps> = ({ location, onClose, on
         onClose();
       }, 3000);
     } catch (err) {
-      if (isServiceMissing(err)) setError('This server does not record activities yet.');
-      else setError(`Your activity was not saved. ${mapBrowserErrorToCatalog(err).message}`);
+      if (isServiceMissing(err)) setError(ERROR_CATALOG.ACTIVITY_NOT_OFFERED);
+      else setError(withCause(ERROR_CATALOG.ACTIVITY_NOT_SAVED, err));
     } finally {
       setIsSubmitting(false);
     }
@@ -248,7 +249,7 @@ const ActivityLogForm: React.FC<ActivityLogFormProps> = ({ location, onClose, on
               )}
             </div>
 
-            {error && <div className="alf-error form-error">{error}</div>}
+            {error && <div className="alf-error form-error">{error.message}</div>}
 
             <button
               type="submit"

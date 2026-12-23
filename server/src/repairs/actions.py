@@ -38,7 +38,9 @@ CONTACT_DAYS = 180
 class UnknownClinic(Exception):
     """This place does not take requests through our site."""
 
-    pass
+    def __init__(self) -> None:
+        """Says it in a sentence."""
+        super().__init__("This place does not receive repair requests here.")
 
 
 class UnknownRequest(Exception):
@@ -46,7 +48,9 @@ class UnknownRequest(Exception):
     of another clinic.
     """
 
-    pass
+    def __init__(self) -> None:
+        """Says it in a sentence."""
+        super().__init__("We do not have a request with this code.")
 
 
 def register_clinic(storage: RepairStorage, location_id: str, name: str) -> str:

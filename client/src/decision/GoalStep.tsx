@@ -16,6 +16,7 @@ import { StickyActionBar } from './StickyActionBar';
 import { searchParamsFromJourney } from './journeySearchParams';
 import { updateJourneyState, useJourneyState, type DecisionGoal } from './journeyState';
 import { DECISION_STEPS } from './steps';
+import { ERROR_CATALOG } from '../lib/errors/errorCatalog';
 
 /** The two pages this question has to know about. */
 export interface GoalStepRoutes {
@@ -86,7 +87,7 @@ export function GoalStep({ routes }: { routes: GoalStepRoutes }) {
       </p>
       {showError && !goal && (
         <div className="decision-error-summary" role="alert">
-          <strong>Choose one goal to continue.</strong>
+          <strong>{ERROR_CATALOG.GOAL_MISSING.message}</strong>
         </div>
       )}
       <ChoiceCards

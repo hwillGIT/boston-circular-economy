@@ -12,6 +12,7 @@ import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { StickyActionBar } from '../decision';
 import { ApiError, getLocation, isServiceMissing, submitFeedback, type FeedbackKind } from '../lib/api';
+import { ERROR_CATALOG, type ErrorDefinition } from '../lib/errors/errorCatalog';
 import './Feedback.css';
 
 /** Puts this page at `/feedback` and reads its address. */
@@ -92,10 +93,10 @@ function FeedbackPage() {
   const [category, setCategory] = useState('');
   const [message, setMessage] = useState('');
   const [contactEmail, setContactEmail] = useState('');
-  const [categoryError, setCategoryError] = useState('');
-  const [messageError, setMessageError] = useState('');
-  const [emailError, setEmailError] = useState('');
-  const [submitError, setSubmitError] = useState('');
+  const [categoryError, setCategoryError] = useState<ErrorDefinition | null>(null);
+  const [messageError, setMessageError] = useState<ErrorDefinition | null>(null);
+  const [emailError, setEmailError] = useState<ErrorDefinition | null>(null);
+  const [submitError, setSubmitError] = useState<ErrorDefinition | null>(null);
   const [sending, setSending] = useState(false);
   const [reportId, setReportId] = useState<number | null>(null);
 
@@ -122,10 +123,10 @@ function FeedbackPage() {
    */
   const switchKind = (next: FeedbackKind) => {
     setCategory('');
-    setCategoryError('');
-    setMessageError('');
-    setEmailError('');
-    setSubmitError('');
+    setCategoryError(null);
+    setMessageError(null);
+    setEmailError(null);
+    setSubmitError(null);
     setReportId(null);
     void navigate({
       to: '/feedback',
@@ -138,10 +139,10 @@ function FeedbackPage() {
     setCategory('');
     setMessage('');
     setContactEmail('');
-    setCategoryError('');
-    setMessageError('');
-    setEmailError('');
-    setSubmitError('');
+    setCategoryError(null);
+    setMessageError(null);
+    setEmailError(null);
+    setSubmitError(null);
     setReportId(null);
   };
 
@@ -153,32 +154,32 @@ function FeedbackPage() {
     event.preventDefault();
     let ok = true;
     if (!category) {
-      setCategoryError('Choose what your feedback is about.');
+      setCategoryError(ERROR_CATALOG.FEEDBACK_SUBJECT_MISSING);
       ok = false;
     } else {
-      setCategoryError('');
+      setCategoryError(null);
     }
     if (!message.trim()) {
-      setMessageError('Tell us what is wrong.');
+      setMessageError(ERROR_CATALOG.FEEDBACK_MESSAGE_MISSING);
       ok = false;
     } else if (message.trim().length > 2000) {
-      setMessageError('Keep your message under 2,000 characters.');
+      setMessageError(ERROR_CATALOG.FEEDBACK_MESSAGE_TOO_LONG);
       ok = false;
     } else {
-      setMessageError('');
+      setMessageError(null);
     }
     if (contactEmail.trim() !== '' && !looksLikeEmail(contactEmail.trim())) {
-      setEmailError('Enter an email address, or leave the field blank.');
+      setEmailError(ERROR_CATALOG.FEEDBACK_EMAIL_WRONG);
       ok = false;
     } else {
-      setEmailError('');
+      setEmailError(null);
     }
     // Something is missing, or we do not know which place this is about.
     if (!ok) return;
     if (kind === 'provider' && locationId === undefined) return;
     // Send it, and remember the number of the report for the thank-you page.
     setSending(true);
-    setSubmitError('');
+    setSubmitError(null);
     try {
       const record = await submitFeedback({
         kind,
@@ -190,14 +191,10 @@ function FeedbackPage() {
       });
       setReportId(record.id);
     } catch (err) {
-      // Show the server's own explanation when there is one. A message that starts with `API`
-      // is meant for developers, so visitors get a friendlier sentence instead.
-      const text = err instanceof Error ? err.message : '';
+      // A server that knows an older form of feedback answers 422. Trying again would not help then
+      // either.
       const refused = isServiceMissing(err) || (err instanceof ApiError && err.status === 422);
-      if (text !== '' && !text.startsWith('API ')) setSubmitError(text);
-      else if (refused)
-        setSubmitError('This server does not accept feedback reports yet. Your text stays in the form.');
-      else setSubmitError('We could not send your feedback. Try again.');
+      setSubmitError(refused ? ERROR_CATALOG.FEEDBACK_NOT_OFFERED : ERROR_CATALOG.FEEDBACK_NOT_SENT);
     } finally {
       setSending(false);
     }
@@ -211,8 +208,8 @@ function FeedbackPage() {
           ← Back to Explore
         </Link>
         <p className="journey-eyebrow">Give feedback</p>
-        <h1>We could not find that listing</h1>
-        <p>The listing this report was about is missing or no longer listed.</p>
+        <h1>{ERROR_CATALOG.FEEDBACK_LISTING_MISSING.title}</h1>
+        <p>{ERROR_CATALOG.FEEDBACK_LISTING_MISSING.message}</p>
         <p>
           <Link to="/explore" className="feedback-page__link">
             Find the listing on Explore
@@ -310,7 +307,7 @@ function FeedbackPage() {
             id="feedback-category"
             value={category}
             onChange={(event) => setCategory(event.target.value)}
-            aria-invalid={categoryError !== ''}
+            aria-invalid={categoryError !== null}
             aria-describedby={categoryError ? 'feedback-category-error' : undefined}
             disabled={kind === 'provider' && !search.location}
           >
@@ -323,7 +320,7 @@ function FeedbackPage() {
           </select>
           {categoryError && (
             <p className="feedback-form__error" id="feedback-category-error" role="alert">
-              {categoryError}
+              {categoryError.message}
             </p>
           )}
         </div>
@@ -336,13 +333,13 @@ function FeedbackPage() {
             onChange={(event) => setMessage(event.target.value)}
             rows={5}
             maxLength={2000}
-            aria-invalid={messageError !== ''}
+            aria-invalid={messageError !== null}
             aria-describedby={messageError ? 'feedback-message-error' : undefined}
             disabled={kind === 'provider' && !search.location}
           />
           {messageError && (
             <p className="feedback-form__error" id="feedback-message-error" role="alert">
-              {messageError}
+              {messageError.message}
             </p>
           )}
         </div>
@@ -355,7 +352,7 @@ function FeedbackPage() {
             value={contactEmail}
             onChange={(event) => setContactEmail(event.target.value)}
             placeholder="Only if you want a reply"
-            aria-invalid={emailError !== ''}
+            aria-invalid={emailError !== null}
             aria-describedby={emailError ? 'feedback-email-error' : 'feedback-email-hint'}
             disabled={kind === 'provider' && !search.location}
           />
@@ -364,14 +361,14 @@ function FeedbackPage() {
           </p>
           {emailError && (
             <p className="feedback-form__error" id="feedback-email-error" role="alert">
-              {emailError}
+              {emailError.message}
             </p>
           )}
         </div>
 
         {submitError && (
           <p className="feedback-form__error" role="alert">
-            {submitError}
+            {submitError.message}
           </p>
         )}
 

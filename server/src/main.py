@@ -10,6 +10,7 @@ from api.public.impact import router as impact_router
 from api.public.personas import router as persona_router
 from api.public.repair_requests import router as repair_router
 from api.public.router import router as public_router
+from api.refusals import Refusal, answer_refusal
 from fastapi import FastAPI
 
 # Puts the time in front of every line in the log. `deliver_events.py` writes its lines the same way.
@@ -22,6 +23,7 @@ app = FastAPI(
     version="0.1.0",
 )
 app.middleware("http")(catch_failures)
+app.exception_handler(Refusal)(answer_refusal)
 app.include_router(
     public_router,
     prefix="/api/v1",

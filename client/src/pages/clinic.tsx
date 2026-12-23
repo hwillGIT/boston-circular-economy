@@ -15,11 +15,12 @@ import {
   ApiError,
   changeStage,
   getClinicRequests,
-  refusalReason,
   type ClinicRepairRequest,
   type RepairStage,
 } from '../lib/api';
 import { formatCode, formatWhen, STAGE_TEXT } from '../repairs/stageText';
+import { ERROR_CATALOG, type ErrorDefinition } from '../lib/errors/errorCatalog';
+import { explainRefusal } from '../lib/errors/explainError';
 import '../repairs/repairs.css';
 
 /** Puts this page at `/clinic`. */
@@ -118,8 +119,8 @@ function ClinicPage() {
             Loading requests…
           </div>
         ) : (
-          <DecisionEmptyState title="The requests did not load" actionLabel="Try again" onAction={readAgain}>
-            <p>Check your connection.</p>
+          <DecisionEmptyState title={ERROR_CATALOG.CLINIC_REQUESTS_NOT_LOADED.title} actionLabel="Try again" onAction={readAgain}>
+            <p>{ERROR_CATALOG.CLINIC_REQUESTS_NOT_LOADED.message}</p>
           </DecisionEmptyState>
         )}
       </DecisionLayout>
@@ -186,7 +187,7 @@ function KeyForm({ wrongKey, onKey }: { wrongKey: boolean; onKey: (key: string) 
         </p>
         {wrongKey && (
           <p className="registration-field-error" role="alert">
-            This clinic key does not work.
+            {ERROR_CATALOG.UNAUTHORIZED.message}
           </p>
         )}
       </div>
@@ -297,7 +298,7 @@ function StageForm({ request, target, clinicKey, onDone, onCancel }: StageFormPr
   const [note, setNote] = useState('');
   const [weight, setWeight] = useState('');
   const [saving, setSaving] = useState(false);
-  const [problem, setProblem] = useState('');
+  const [problem, setProblem] = useState<ErrorDefinition | null>(null);
   const id = request.tracking_code;
   const closing = target === 'abandoned';
 
@@ -308,7 +309,7 @@ function StageForm({ request, target, clinicKey, onDone, onCancel }: StageFormPr
   const save = async (event: FormEvent) => {
     event.preventDefault();
     setSaving(true);
-    setProblem('');
+    setProblem(null);
     try {
       await changeStage(clinicKey, id, {
         stage: target,
@@ -318,7 +319,7 @@ function StageForm({ request, target, clinicKey, onDone, onCancel }: StageFormPr
       });
       onDone();
     } catch (error) {
-      setProblem(refusalReason(error) ?? 'The change was not saved. Try again.');
+      setProblem(explainRefusal(error) ?? ERROR_CATALOG.STAGE_NOT_SAVED);
       setSaving(false);
     }
   };
@@ -336,7 +337,7 @@ function StageForm({ request, target, clinicKey, onDone, onCancel }: StageFormPr
               value={when}
               onChange={(event) => {
                 setWhen(event.target.value);
-                setProblem('');
+                setProblem(null);
               }}
             />
           </label>
@@ -369,7 +370,7 @@ function StageForm({ request, target, clinicKey, onDone, onCancel }: StageFormPr
         </label>
         {problem && (
           <p className="registration-field-error" role="alert">
-            {problem}
+            {problem.message}
           </p>
         )}
       </div>

@@ -7,7 +7,7 @@
  */
 
 import type { components } from '../../api/schema';
-import { API_BASE, ApiError, fetchJSON } from './client';
+import { API_BASE, fetchJSON } from './client';
 
 /** Shapes that come straight from the server's code, so this file cannot drift away from it. */
 type Schemas = components['schemas'];
@@ -79,25 +79,3 @@ export const changeStage = (key: string, code: string, change: StageChangeInput)
     ...post(change),
     ...withKey(key),
   });
-
-/**
- * Finds the sentence the server wrote to explain a "no", such as "The clinic has your item."
- *
- * It gives nothing for a lost connection or a server fault, since those come with no helpful
- * sentence and the page has better words of its own.
- */
-export function refusalReason(error: unknown): string | undefined {
-  if (!(error instanceof ApiError) || error.status >= 500) return undefined;
-  try {
-    const body = JSON.parse(error.message.slice(error.message.indexOf('{'))) as {
-      detail?: unknown;
-      message?: unknown;
-    };
-    // The server is moving its explanation from `detail` to `message`. Until that is done, we
-    // look at both.
-    const reason = body.message ?? body.detail;
-    return typeof reason === 'string' ? reason : undefined;
-  } catch {
-    return undefined;
-  }
-}

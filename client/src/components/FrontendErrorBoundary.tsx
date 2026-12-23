@@ -10,7 +10,7 @@
  */
 
 import { Component, type ErrorInfo, type ReactNode } from 'react';
-import { mapBrowserErrorToCatalog, type MappedFrontendError } from '../lib/errors/errorCatalog';
+import { mapBrowserErrorToCatalog, type MappedFrontendError } from '../lib/errors/explainError';
 import { reportToConsole, type FrontendErrorReporter } from '../lib/errors/GlobalErrorInterceptor';
 import ErrorNotice from './ErrorNotice';
 

@@ -12,6 +12,7 @@ import CategoryChip from './CategoryChip';
 import LocationCard from './LocationCard';
 import { MBTA_LINES } from '../lib/types';
 import type { Location } from '../lib/types';
+import { ERROR_CATALOG, type ErrorDefinition } from '../lib/errors/errorCatalog';
 import '../styles/forms.css';
 
 /** What the sidebar needs. Most of it comes straight from `useExploreLocations`. */
@@ -41,7 +42,7 @@ interface ExploreSidebarProps {
   /** Whether the places are still on their way. */
   loading: boolean;
   /** What went wrong while loading, if anything did. */
-  error: string | null;
+  error: ErrorDefinition | null;
   /** Runs when the visitor presses "Try again". */
   onRetry?: () => void;
   /** The place the mouse is over, so the map can show it too. */
@@ -161,8 +162,8 @@ export default function ExploreSidebar({
         ) : error ? (
           <div className="sidebar-empty">
             <div className="sidebar-empty-icon">NONE</div>
-            <p className="sidebar-empty-text">Could not load locations</p>
-            <p className="sidebar-empty-sub">{error}</p>
+            <p className="sidebar-empty-text">{error.title}</p>
+            <p className="sidebar-empty-sub">{error.message}</p>
             {onRetry && (
               <button
                 className="clear-filters-btn"
@@ -186,8 +187,8 @@ export default function ExploreSidebar({
             <div className="sidebar-empty-icon" style={{ fontSize: '4rem' }}>
               MAP
             </div>
-            <p className="sidebar-empty-text">No locations match your filters in this area</p>
-            <p className="sidebar-empty-sub">Try broadening your search</p>
+            <p className="sidebar-empty-text">{ERROR_CATALOG.EXPLORE_NO_MATCH.title}</p>
+            <p className="sidebar-empty-sub">{ERROR_CATALOG.EXPLORE_NO_MATCH.message}</p>
             <button
               className="clear-filters-btn"
               onClick={onClearFilters}

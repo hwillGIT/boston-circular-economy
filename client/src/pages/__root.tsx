@@ -7,6 +7,7 @@
 
 import { createRootRoute, Link, Outlet, useRouterState } from '@tanstack/react-router';
 import AppHeader from '../components/AppHeader';
+import { ERROR_CATALOG } from '../lib/errors/errorCatalog';
 import './NotFound.css';
 
 /**
@@ -22,11 +23,8 @@ export const Route = createRootRoute({
 function NotFoundPage() {
   return (
     <main className="not-found-page">
-      <h1>We could not find that page.</h1>
-      <p>
-        This address does not match a page in the tool. The link may be mistyped, or the page may
-        have moved.
-      </p>
+      <h1>{ERROR_CATALOG.PAGE_NOT_FOUND.title}</h1>
+      <p>{ERROR_CATALOG.PAGE_NOT_FOUND.message}</p>
       <ul className="not-found-page__links">
         <li>
           <Link to="/">Start over</Link>

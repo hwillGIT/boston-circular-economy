@@ -109,7 +109,7 @@ def test_a_refused_change_saves_nothing(client, clinic):
     before = client.get(f"/api/v1/repair-requests/{code}").json()
     response = move(client, clinic, code, "resolved_fixed")
     assert response.status_code == 422
-    assert "now submitted, so it cannot move to resolved fixed" in response.json()["detail"]
+    assert "now submitted, so it cannot move to resolved fixed" in response.json()["message"]
     assert client.get(f"/api/v1/repair-requests/{code}").json() == before
 
 
@@ -121,7 +121,7 @@ def test_a_resident_cannot_cancel_once_the_clinic_has_the_item(client, clinic):
     move(client, clinic, code, "in_repair")
     response = client.post(f"/api/v1/repair-requests/{code}/cancel")
     assert response.status_code == 422
-    assert "Call the clinic" in response.json()["detail"]
+    assert "Call the clinic" in response.json()["message"]
 
 
 def test_two_volunteers_cannot_both_make_the_same_change(client, clinic, database, database_url):

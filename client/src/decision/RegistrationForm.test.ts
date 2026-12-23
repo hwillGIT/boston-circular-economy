@@ -47,19 +47,19 @@ describe('validateRegistrationInput', () => {
 
   it('requires a name', () => {
     const errors = validateRegistrationInput('   ', '617-555-0100');
-    expect(errors.name).toMatch(/name/i);
+    expect(errors.name?.message).toMatch(/name/i);
     expect(errors.contact).toBeUndefined();
   });
 
   it('requires a contact', () => {
     const errors = validateRegistrationInput('Denise', '   ');
-    expect(errors.contact).toMatch(/phone number or an email/i);
+    expect(errors.contact?.message).toMatch(/phone number or an email/i);
     expect(errors.name).toBeUndefined();
   });
 
   it('rejects a contact that is neither a phone number nor an email address', () => {
     const errors = validateRegistrationInput('Denise', 'call me');
-    expect(errors.contact).toMatch(/phone number or an email/i);
+    expect(errors.contact?.message).toMatch(/phone number or an email/i);
   });
 
   it('reports both missing fields at once', () => {

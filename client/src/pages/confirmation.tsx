@@ -16,6 +16,7 @@ import {
 } from '../decision';
 import { getLocation } from '../lib/api';
 import { readRegistration, type SavedRegistration } from '../lib/registrationStore';
+import { ERROR_CATALOG, type ErrorDefinition } from '../lib/errors/errorCatalog';
 
 /** Puts this page at `/confirmation` and reads its address. */
 export const Route = createFileRoute('/confirmation')({
@@ -50,24 +51,24 @@ export function parseConfirmationSearchParams(
 /** The verdict on the address: good, or a list of what is wrong with it. */
 export type ConfirmationCheck =
   | { valid: true; params: { registrationId: number; locationId: LocationId } }
-  | { valid: false; problems: string[] };
+  | { valid: false; problems: ErrorDefinition[] };
 
-/** Checks the address, and explains every problem in a full sentence. */
+/** Checks the address, and collects every problem at once. */
 export function checkConfirmationParams(search: ConfirmationSearchParams): ConfirmationCheck {
-  const problems: string[] = [];
+  const problems: ErrorDefinition[] = [];
   /** Turns a value into a number, or notes the problem. */
-  const toId = (value: string | number | undefined, label: string): number | null => {
+  const toId = (value: string | number | undefined): number | null => {
     const id = typeof value === 'number' ? value : Number(value);
     if (value === undefined || !Number.isInteger(id) || id <= 0) {
-      problems.push(`${label} is missing or not a valid number.`);
+      problems.push(ERROR_CATALOG.LINK_REGISTRATION_WRONG);
       return null;
     }
     return id;
   };
-  const registrationId = toId(search.registration, 'Registration');
+  const registrationId = toId(search.registration);
   // The router turns a name tag made of digits into a number. This turns it back into text.
   const locationId = search.location === undefined ? undefined : String(search.location);
-  if (!isLocationId(locationId)) problems.push('Provider is missing or not valid.');
+  if (!isLocationId(locationId)) problems.push(ERROR_CATALOG.LINK_PROVIDER_WRONG);
   if (registrationId === null || !isLocationId(locationId)) {
     return { valid: false, problems };
   }
@@ -156,14 +157,11 @@ function ConfirmationPage() {
       >
         <p className="decision-kicker">Registration</p>
         <h1 className="decision-title">Registration received</h1>
-        <DecisionEmptyState title="We could not find this registration">
-          <p>
-            This confirmation link does not name a registration we have recorded. The link may be
-            mistyped, or the registration may have been recorded for a different provider.
-          </p>
+        <DecisionEmptyState title={ERROR_CATALOG.CONFIRMATION_LINK_BROKEN.title}>
+          <p>{ERROR_CATALOG.CONFIRMATION_LINK_BROKEN.message}</p>
           <ul>
             {check.problems.map((problem) => (
-              <li key={problem}>{problem}</li>
+              <li key={problem.code}>{problem.message}</li>
             ))}
           </ul>
           <div className="decision-actions decision-actions--centered">
@@ -213,11 +211,8 @@ function ConfirmationPage() {
       >
         <p className="decision-kicker">Registration</p>
         <h1 className="decision-title">Registration received</h1>
-        <DecisionEmptyState title="We cannot show this registration here">
-          <p>
-            The name and contact of a registration stay in the browser tab that sent it. Open this
-            page in that tab, or contact the provider.
-          </p>
+        <DecisionEmptyState title={ERROR_CATALOG.CONFIRMATION_IN_OTHER_TAB.title}>
+          <p>{ERROR_CATALOG.CONFIRMATION_IN_OTHER_TAB.message}</p>
           <div className="decision-actions decision-actions--centered">
             <button className="decision-button" type="button" onClick={backToProvider}>
               Back to provider
@@ -245,14 +240,14 @@ function ConfirmationPage() {
         <p className="decision-kicker">Registration</p>
         <h1 className="decision-title">Registration received</h1>
         <DecisionEmptyState
-          title="The confirmation did not load"
+          title={ERROR_CATALOG.CONFIRMATION_NOT_LOADED.title}
           actionLabel="Try again"
           onAction={() => {
             setState({ status: 'loading' });
             setAttempt((count) => count + 1);
           }}
         >
-          <p>We could not load the registration right now. Your request is still recorded.</p>
+          <p>{ERROR_CATALOG.CONFIRMATION_NOT_LOADED.message}</p>
           <div className="decision-actions decision-actions--centered">
             <button className="decision-button" type="button" onClick={backToProvider}>
               Back to provider

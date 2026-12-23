@@ -12,7 +12,7 @@ import { createRoot } from 'react-dom/client';
 import { RouterProvider, createRouter, createBrowserHistory } from '@tanstack/react-router';
 import FrontendErrorBoundary from './components/FrontendErrorBoundary';
 import PageError from './components/PageError';
-import { mapBrowserErrorToCatalog } from './lib/errors/errorCatalog';
+import { mapBrowserErrorToCatalog } from './lib/errors/explainError';
 import { GlobalErrorInterceptor, reportToConsole } from './lib/errors/GlobalErrorInterceptor';
 import { followChoices, startVisit } from './personas/visit';
 import { routeTree } from './routeTree.gen';

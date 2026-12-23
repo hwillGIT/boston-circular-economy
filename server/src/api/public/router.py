@@ -1,8 +1,8 @@
 """The routes that anyone may use without a key: finding places, and sending feedback."""
 
 from api.dependencies import CurrentPlaceList
-from api.refusals import explains_refusals
-from fastapi import APIRouter, HTTPException, status
+from api.refusals import Refusal, explains_refusals
+from fastapi import APIRouter, status
 from places.actions import list_places
 
 from .schema import FeedbackInput, SearchResponse, SearchResult
@@ -50,7 +50,8 @@ async def submit_user_feedback(feedback: FeedbackInput):
     there yet".
     """
     # TODO: Store feedback once the backend database is set up, then return 201.
-    raise HTTPException(
-        status_code=status.HTTP_501_NOT_IMPLEMENTED,
-        detail="Feedback submission is not implemented yet.",
+    raise Refusal(
+        status.HTTP_501_NOT_IMPLEMENTED,
+        "SYS_002",
+        "Feedback submission is not implemented yet.",
     )
