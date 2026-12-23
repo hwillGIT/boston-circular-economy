@@ -63,6 +63,22 @@ passes "an optional dynamic import"
 meta import-statement
 run nested absent
 stops "a named package that is absent" absent
+meta require-call absent
+run
+stops "a require() that no folder holds" absent
+meta require-call hoisted nested node:path path
+run
+passes "require() of root, server and built-in packages"
+# A package can give require() and import different files.
+package "$work/server" required-only
+echo '{"name":"required-only","exports":{".":{"require":"./index.js"}}}' \
+  >"$work/server/node_modules/required-only/package.json"
+meta require-call required-only
+run
+passes "a package that exports to require() only"
+meta import-statement required-only
+run
+stops "an import of a package that exports to require() only" required-only
 
 for line in \
   'COPY --from=build /app/server/node_modules ./server/node_modules' \
