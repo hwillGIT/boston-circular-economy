@@ -3,6 +3,8 @@
 # A new seed prints a notice. It never replaces saved data.
 set -e
 DB_PATH="${SQLITE_PATH:-/app/data/dev.db}"
+# The guard below changes folder, so it takes the full path.
+case "$DB_PATH" in /*) ;; *) DB_PATH="$PWD/$DB_PATH" ;; esac
 SEED=/app/seed/dev.db
 SEED_SHA="$(cat /app/seed/dev.db.sha256)"
 mkdir -p "$(dirname "$DB_PATH")"
