@@ -132,6 +132,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/visit-outcomes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Report Visit Outcome
+         * @description Saves an anonymous answer to "Did it work out?" for a ZIP code.
+         */
+        post: operations["report_visit_outcome_api_v1_visit_outcomes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/impact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Impact
+         * @description Gives points, credits, and badges for the whole city and for each ZIP code.
+         */
+        get: operations["get_impact_api_v1_impact_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/clinic/repair-requests": {
         parameters: {
             query?: never;
@@ -188,6 +228,26 @@ export interface components {
             state?: string | null;
             /** Postcode */
             postcode?: string | null;
+        };
+        /** AreaImpact */
+        AreaImpact: {
+            /** Items Repaired */
+            items_repaired: number;
+            /** Items Donated */
+            items_donated: number;
+            /** Visits Unresolved */
+            visits_unresolved: number;
+            /** Points */
+            points: number;
+            /**
+             * Credits
+             * @description One for each reported pound kept in use.
+             */
+            credits: number;
+            /** Badges */
+            badges: string[];
+            /** Zipcode */
+            zipcode: string;
         };
         /** Availability */
         Availability: {
@@ -279,11 +339,56 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** Impact */
+        Impact: {
+            /** Items Repaired */
+            items_repaired: number;
+            /** Items Donated */
+            items_donated: number;
+            /** Visits Unresolved */
+            visits_unresolved: number;
+            /** Points */
+            points: number;
+            /**
+             * Credits
+             * @description One for each reported pound kept in use.
+             */
+            credits: number;
+            /** Badges */
+            badges: string[];
+        };
+        /** ImpactTotals */
+        ImpactTotals: {
+            total: components["schemas"]["Impact"];
+            /**
+             * Areas
+             * @description In ZIP code order. This is not a ranking.
+             */
+            areas: components["schemas"]["AreaImpact"][];
+            /**
+             * Areas Not Shown
+             * @description Areas with too few reports to show by name.
+             */
+            areas_not_shown: number;
+        };
         /**
          * ItemCategory
          * @enum {string}
          */
         ItemCategory: "shoes" | "electronics" | "clothing" | "books" | "furniture" | "tools";
+        /**
+         * Outcome
+         * @enum {string}
+         */
+        Outcome: "repaired" | "donated" | "unresolved";
+        /** OutcomeInput */
+        OutcomeInput: {
+            /** Zipcode */
+            zipcode: string;
+            outcome: components["schemas"]["Outcome"];
+            /** Weight Lb */
+            weight_lb?: number | null;
+        };
         /** RepairRequestInput */
         RepairRequestInput: {
             /**
@@ -683,6 +788,71 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description No database is set up. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    report_visit_outcome_api_v1_visit_outcomes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OutcomeInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description No database is set up. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_impact_api_v1_impact_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImpactTotals"];
                 };
             };
             /** @description No database is set up. */

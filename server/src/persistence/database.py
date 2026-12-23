@@ -8,6 +8,7 @@ from persistence.clinics import ClinicRepository
 from persistence.connection import Connection, connect
 from persistence.places import PlaceRepository
 from persistence.repair_requests import RepairRequestRepository
+from persistence.visit_outcomes import VisitOutcomeRepository
 
 SCHEMA = Path(__file__).with_name("schema.sql")
 
@@ -23,6 +24,7 @@ class Database:
         self.places = PlaceRepository(connection)
         self.clinics = ClinicRepository(connection)
         self.repair_requests = RepairRequestRepository(connection)
+        self.visit_outcomes = VisitOutcomeRepository(connection)
 
     def transaction(self) -> AbstractContextManager:
         return self._connection.transaction()

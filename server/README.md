@@ -29,7 +29,7 @@ directory for both the API and ETL processes so they share the pipeline data.
 
 ## Database
 
-PostgreSQL holds the places and the repair requests. All SQL is in
+PostgreSQL holds the places, the repair requests, and the impact reports. All SQL is in
 `src/persistence/`: `schema.sql` defines the tables, and each kind of record has one repository. The
 routes and the rules never touch the driver.
 

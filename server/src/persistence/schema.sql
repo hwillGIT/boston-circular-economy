@@ -84,3 +84,12 @@ CREATE TABLE IF NOT EXISTS repair_request_changes (
     changed_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS repair_request_changes_by_request ON repair_request_changes (request_id);
+
+-- Anonymous answers to "Did it work out?". No name, account, device, or time of day.
+CREATE TABLE IF NOT EXISTS visit_outcomes (
+    id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    zipcode     text NOT NULL,
+    outcome     text NOT NULL,
+    weight_lb   numeric(6, 1),
+    reported_on date NOT NULL DEFAULT current_date
+);

@@ -265,6 +265,69 @@
         }
       }
     },
+    "/api/v1/visit-outcomes": {
+      "post": {
+        "tags": [
+          "impact"
+        ],
+        "summary": "Report Visit Outcome",
+        "description": "Saves an anonymous answer to \"Did it work out?\" for a ZIP code.",
+        "operationId": "report_visit_outcome_api_v1_visit_outcomes_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OutcomeInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "503": {
+            "description": "No database is set up."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/impact": {
+      "get": {
+        "tags": [
+          "impact"
+        ],
+        "summary": "Get Impact",
+        "description": "Gives points, credits, and badges for the whole city and for each ZIP code.",
+        "operationId": "get_impact_api_v1_impact_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImpactTotals"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No database is set up."
+          }
+        }
+      }
+    },
     "/api/v1/clinic/repair-requests": {
       "get": {
         "tags": [
@@ -429,6 +492,53 @@
         },
         "type": "object",
         "title": "Address"
+      },
+      "AreaImpact": {
+        "properties": {
+          "items_repaired": {
+            "type": "integer",
+            "title": "Items Repaired"
+          },
+          "items_donated": {
+            "type": "integer",
+            "title": "Items Donated"
+          },
+          "visits_unresolved": {
+            "type": "integer",
+            "title": "Visits Unresolved"
+          },
+          "points": {
+            "type": "integer",
+            "title": "Points"
+          },
+          "credits": {
+            "type": "integer",
+            "title": "Credits",
+            "description": "One for each reported pound kept in use."
+          },
+          "badges": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Badges"
+          },
+          "zipcode": {
+            "type": "string",
+            "title": "Zipcode"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items_repaired",
+          "items_donated",
+          "visits_unresolved",
+          "points",
+          "credits",
+          "badges",
+          "zipcode"
+        ],
+        "title": "AreaImpact"
       },
       "Availability": {
         "properties": {
@@ -731,6 +841,75 @@
         "type": "object",
         "title": "HTTPValidationError"
       },
+      "Impact": {
+        "properties": {
+          "items_repaired": {
+            "type": "integer",
+            "title": "Items Repaired"
+          },
+          "items_donated": {
+            "type": "integer",
+            "title": "Items Donated"
+          },
+          "visits_unresolved": {
+            "type": "integer",
+            "title": "Visits Unresolved"
+          },
+          "points": {
+            "type": "integer",
+            "title": "Points"
+          },
+          "credits": {
+            "type": "integer",
+            "title": "Credits",
+            "description": "One for each reported pound kept in use."
+          },
+          "badges": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Badges"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items_repaired",
+          "items_donated",
+          "visits_unresolved",
+          "points",
+          "credits",
+          "badges"
+        ],
+        "title": "Impact"
+      },
+      "ImpactTotals": {
+        "properties": {
+          "total": {
+            "$ref": "#/components/schemas/Impact"
+          },
+          "areas": {
+            "items": {
+              "$ref": "#/components/schemas/AreaImpact"
+            },
+            "type": "array",
+            "title": "Areas",
+            "description": "In ZIP code order. This is not a ranking."
+          },
+          "areas_not_shown": {
+            "type": "integer",
+            "title": "Areas Not Shown",
+            "description": "Areas with too few reports to show by name."
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "areas",
+          "areas_not_shown"
+        ],
+        "title": "ImpactTotals"
+      },
       "ItemCategory": {
         "type": "string",
         "enum": [
@@ -742,6 +921,47 @@
           "tools"
         ],
         "title": "ItemCategory"
+      },
+      "Outcome": {
+        "type": "string",
+        "enum": [
+          "repaired",
+          "donated",
+          "unresolved"
+        ],
+        "title": "Outcome"
+      },
+      "OutcomeInput": {
+        "properties": {
+          "zipcode": {
+            "type": "string",
+            "pattern": "^0(1\\d|2[0-7])\\d{2}$",
+            "title": "Zipcode"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/Outcome"
+          },
+          "weight_lb": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 500.0,
+                "exclusiveMinimum": 0.0,
+                "description": "Weight of the item, in pounds."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weight Lb"
+          }
+        },
+        "type": "object",
+        "required": [
+          "zipcode",
+          "outcome"
+        ],
+        "title": "OutcomeInput"
       },
       "RepairRequestInput": {
         "properties": {
