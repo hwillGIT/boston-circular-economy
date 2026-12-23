@@ -23,10 +23,14 @@ const sent = () =>
 beforeEach(async () => {
   stored = new Map();
   vi.stubGlobal('localStorage', { getItem: () => null });
+  const target = new EventTarget();
   vi.stubGlobal('window', {
+    addEventListener: target.addEventListener.bind(target),
+    dispatchEvent: target.dispatchEvent.bind(target),
     sessionStorage: {
       getItem: (key: string) => stored.get(key) ?? null,
       setItem: (key: string, value: string) => stored.set(key, value),
+      removeItem: (key: string) => stored.delete(key),
     },
   });
   vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => new Response(null, { status: 204 })));
@@ -58,6 +62,41 @@ describe('a persona', () => {
   });
 });
 
+describe('the trail of choices', () => {
+  it('keeps every answer in order, including a change of mind', async () => {
+    const { updateJourneyState } = await import('../decision/journeyState');
+    visit.startVisit();
+    visit.followChoices();
+    updateJourneyState({ goal: 'repair' });
+    updateJourneyState({ goal: 'repair', priority: 'money' });
+    updateJourneyState({ goal: 'reuse', locationInput: '02124' });
+    expect(sent().at(-1).choices).toEqual([
+      { question: 'goal', answer: 'repair' },
+      { question: 'priority', answer: 'money' },
+      { question: 'goal', answer: 'reuse' },
+    ]);
+  });
+
+  it('never holds what the visitor typed', async () => {
+    const { updateJourneyState } = await import('../decision/journeyState');
+    visit.startVisit();
+    visit.followChoices();
+    updateJourneyState({ ...journey, items: [...journey.items].reverse() });
+    expect(sent().at(-1).choices).toContainEqual({ question: 'item_categories', answer: 'clothing' });
+    expect(JSON.stringify(sent())).not.toMatch(/Nora|secret|teapot/);
+  });
+
+  it('starts over without counting the same answer as a change', async () => {
+    const { resetJourneyState, updateJourneyState } = await import('../decision/journeyState');
+    visit.startVisit();
+    visit.followChoices();
+    updateJourneyState({ goal: 'repair' });
+    resetJourneyState();
+    updateJourneyState({ goal: 'repair' });
+    expect(sent().at(-1).choices).toHaveLength(1);
+  });
+});
+
 describe('a visit', () => {
   it('survives a page reload in the same tab', async () => {
     visit.startVisit();
@@ -72,7 +111,7 @@ describe('a visit', () => {
   it('counts once, whatever the visitor opens', () => {
     visit.startVisit();
     visit.startVisit();
-    expect(sent()).toEqual([{ visit_id: visit.currentVisitId(), engagements: [] }]);
+    expect(sent()).toEqual([{ visit_id: visit.currentVisitId(), choices: [], engagements: [] }]);
   });
 
   it('counts a repeated search once, and a changed one again', () => {

@@ -47,6 +47,11 @@ describe('changeStage', () => {
 });
 
 describe('refusalReason', () => {
+  it('reads the explanation from `message` as well as `detail`', async () => {
+    answer(422, { code: 'INVALID_INPUT', message: 'Call the clinic.' });
+    expect(refusalReason(await caught(getRepairRequest('x')))).toBe('Call the clinic.');
+  });
+
   it('reads the sentence of the server', async () => {
     answer(422, { detail: 'Choose an appointment time in the future.' });
     expect(refusalReason(await caught(getRepairRequest('x')))).toBe(

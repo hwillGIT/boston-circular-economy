@@ -257,6 +257,7 @@ function OptionPage() {
             <RegistrationForm locationId={locationId} providerName={option.name} />
             {askOutcome && (
               <VisitOutcome
+                placeId={locationId}
                 zipcode={String(zipcode ?? journey.locationInput).trim()}
                 onAnswered={() => rememberVisit(locationId, 'reported')}
               />

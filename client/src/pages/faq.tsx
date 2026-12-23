@@ -35,7 +35,7 @@ const QUESTIONS: Array<{ question: string; answer: string }> = [
   {
     question: 'What do you save about my visit?',
     answer:
-      'Your answers, your ZIP code, the date, and which places you opened or contacted. We save no name and no account, and we cannot tell that two visits came from the same person. If you send a repair request, your contact details are kept apart from your visit.',
+      'Your answers and any changes to them, your ZIP code, the date, and which places you opened or contacted. We save no name and no account, and we cannot tell that two visits came from the same person. If you send a repair request, your contact details are kept apart from your visit.',
   },
 ];
 

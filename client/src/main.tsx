@@ -1,7 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { RouterProvider, createRouter, createBrowserHistory } from '@tanstack/react-router';
-import { startVisit } from './personas/visit';
+import { followChoices, startVisit } from './personas/visit';
 import { routeTree } from './routeTree.gen';
 import './index.css';
 
@@ -21,6 +21,7 @@ import './index.css';
  * 3. Router. `createRouter` takes the generated route tree, browser history, and `BASEPATH`.
  * 4. Types. The `Register` declaration gives `Link` and `useNavigate` the route paths of this router.
  * 5. Visit. `startVisit` counts this visit, before any page records what the visitor does.
+ *    `followChoices` records each answer as the visitor gives it.
  * 6. Render. `RouterProvider` renders inside `StrictMode` into the element with the id `root`.
  *
  * | Start URL | URL after step 2 |
@@ -53,6 +54,7 @@ declare module '@tanstack/react-router' {
 
 // Step 5: count this visit.
 startVisit();
+followChoices();
 
 // Step 6: render `RouterProvider` inside `StrictMode` into the element with the id `root`.
 createRoot(document.getElementById('root')!).render(

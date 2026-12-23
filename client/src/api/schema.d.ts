@@ -84,7 +84,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Submit Repair Request */
+        /**
+         * Submit Repair Request
+         * @description Sends a request to a clinic. Sending the same `submission_id` again returns the first request.
+         */
         post: operations["submit_repair_request_api_v1_repair_requests_post"];
         delete?: never;
         options?: never;
@@ -140,7 +143,7 @@ export interface paths {
         put?: never;
         /**
          * Report Visit Outcome
-         * @description Saves an anonymous answer to "Did it work out?" for a ZIP code.
+         * @description Saves an anonymous answer to "Did it work out?". A visit gives one answer about each place.
          */
         post: operations["report_visit_outcome_api_v1_visit_outcomes_post"];
         delete?: never;
@@ -198,7 +201,7 @@ export interface paths {
         };
         /**
          * Get Usage Totals
-         * @description Counts visits, searches, opened places, and contacts, for each persona and ZIP code.
+         * @description Counts visits, searches, opened places, and contacts, and what visitors did at each question.
          */
         get: operations["get_usage_totals_api_v1_persona_visits_totals_get"];
         put?: never;
@@ -313,6 +316,22 @@ export interface components {
              * @default true
              */
             is_persistent: boolean;
+        };
+        /**
+         * Choice
+         * @description One answer as it was given. A visitor who changes their mind gives a second one.
+         */
+        Choice: {
+            /**
+             * Question
+             * @enum {string}
+             */
+            question: "goal" | "item_condition" | "intent" | "item_categories" | "repair_mode" | "priority" | "travel_mode" | "willing_miles";
+            /**
+             * Answer
+             * @description Item categories are separated by commas.
+             */
+            answer: string;
         };
         /** Clinic */
         Clinic: {
@@ -455,6 +474,11 @@ export interface components {
              * @description The visit that gives this answer.
              */
             visit_id?: string | null;
+            /**
+             * Place Id
+             * @description The place the answer is about.
+             */
+            place_id?: string | null;
             /** Zipcode */
             zipcode: string;
             outcome: components["schemas"]["Outcome"];
@@ -511,18 +535,56 @@ export interface components {
              * @description A random number the browser forgets when its tab closes.
              */
             visit_id: string;
-            /** @description Left out until the visitor answers. */
+            /** @description Left out until the visitor searches. */
             persona?: components["schemas"]["Persona"] | null;
             /** Zipcode */
             zipcode?: string | null;
+            /**
+             * Choices
+             * @description Every answer so far, in the order it was given.
+             * @default []
+             */
+            choices: components["schemas"]["Choice"][];
             /**
              * Engagements
              * @default []
              */
             engagements: components["schemas"]["Engagement"][];
         };
+        /**
+         * QuestionUsage
+         * @description What visitors did at one question.
+         */
+        QuestionUsage: {
+            /**
+             * Question
+             * @enum {string}
+             */
+            question: "goal" | "item_condition" | "intent" | "item_categories" | "repair_mode" | "priority" | "travel_mode" | "willing_miles";
+            /**
+             * Answered
+             * @description Visits that answered it.
+             */
+            answered: number;
+            /**
+             * Changed
+             * @description Visits that answered it more than once.
+             */
+            changed: number;
+            /**
+             * Left After
+             * @description Visits that ended here, without a search.
+             */
+            left_after: number;
+        };
         /** RepairRequestInput */
         RepairRequestInput: {
+            /**
+             * Submission Id
+             * Format: uuid
+             * @description A random number for this submission. Send the same one when you try again.
+             */
+            submission_id?: string;
             /**
              * Clinic Id
              * @description The location id of a place listed by GET /clinics.
@@ -685,6 +747,11 @@ export interface components {
             areas: components["schemas"]["AreaUsage"][];
             /** Areas Not Shown */
             areas_not_shown: number;
+            /**
+             * Questions
+             * @description Most answered first.
+             */
+            questions: components["schemas"]["QuestionUsage"][];
         };
         /** ValidationError */
         ValidationError: {

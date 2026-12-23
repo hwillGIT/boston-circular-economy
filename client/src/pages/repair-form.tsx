@@ -6,7 +6,7 @@
  */
 import { isLocationId, type LocationId } from '../lib/types';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ChoiceCards,
   DecisionEmptyState,
@@ -331,6 +331,7 @@ function RepairFormPage() {
   const [clinic, setClinic] = useState<Clinic>();
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState('');
+  const submission = useRef<{ id?: string; content: string }>(undefined);
 
   // The note step. `copied` is `true` for 3 seconds after a successful copy.
   const [copied, setCopied] = useState(false);
@@ -454,7 +455,7 @@ function RepairFormPage() {
     setSending(true);
     setSendError('');
     try {
-      const sent = await submitRepairRequest({
+      const request = {
         clinic_id: to.location_id,
         zipcode,
         item: item.trim(),
@@ -464,11 +465,20 @@ function RepairFormPage() {
         model: model.trim() || null,
         year_bought: year === '' ? null : Number(year),
         photos_allowed: photos,
-        waiver_accepted: true,
+        waiver_accepted: true as const,
         name: `${firstName.trim()} ${lastName.trim()}`,
         email: email.trim(),
         phone: phone.trim() || null,
-      });
+      };
+      // The same request keeps its number when it is sent again, so the clinic gets it once.
+      const content = JSON.stringify(request);
+      if (submission.current?.content !== content) {
+        submission.current = {
+          id: 'randomUUID' in crypto ? crypto.randomUUID() : undefined,
+          content,
+        };
+      }
+      const sent = await submitRepairRequest({ ...request, submission_id: submission.current.id });
       void navigate({ to: '/track/$code', params: { code: sent.tracking_code } });
     } catch (error) {
       setSendError(

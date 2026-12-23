@@ -1,9 +1,17 @@
 /**
- * Keeps a record of this visit in this tab and sends it to the server: the persona, the ZIP code, and
- * what the visitor did. The id is a random number. It ends with the tab, so the next visit is new.
+ * Keeps a record of this visit in this tab and sends it to the server: each choice as it is made, the
+ * persona they add up to, the ZIP code, and what the visitor did. The id is a random number. It ends with the tab, so the next visit is new.
  */
 
-import { savePersonaVisit, type Engagement, type Persona, type PersonaVisitInput } from '../lib/api';
+import { getJourneyState, subscribeToJourney } from '../decision/journeyState';
+import {
+  savePersonaVisit,
+  type Choice,
+  type Engagement,
+  type Persona,
+  type PersonaVisitInput,
+} from '../lib/api';
+import { personaFromJourney } from './persona';
 
 const STORAGE_KEY = 'boston-persona-visit';
 const MASSACHUSETTS_ZIP = /^0(1\d|2[0-7])\d{2}$/;
@@ -49,8 +57,33 @@ function addEngagement(
 
 /** Counts the visit once, however many pages the visitor opens. */
 export function startVisit(): void {
-  if (!read() && 'randomUUID' in crypto) save({ visit_id: crypto.randomUUID(), engagements: [] });
+  if (!read() && 'randomUUID' in crypto) {
+    save({ visit_id: crypto.randomUUID(), choices: [], engagements: [] });
+  }
 }
+
+/**
+ * Records every answer that differs from the last one given to the same question, so a change of mind
+ * adds to the trail and a page reload does not.
+ */
+function recordChoices(): void {
+  const visit = read();
+  if (!visit) return;
+  const answers = Object.entries(personaFromJourney(getJourneyState())) as Array<
+    [Choice['question'], unknown]
+  >;
+  const given = answers
+    .map(([question, answer]) => ({ question, answer: String(answer ?? '') }))
+    .filter(
+      ({ question, answer }) =>
+        answer !== '' &&
+        answer !== visit.choices.filter((choice) => choice.question === question).at(-1)?.answer,
+    );
+  if (given.length > 0) save({ ...visit, choices: [...visit.choices, ...given] });
+}
+
+/** Follows the visitor's answers for as long as the page is open. */
+export const followChoices = () => subscribeToJourney(recordChoices);
 
 /** Gives the id that ties a "Did it work out?" answer to this visit. */
 export const currentVisitId = () => read()?.visit_id;

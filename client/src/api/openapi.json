@@ -126,6 +126,7 @@
           "repair requests"
         ],
         "summary": "Submit Repair Request",
+        "description": "Sends a request to a clinic. Sending the same `submission_id` again returns the first request.",
         "operationId": "submit_repair_request_api_v1_repair_requests_post",
         "requestBody": {
           "content": {
@@ -270,7 +271,7 @@
           "impact"
         ],
         "summary": "Report Visit Outcome",
-        "description": "Saves an anonymous answer to \"Did it work out?\" for a ZIP code.",
+        "description": "Saves an anonymous answer to \"Did it work out?\". A visit gives one answer about each place.",
         "operationId": "report_visit_outcome_api_v1_visit_outcomes_post",
         "requestBody": {
           "content": {
@@ -371,7 +372,7 @@
           "personas"
         ],
         "summary": "Get Usage Totals",
-        "description": "Counts visits, searches, opened places, and contacts, for each persona and ZIP code.",
+        "description": "Counts visits, searches, opened places, and contacts, and what visitors did at each question.",
         "operationId": "get_usage_totals_api_v1_persona_visits_totals_get",
         "responses": {
           "200": {
@@ -662,6 +663,36 @@
         },
         "type": "object",
         "title": "Availability"
+      },
+      "Choice": {
+        "properties": {
+          "question": {
+            "type": "string",
+            "enum": [
+              "goal",
+              "item_condition",
+              "intent",
+              "item_categories",
+              "repair_mode",
+              "priority",
+              "travel_mode",
+              "willing_miles"
+            ],
+            "title": "Question"
+          },
+          "answer": {
+            "type": "string",
+            "title": "Answer",
+            "description": "Item categories are separated by commas."
+          }
+        },
+        "type": "object",
+        "required": [
+          "question",
+          "answer"
+        ],
+        "title": "Choice",
+        "description": "One answer as it was given. A visitor who changes their mind gives a second one."
       },
       "Clinic": {
         "properties": {
@@ -1085,6 +1116,18 @@
             "title": "Visit Id",
             "description": "The visit that gives this answer."
           },
+          "place_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place Id",
+            "description": "The place the answer is about."
+          },
           "zipcode": {
             "type": "string",
             "pattern": "^0(1\\d|2[0-7])\\d{2}$",
@@ -1292,7 +1335,7 @@
                 "type": "null"
               }
             ],
-            "description": "Left out until the visitor answers."
+            "description": "Left out until the visitor searches."
           },
           "zipcode": {
             "anyOf": [
@@ -1305,6 +1348,16 @@
               }
             ],
             "title": "Zipcode"
+          },
+          "choices": {
+            "items": {
+              "$ref": "#/components/schemas/Choice"
+            },
+            "type": "array",
+            "maxItems": 500,
+            "title": "Choices",
+            "description": "Every answer so far, in the order it was given.",
+            "default": []
           },
           "engagements": {
             "items": {
@@ -1322,8 +1375,56 @@
         ],
         "title": "PersonaVisitInput"
       },
+      "QuestionUsage": {
+        "properties": {
+          "question": {
+            "type": "string",
+            "enum": [
+              "goal",
+              "item_condition",
+              "intent",
+              "item_categories",
+              "repair_mode",
+              "priority",
+              "travel_mode",
+              "willing_miles"
+            ],
+            "title": "Question"
+          },
+          "answered": {
+            "type": "integer",
+            "title": "Answered",
+            "description": "Visits that answered it."
+          },
+          "changed": {
+            "type": "integer",
+            "title": "Changed",
+            "description": "Visits that answered it more than once."
+          },
+          "left_after": {
+            "type": "integer",
+            "title": "Left After",
+            "description": "Visits that ended here, without a search."
+          }
+        },
+        "type": "object",
+        "required": [
+          "question",
+          "answered",
+          "changed",
+          "left_after"
+        ],
+        "title": "QuestionUsage",
+        "description": "What visitors did at one question."
+      },
       "RepairRequestInput": {
         "properties": {
+          "submission_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Submission Id",
+            "description": "A random number for this submission. Send the same one when you try again."
+          },
           "clinic_id": {
             "type": "string",
             "title": "Clinic Id",
@@ -1756,6 +1857,14 @@
           "areas_not_shown": {
             "type": "integer",
             "title": "Areas Not Shown"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/QuestionUsage"
+            },
+            "type": "array",
+            "title": "Questions",
+            "description": "Most answered first."
           }
         },
         "type": "object",
@@ -1764,7 +1873,8 @@
           "personas",
           "personas_not_shown",
           "areas",
-          "areas_not_shown"
+          "areas_not_shown",
+          "questions"
         ],
         "title": "UsageTotals"
       },

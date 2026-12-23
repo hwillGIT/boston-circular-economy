@@ -67,8 +67,13 @@ export const changeStage = (key: string, code: string, change: StageChangeInput)
 export function refusalReason(error: unknown): string | undefined {
   if (!(error instanceof ApiError) || error.status >= 500) return undefined;
   try {
-    const body = JSON.parse(error.message.slice(error.message.indexOf('{'))) as { detail?: unknown };
-    return typeof body.detail === 'string' ? body.detail : undefined;
+    const body = JSON.parse(error.message.slice(error.message.indexOf('{'))) as {
+      detail?: unknown;
+      message?: unknown;
+    };
+    // The server is moving its explanation from `detail` to `message`.
+    const reason = body.message ?? body.detail;
+    return typeof reason === 'string' ? reason : undefined;
   } catch {
     return undefined;
   }

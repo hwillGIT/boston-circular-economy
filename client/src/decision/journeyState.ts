@@ -212,7 +212,8 @@ export function resetJourneyState(): void {
   window.dispatchEvent(new Event(JOURNEY_EVENT));
 }
 
-function subscribe(listener: () => void): () => void {
+/** Calls `listener` after every change to the stored journey. Returns a function that stops it. */
+export function subscribeToJourney(listener: () => void): () => void {
   window.addEventListener(JOURNEY_EVENT, listener);
   window.addEventListener('storage', listener);
   return () => {
@@ -253,7 +254,7 @@ function getSnapshot(): JourneyState {
  * renderToString(createElement(Goal)); // '<p>none</p>'
  */
 export function useJourneyState(): JourneyState {
-  return useSyncExternalStore(subscribe, getSnapshot, () => EMPTY_STATE);
+  return useSyncExternalStore(subscribeToJourney, getSnapshot, () => EMPTY_STATE);
 }
 
 /**

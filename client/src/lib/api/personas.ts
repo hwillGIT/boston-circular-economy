@@ -7,6 +7,7 @@ type Schemas = components['schemas'];
 
 export type Persona = Schemas['Persona'];
 export type PersonaVisitInput = Schemas['PersonaVisitInput'];
+export type Choice = Schemas['Choice'];
 export type Engagement = Schemas['Engagement'];
 export type UsageTotals = Schemas['UsageTotals'];
 

@@ -12,7 +12,7 @@ export function personaFromJourney(journey: JourneyState): Persona {
     item_condition: journey.condition,
     intent: journey.intent,
     item_categories: [
-      ...new Set(categories.filter((category) => category !== null)),
+      ...new Set(categories.filter((category) => category !== null).sort()),
     ] as Persona['item_categories'],
     repair_mode: journey.repairMode,
     priority: journey.priority,

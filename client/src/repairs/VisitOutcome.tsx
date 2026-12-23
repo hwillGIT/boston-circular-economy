@@ -15,13 +15,14 @@ const ANSWERS: Array<{ outcome: Outcome; label: string }> = [
 const MASSACHUSETTS_ZIP = /^0(1\d|2[0-7])\d{2}$/;
 
 interface VisitOutcomeProps {
+  placeId: string;
   /** Fills in the ZIP code when the visitor already gave one. */
   zipcode?: string;
   /** Runs once the answer is saved, so the page does not ask again. */
   onAnswered: () => void;
 }
 
-export function VisitOutcome({ zipcode: knownZip = '', onAnswered }: VisitOutcomeProps) {
+export function VisitOutcome({ placeId, zipcode: knownZip = '', onAnswered }: VisitOutcomeProps) {
   const [zipcode, setZipcode] = useState(MASSACHUSETTS_ZIP.test(knownZip) ? knownZip : '');
   const [weight, setWeight] = useState('');
   const [status, setStatus] = useState<'asking' | 'sending' | 'sent'>('asking');
@@ -42,6 +43,7 @@ export function VisitOutcome({ zipcode: knownZip = '', onAnswered }: VisitOutcom
     try {
       await reportVisitOutcome({
         visit_id: currentVisitId(),
+        place_id: placeId,
         zipcode,
         outcome,
         weight_lb: weight ? pounds : null,
@@ -69,8 +71,8 @@ export function VisitOutcome({ zipcode: knownZip = '', onAnswered }: VisitOutcom
     <section className="visit-outcome" aria-labelledby="visit-outcome-heading">
       <h2 id="visit-outcome-heading">Did it work out?</h2>
       <p>
-        Your answer is anonymous. We keep it with your ZIP code, the weight, the date, and what you
-        searched for.
+        Your answer is anonymous. We keep it with this place, your ZIP code, the weight, the date, and
+        what you searched for.
       </p>
       <div className="repair-form-fields">
         <label htmlFor="outcome-zip">
