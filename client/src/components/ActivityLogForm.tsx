@@ -8,7 +8,7 @@
 import React, { useState, useEffect } from 'react';
 import type { Location } from '../lib/types';
 import { isServiceMissing, logActivity } from '../lib/api';
-import { mapBrowserErrorToCatalog, withReference } from '../lib/errors/errorCatalog';
+import { mapBrowserErrorToCatalog } from '../lib/errors/errorCatalog';
 import { recordActivity } from '../lib/streaks';
 import { estimateMultiImpact } from '../lib/co2';
 import '../styles/forms.css';
@@ -127,7 +127,7 @@ const ActivityLogForm: React.FC<ActivityLogFormProps> = ({ location, onClose, on
       }, 3000);
     } catch (err) {
       if (isServiceMissing(err)) setError('This server does not record activities yet.');
-      else setError(withReference(`Your activity was not saved. ${mapBrowserErrorToCatalog(err).message}`, err));
+      else setError(`Your activity was not saved. ${mapBrowserErrorToCatalog(err).message}`);
     } finally {
       setIsSubmitting(false);
     }

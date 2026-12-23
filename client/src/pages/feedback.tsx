@@ -12,7 +12,6 @@ import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { StickyActionBar } from '../decision';
 import { ApiError, getLocation, isServiceMissing, submitFeedback, type FeedbackKind } from '../lib/api';
-import { withReference } from '../lib/errors/errorCatalog';
 import './Feedback.css';
 
 /** Puts this page at `/feedback` and reads its address. */
@@ -93,8 +92,6 @@ function FeedbackPage() {
   const [category, setCategory] = useState('');
   const [message, setMessage] = useState('');
   const [contactEmail, setContactEmail] = useState('');
-  // The number a visitor got with an earlier problem. It helps us find out what happened.
-  const [requestId, setRequestId] = useState('');
   const [categoryError, setCategoryError] = useState('');
   const [messageError, setMessageError] = useState('');
   const [emailError, setEmailError] = useState('');
@@ -141,7 +138,6 @@ function FeedbackPage() {
     setCategory('');
     setMessage('');
     setContactEmail('');
-    setRequestId('');
     setCategoryError('');
     setMessageError('');
     setEmailError('');
@@ -191,7 +187,6 @@ function FeedbackPage() {
         category,
         message: message.trim(),
         ...(contactEmail.trim() ? { contact_email: contactEmail.trim() } : {}),
-        ...(requestId.trim() ? { request_id: requestId.trim() } : {}),
       });
       setReportId(record.id);
     } catch (err) {
@@ -202,7 +197,7 @@ function FeedbackPage() {
       if (text !== '' && !text.startsWith('API ')) setSubmitError(text);
       else if (refused)
         setSubmitError('This server does not accept feedback reports yet. Your text stays in the form.');
-      else setSubmitError(withReference('We could not send your feedback. Try again.', err));
+      else setSubmitError('We could not send your feedback. Try again.');
     } finally {
       setSending(false);
     }
@@ -372,23 +367,6 @@ function FeedbackPage() {
               {emailError}
             </p>
           )}
-        </div>
-
-        <div className="feedback-form__field">
-          <label htmlFor="feedback-reference">Reference code (optional)</label>
-          <input
-            id="feedback-reference"
-            type="text"
-            value={requestId}
-            onChange={(event) => setRequestId(event.target.value)}
-            placeholder="Shown when something goes wrong"
-            autoComplete="off"
-            disabled={kind === 'provider' && !search.location}
-          />
-          <p className="feedback-form__hint">
-            If a page showed a reference code when something went wrong, paste it here. It helps
-            us find the problem.
-          </p>
         </div>
 
         {submitError && (

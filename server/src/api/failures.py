@@ -1,5 +1,6 @@
 """Catches everything nobody expected, and tells it twice. The visitor reads a calm sentence. The
-people who look after the site find the whole story in the log. A reference code connects the two.
+people who look after the site find the whole story in the log. A reference code connects the two. It
+travels in the answer, and the website keeps it off the screen.
 
 `refusals.py` is for the times the site says no on purpose. This file is for the times something
 breaks.

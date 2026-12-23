@@ -12,7 +12,6 @@ import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { DecisionEmptyState, DecisionLayout } from '../decision';
 import { getAreaImpact, getUsageTotals, type ImpactTotals, type UsageTotals } from '../lib/api';
-import { withReference } from '../lib/errors/errorCatalog';
 import { describePersona } from '../personas/persona';
 import '../repairs/repairs.css';
 
@@ -31,8 +30,6 @@ function ImpactPage() {
   const [totals, setTotals] = useState<ImpactTotals | 'loading' | 'failed'>('loading');
   const [usage, setUsage] = useState<UsageTotals>();
   const [attempt, setAttempt] = useState(0);
-  // Why the numbers did not load. It may carry a reference code.
-  const [failure, setFailure] = useState<unknown>();
 
   /**
    * Gets the numbers. The part about visits is an extra. When it is missing, the rest still
@@ -44,10 +41,8 @@ function ImpactPage() {
       (found) => {
         if (!left) setTotals(found);
       },
-      (error: unknown) => {
-        if (left) return;
-        setFailure(error);
-        setTotals('failed');
+      () => {
+        if (!left) setTotals('failed');
       },
     );
     // These numbers are an extra. When they do not come, the page leaves them out.
@@ -81,7 +76,7 @@ function ImpactPage() {
               setAttempt((tries) => tries + 1);
             }}
           >
-            <p>{withReference('We could not reach the totals just now.', failure)}</p>
+            <p>We could not reach the totals just now.</p>
           </DecisionEmptyState>
         )}
       </DecisionLayout>

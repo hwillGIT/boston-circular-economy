@@ -9,7 +9,6 @@
 import type { LocationId } from '../lib/types';
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { getAllLocations, isServiceMissing, NO_PROVIDER_LIST } from '../lib/api';
-import { requestIdOf } from '../lib/api/client';
 import type { Location } from '../lib/types';
 import { findNearestStation, getNearbyLines } from '../lib/mbta';
 
@@ -27,8 +26,6 @@ export function useExploreLocations() {
   const [locations, setLocations] = useState<Location[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  // The number that goes with a problem. A visitor can mention it in feedback.
-  const [errorRequestId, setErrorRequestId] = useState<string | null>(null);
 
   // What the visitor is looking for. Changing any of these three also lets go of the chosen
   // area.
@@ -67,7 +64,6 @@ export function useExploreLocations() {
   const loadLocations = useCallback(() => {
     setLoading(true);
     setError(null);
-    setErrorRequestId(null);
     getAllLocations()
       .then((locs) => {
         // Add the nearest subway stop, for places that have one within walking distance.
@@ -86,10 +82,9 @@ export function useExploreLocations() {
         setLocations(enriched);
         setLoading(false);
       })
-      // Say what happened in plain words, and keep the reference number if there is one.
+      // Say what happened in plain words.
       .catch((err: unknown) => {
         setError(isServiceMissing(err) ? NO_PROVIDER_LIST : EXPLORE_PROVIDERS_ERROR);
-        setErrorRequestId(requestIdOf(err));
         setLoading(false);
       });
   }, []);
@@ -247,7 +242,6 @@ export function useExploreLocations() {
     locations,
     loading,
     error,
-    errorRequestId,
     retry: loadLocations,
     searchQuery,
     setSearchQuery,

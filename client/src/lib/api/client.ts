@@ -15,8 +15,8 @@
 export const API_BASE = import.meta.env.VITE_API_URL || '/api/v1';
 
 /**
- * The label on a reply that holds its reference number. Someone who reports a problem can quote
- * that number, and a developer can find the same request in the server's log.
+ * The label on a reply that holds its reference code. The server writes the same code in its log,
+ * next to the cause. Pages never show it.
  */
 export const REQUEST_ID_HEADER = 'X-Request-Id';
 

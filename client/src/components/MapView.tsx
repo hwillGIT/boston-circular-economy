@@ -61,8 +61,6 @@ interface MapViewProps {
    * empty promise, so a message takes its spot.
    */
   providersError?: string | null;
-  /** The number that goes with that problem, for a visitor to mention in feedback. */
-  providersRequestId?: string | null;
   /** Runs when the visitor wants to load the places again. */
   onRetryProviders?: () => void;
   /** Whether the search found nothing. The map then says so. */
@@ -117,7 +115,6 @@ export default function MapView({
   className = '',
   mapLabel,
   providersError,
-  providersRequestId,
   onRetryProviders,
   noResults,
 }: MapViewProps) {
@@ -304,7 +301,6 @@ export default function MapView({
         <div className="map-view-error" role="alert">
           <p className="map-view-error-title">{PROVIDERS_FAILURE_TITLE}</p>
           <p>{onRetryProviders ? PROVIDERS_FAILURE_BODY : providersError}</p>
-          {providersRequestId && <p>Reference code: {providersRequestId}</p>}
           {onRetryProviders && (
             <button type="button" className="map-view-retry" onClick={onRetryProviders}>
               Try again

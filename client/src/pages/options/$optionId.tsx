@@ -22,7 +22,6 @@ import {
 } from '../../decision';
 import { adaptProvider, providerContext } from '../../decision/providerDetail';
 import { findClinic, getLocation, isServiceMissing, type Clinic } from '../../lib/api';
-import { withReference } from '../../lib/errors/errorCatalog';
 import { recordEngagement } from '../../personas/visit';
 import { VisitOutcome } from '../../repairs/VisitOutcome';
 import { readVisit, rememberVisit } from '../../repairs/visitMemory';
@@ -73,7 +72,7 @@ function OptionPage() {
           setError(
             isServiceMissing(err)
               ? 'This server does not give provider details yet.'
-              : withReference('This preview listing could not be loaded.', err),
+              : 'This preview listing could not be loaded.',
           );
         }
       })

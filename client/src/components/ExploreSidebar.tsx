@@ -42,11 +42,6 @@ interface ExploreSidebarProps {
   loading: boolean;
   /** What went wrong while loading, if anything did. */
   error: string | null;
-  /**
-   * A number that goes with the problem. A visitor can mention it in feedback, and we can look
-   * it up.
-   */
-  errorRequestId?: string | null;
   /** Runs when the visitor presses "Try again". */
   onRetry?: () => void;
   /** The place the mouse is over, so the map can show it too. */
@@ -80,7 +75,6 @@ export default function ExploreSidebar({
   activityFilters,
   loading,
   error,
-  errorRequestId,
   onRetry,
   hoveredId,
   setHoveredId,
@@ -169,9 +163,6 @@ export default function ExploreSidebar({
             <div className="sidebar-empty-icon">NONE</div>
             <p className="sidebar-empty-text">Could not load locations</p>
             <p className="sidebar-empty-sub">{error}</p>
-            {errorRequestId && (
-              <p className="sidebar-empty-sub">Reference code: {errorRequestId}</p>
-            )}
             {onRetry && (
               <button
                 className="clear-filters-btn"

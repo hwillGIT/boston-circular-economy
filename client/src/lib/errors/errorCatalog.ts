@@ -91,7 +91,10 @@ export const ERROR_CATALOG = {
 
 /** An error that was looked up in the phrase book. */
 export interface MappedFrontendError extends ErrorDefinition {
-  /** The reference code of the failed request, when the server gave one. */
+  /**
+   * The reference code of the failed request, when the server gave one. The same code stands in the
+   * server's log. Visitors never see it, since it would mean nothing to them.
+   */
   readonly requestId: string | null;
   /** The error as it came, for the log. Visitors never see it. */
   readonly originalError: unknown;
@@ -149,16 +152,4 @@ export function mapBrowserErrorToCatalog(error: unknown): MappedFrontendError {
     requestId: requestIdOf(error),
     originalError: error,
   };
-}
-
-/**
- * Puts the reference code behind a sentence, for pages that explain a failure in their own words.
- *
- * The server writes the same code in its log, next to the cause. A visitor who mentions it in the
- * feedback form leads us straight there. Without a code, for example when the connection was lost,
- * the sentence stays as it is.
- */
-export function withReference(sentence: string, error: unknown): string {
-  const code = requestIdOf(error);
-  return code ? `${sentence} Reference code: ${code}.` : sentence;
 }

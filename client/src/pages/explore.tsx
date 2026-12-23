@@ -103,7 +103,6 @@ function ExplorePage() {
           mapLabel="Map of providers. The list beside the map has the same providers in text."
           // Problems with loading the places are told here, in words.
           providersError={hook.error}
-          providersRequestId={hook.errorRequestId}
           onRetryProviders={retry}
           // "Nothing found" may only show once loading is done.
           noResults={!hook.loading && !hook.error && hook.filteredLocations.length === 0}
@@ -153,7 +152,6 @@ function ExplorePage() {
         activityFilters={hook.activityFilters}
         loading={hook.loading}
         error={hook.error}
-        errorRequestId={hook.errorRequestId}
         onRetry={retry}
         hoveredId={hook.hoveredId}
         setHoveredId={hook.setHoveredId}

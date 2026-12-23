@@ -11,7 +11,6 @@ import type { LocationId } from '../lib/types';
 import { useState, type FormEvent } from 'react';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { createRegistration, isServiceMissing } from '../lib/api';
-import { withReference } from '../lib/errors/errorCatalog';
 import { saveRegistration } from '../lib/registrationStore';
 import { useJourneyState } from './journeyState';
 import { registrationContext } from './providerDetail';
@@ -131,10 +130,7 @@ export function RegistrationForm({ locationId, providerName }: RegistrationFormP
       setSubmitError(
         isServiceMissing(err)
           ? 'This server does not accept registrations yet. Contact the provider directly.'
-          : withReference(
-              'Your request could not be recorded. Check your connection and try again.',
-              err,
-            ),
+          : 'Your request could not be recorded. Check your connection and try again.',
       );
     } finally {
       // The button works again, whatever happened.

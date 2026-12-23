@@ -15,7 +15,6 @@ import {
   type SearchParams,
 } from '../decision';
 import { getLocation } from '../lib/api';
-import { withReference } from '../lib/errors/errorCatalog';
 import { readRegistration, type SavedRegistration } from '../lib/registrationStore';
 
 /** Puts this page at `/confirmation` and reads its address. */
@@ -86,7 +85,7 @@ export function checkConfirmationParams(search: ConfirmationSearchParams): Confi
 type LoadState =
   | { status: 'loading' }
   | { status: 'not-found' }
-  | { status: 'load-error'; error: unknown }
+  | { status: 'load-error' }
   | { status: 'found'; registration: SavedRegistration; providerName: string; providerPhone?: string };
 
 /**
@@ -126,8 +125,8 @@ function ConfirmationPage() {
           providerPhone: location.phone,
         });
       })
-      .catch((error: unknown) => {
-        if (!cancelled) setState({ status: 'load-error', error });
+      .catch(() => {
+        if (!cancelled) setState({ status: 'load-error' });
       });
     return () => {
       cancelled = true;
@@ -253,12 +252,7 @@ function ConfirmationPage() {
             setAttempt((count) => count + 1);
           }}
         >
-          <p>
-            {withReference(
-              'We could not load the registration right now. Your request is still recorded.',
-              state.error,
-            )}
-          </p>
+          <p>We could not load the registration right now. Your request is still recorded.</p>
           <div className="decision-actions decision-actions--centered">
             <button className="decision-button" type="button" onClick={backToProvider}>
               Back to provider

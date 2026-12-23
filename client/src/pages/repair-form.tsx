@@ -24,7 +24,7 @@ import {
 } from '../decision';
 import { providerContext } from '../decision/providerDetail';
 import { findClinic, getLocation, refusalReason, submitRepairRequest, type Clinic } from '../lib/api';
-import { mapBrowserErrorToCatalog, withReference } from '../lib/errors/errorCatalog';
+import { mapBrowserErrorToCatalog } from '../lib/errors/errorCatalog';
 import { readRegistration } from '../lib/registrationStore';
 
 /** Puts this page at `/repair-form` and reads its address. */
@@ -172,7 +172,7 @@ type FormStep = 1 | 2 | 3 | 'note';
 /** Whether we know the name and phone number of the place yet. */
 type LoadState =
   | { status: 'loading' }
-  | { status: 'load-error'; error: unknown }
+  | { status: 'load-error' }
   | { status: 'ready'; providerName: string; providerPhone?: string };
 
 /** The names of the three pages. */
@@ -282,8 +282,8 @@ function RepairFormPage() {
         }
         // Without a sign-up, the visitor fills in their name themselves.
         setState({ status: 'ready', providerName: location.name, providerPhone: location.phone });
-      } catch (error) {
-        if (!cancelled) setState({ status: 'load-error', error });
+      } catch {
+        if (!cancelled) setState({ status: 'load-error' });
       }
     };
     void load();
@@ -410,7 +410,7 @@ function RepairFormPage() {
     } catch (error) {
       setSendError(
         refusalReason(error) ??
-          withReference(`Your request was not sent. ${mapBrowserErrorToCatalog(error).message}`, error),
+          `Your request was not sent. ${mapBrowserErrorToCatalog(error).message}`,
       );
       setSending(false);
     }
@@ -491,12 +491,7 @@ function RepairFormPage() {
             setAttempt((count) => count + 1);
           }}
         >
-          <p>
-            {withReference(
-              'We could not load the provider right now. Your answers are not lost.',
-              state.error,
-            )}
-          </p>
+          <p>We could not load the provider right now. Your answers are not lost.</p>
           <div className="decision-actions decision-actions--centered">
             <button className="decision-button" type="button" onClick={backToConfirmation}>
               Back to confirmation

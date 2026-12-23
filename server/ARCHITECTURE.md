@@ -64,9 +64,9 @@ A business folder uses the same file names as the others:
 14. **A listener may get the same event twice.** This happens when the power fails right after an email
     went out. Use `event.id` to notice it where that matters.
 15. **Something nobody expected is told twice.** `api/failures.py` stands around the whole server, so a
-    route needs no code for it. The visitor reads a calm sentence with a reference code. The log gets the
-    same code and the whole cause. Never put the cause in the answer. The log can repeat what the database
-    said, so only people who look after the site may read it.
+    route needs no code for it. The visitor reads a calm sentence, and the log gets the whole cause. Both
+    carry the same reference code, which the website keeps off the screen. Never put the cause in the
+    answer. The log can repeat what the database said, so only people who look after the site may read it.
 
 ## Names
 
