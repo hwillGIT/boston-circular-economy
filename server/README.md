@@ -29,7 +29,7 @@ directory for both the API and ETL processes so they share the pipeline data.
 
 ## Database
 
-PostgreSQL holds the places, the repair requests, and the impact reports. All SQL is in
+PostgreSQL holds the places, the repair requests, the impact reports, and the personas. All SQL is in
 `src/persistence/`: `schema.sql` defines the tables, and each kind of record has one repository. The
 routes and the rules never touch the driver.
 
@@ -50,6 +50,11 @@ uv run python scripts/add_clinic.py LOCATION_ID "Clinic name"
   `LOCATION_ID` is the place's `id` in `GET /api/v1/search`.
 
 Without `DATABASE_URL`, search reads the ETL files directly, and everything else answers 503.
+
+There is no user table. A persona is one set of preferences and responses, and visitors who answer
+alike share it. A visit has a random id that the browser forgets when its tab closes, so a person who
+comes back is a new visit. A visit keeps every answer in the order it was given, so a change of mind stays
+visible. Visits never point to a repair request, because a request has a name.
 
 To run the server tests, point `TEST_DATABASE_URL` at any PostgreSQL database. Each test makes its own
 tables and drops them, so existing data is safe.

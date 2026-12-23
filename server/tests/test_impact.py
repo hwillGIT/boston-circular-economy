@@ -62,7 +62,7 @@ def test_no_table_of_outcomes_can_name_a_person(connection):
             " WHERE table_schema = current_schema() AND table_name = 'visit_outcomes'"
         )
     }
-    assert columns == {"id", "zipcode", "outcome", "weight_lb", "reported_on"}
+    assert columns == {"id", "visit_id", "place_id", "zipcode", "outcome", "weight_lb", "reported_on"}
 
 
 @pytest.mark.parametrize("wrong", [

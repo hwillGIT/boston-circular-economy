@@ -143,7 +143,7 @@ export interface paths {
         put?: never;
         /**
          * Report Visit Outcome
-         * @description Saves an anonymous answer to "Did it work out?" for a ZIP code.
+         * @description Saves an anonymous answer to "Did it work out?". A visit gives one answer about each place.
          */
         post: operations["report_visit_outcome_api_v1_visit_outcomes_post"];
         delete?: never;
@@ -164,6 +164,46 @@ export interface paths {
          * @description Gives points, credits, and badges for the whole city and for each ZIP code.
          */
         get: operations["get_impact_api_v1_impact_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/persona-visits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save Persona Visit
+         * @description Saves a visit as it stands so far. Send it again whenever the visit changes.
+         */
+        post: operations["save_persona_visit_api_v1_persona_visits_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/persona-visits/totals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Usage Totals
+         * @description Counts visits, searches, opened places, and contacts, and what visitors did at each question.
+         */
+        get: operations["get_usage_totals_api_v1_persona_visits_totals_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -249,6 +289,24 @@ export interface components {
             /** Zipcode */
             zipcode: string;
         };
+        /** AreaUsage */
+        AreaUsage: {
+            /** Visits */
+            visits: number;
+            /** Searches */
+            searches: number;
+            /** Places Opened */
+            places_opened: number;
+            /**
+             * Contacts
+             * @description Calls, directions, and website visits.
+             */
+            contacts: number;
+            /** Outcomes Reported */
+            outcomes_reported: number;
+            /** Zipcode */
+            zipcode: string;
+        };
         /** Availability */
         Availability: {
             /** Opening Hours */
@@ -258,6 +316,22 @@ export interface components {
              * @default true
              */
             is_persistent: boolean;
+        };
+        /**
+         * Choice
+         * @description One answer as it was given. A visitor who changes their mind gives a second one.
+         */
+        Choice: {
+            /**
+             * Question
+             * @enum {string}
+             */
+            question: "goal" | "item_condition" | "intent" | "item_categories" | "repair_mode" | "priority" | "travel_mode" | "willing_miles";
+            /**
+             * Answer
+             * @description Item categories are separated by commas.
+             */
+            answer: string;
         };
         /** Clinic */
         Clinic: {
@@ -319,6 +393,18 @@ export interface components {
             website?: string | null;
             /** Social */
             social?: string | null;
+        };
+        /** Engagement */
+        Engagement: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "search" | "place_opened" | "call" | "directions" | "website";
+            /** Place Id */
+            place_id?: string | null;
+            /** Times */
+            times: number;
         };
         /** FeedbackInput */
         FeedbackInput: {
@@ -383,11 +469,113 @@ export interface components {
         Outcome: "repaired" | "donated" | "unresolved";
         /** OutcomeInput */
         OutcomeInput: {
+            /**
+             * Visit Id
+             * @description The visit that gives this answer.
+             */
+            visit_id?: string | null;
+            /**
+             * Place Id
+             * @description The place the answer is about.
+             */
+            place_id?: string | null;
             /** Zipcode */
             zipcode: string;
             outcome: components["schemas"]["Outcome"];
             /** Weight Lb */
             weight_lb?: number | null;
+        };
+        /**
+         * Persona
+         * @description One set of preferences and responses. Visitors who answer alike have the same persona.
+         */
+        Persona: {
+            /** Goal */
+            goal?: ("repair" | "reuse" | "circular" | "recycle") | null;
+            /** Item Condition */
+            item_condition?: ("working" | "broken") | null;
+            /** Intent */
+            intent?: ("keep" | "pass-on") | null;
+            /**
+             * Item Categories
+             * @default []
+             */
+            item_categories: components["schemas"]["ItemCategory"][];
+            /** Repair Mode */
+            repair_mode?: ("event" | "shop") | null;
+            /** Priority */
+            priority?: ("money" | "time") | null;
+            /** Travel Mode */
+            travel_mode?: ("walk" | "transit" | "bike" | "drive") | null;
+            /** Willing Miles */
+            willing_miles?: number | null;
+        };
+        /** PersonaUsage */
+        PersonaUsage: {
+            /** Visits */
+            visits: number;
+            /** Searches */
+            searches: number;
+            /** Places Opened */
+            places_opened: number;
+            /**
+             * Contacts
+             * @description Calls, directions, and website visits.
+             */
+            contacts: number;
+            /** Outcomes Reported */
+            outcomes_reported: number;
+            persona: components["schemas"]["Persona"];
+        };
+        /** PersonaVisitInput */
+        PersonaVisitInput: {
+            /**
+             * Visit Id
+             * Format: uuid
+             * @description A random number the browser forgets when its tab closes.
+             */
+            visit_id: string;
+            /** @description Left out until the visitor searches. */
+            persona?: components["schemas"]["Persona"] | null;
+            /** Zipcode */
+            zipcode?: string | null;
+            /**
+             * Choices
+             * @description Every answer so far, in the order it was given.
+             * @default []
+             */
+            choices: components["schemas"]["Choice"][];
+            /**
+             * Engagements
+             * @default []
+             */
+            engagements: components["schemas"]["Engagement"][];
+        };
+        /**
+         * QuestionUsage
+         * @description What visitors did at one question.
+         */
+        QuestionUsage: {
+            /**
+             * Question
+             * @enum {string}
+             */
+            question: "goal" | "item_condition" | "intent" | "item_categories" | "repair_mode" | "priority" | "travel_mode" | "willing_miles";
+            /**
+             * Answered
+             * @description Visits that answered it.
+             */
+            answered: number;
+            /**
+             * Changed
+             * @description Visits that answered it more than once.
+             */
+            changed: number;
+            /**
+             * Left After
+             * @description Visits that ended here, without a search.
+             */
+            left_after: number;
         };
         /** RepairRequestInput */
         RepairRequestInput: {
@@ -525,6 +713,45 @@ export interface components {
              * @description Saved when the item is fixed.
              */
             weight_lb?: number | null;
+        };
+        /** Usage */
+        Usage: {
+            /** Visits */
+            visits: number;
+            /** Searches */
+            searches: number;
+            /** Places Opened */
+            places_opened: number;
+            /**
+             * Contacts
+             * @description Calls, directions, and website visits.
+             */
+            contacts: number;
+            /** Outcomes Reported */
+            outcomes_reported: number;
+        };
+        /** UsageTotals */
+        UsageTotals: {
+            total: components["schemas"]["Usage"];
+            /**
+             * Personas
+             * @description Most visits first.
+             */
+            personas: components["schemas"]["PersonaUsage"][];
+            /** Personas Not Shown */
+            personas_not_shown: number;
+            /**
+             * Areas
+             * @description In ZIP code order. This is not a ranking.
+             */
+            areas: components["schemas"]["AreaUsage"][];
+            /** Areas Not Shown */
+            areas_not_shown: number;
+            /**
+             * Questions
+             * @description Most answered first.
+             */
+            questions: components["schemas"]["QuestionUsage"][];
         };
         /** ValidationError */
         ValidationError: {
@@ -853,6 +1080,71 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ImpactTotals"];
+                };
+            };
+            /** @description No database is set up. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    save_persona_visit_api_v1_persona_visits_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PersonaVisitInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description No database is set up. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_usage_totals_api_v1_persona_visits_totals_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsageTotals"];
                 };
             };
             /** @description No database is set up. */

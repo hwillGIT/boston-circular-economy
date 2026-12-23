@@ -85,11 +85,61 @@ CREATE TABLE IF NOT EXISTS repair_request_changes (
 );
 CREATE INDEX IF NOT EXISTS repair_request_changes_by_request ON repair_request_changes (request_id);
 
+-- A persona is one set of preferences and responses, never a person. Visitors who answer alike share a
+-- row. The columns are the fields of personas.models.Persona.
+CREATE TABLE IF NOT EXISTS personas (
+    id              bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    goal            text,
+    item_condition  text,
+    intent          text,
+    item_categories text[] NOT NULL,
+    repair_mode     text,
+    priority        text,
+    travel_mode     text,
+    willing_miles   int,
+    UNIQUE NULLS NOT DISTINCT (
+        goal, item_condition, intent, item_categories, repair_mode, priority, travel_mode, willing_miles
+    )
+);
+
+-- One visit to the site. The id is a random number that the browser forgets when its tab closes, so a
+-- person who comes back is a new visit. Nothing here points to a repair request, which has a name.
+CREATE TABLE IF NOT EXISTS persona_visits (
+    id         uuid PRIMARY KEY,
+    persona_id bigint REFERENCES personas,  -- empty until the visitor answers
+    zipcode    text,
+    visited_on date NOT NULL DEFAULT current_date
+);
+CREATE INDEX IF NOT EXISTS persona_visits_by_persona ON persona_visits (persona_id);
+
+-- Every answer of a visit, in the order it was given. Rows are only ever added: a visitor who changes
+-- their mind gets a second row for the same question.
+CREATE TABLE IF NOT EXISTS persona_choices (
+    visit_id uuid NOT NULL REFERENCES persona_visits ON DELETE CASCADE,
+    position int NOT NULL,
+    question text NOT NULL,
+    answer   text NOT NULL,
+    PRIMARY KEY (visit_id, position)
+);
+
+-- What a visit did, and how many times. A search has no place.
+CREATE TABLE IF NOT EXISTS persona_engagements (
+    visit_id uuid NOT NULL REFERENCES persona_visits ON DELETE CASCADE,
+    kind     text NOT NULL,
+    place_id text REFERENCES places,
+    times    int NOT NULL,
+    UNIQUE NULLS NOT DISTINCT (visit_id, kind, place_id)
+);
+CREATE INDEX IF NOT EXISTS persona_engagements_by_place ON persona_engagements (place_id);
+
 -- Anonymous answers to "Did it work out?". No name, account, device, or time of day.
 CREATE TABLE IF NOT EXISTS visit_outcomes (
     id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    visit_id    uuid REFERENCES persona_visits,
+    place_id    text REFERENCES places,
     zipcode     text NOT NULL,
     outcome     text NOT NULL,
     weight_lb   numeric(6, 1),
-    reported_on date NOT NULL DEFAULT current_date
+    reported_on date NOT NULL DEFAULT current_date,
+    UNIQUE (visit_id, place_id)  -- one answer about each place in a visit; the last one counts
 );

@@ -11,8 +11,12 @@ class VisitOutcomeRepository:
     def save(self, report: OutcomeInput) -> None:
         self._connection.execute(
             """
-            INSERT INTO visit_outcomes (zipcode, outcome, weight_lb)
-            VALUES (%(zipcode)s, %(outcome)s, %(weight_lb)s)
+            INSERT INTO visit_outcomes (visit_id, place_id, zipcode, outcome, weight_lb)
+            VALUES ((SELECT id FROM persona_visits WHERE id = %(visit_id)s),
+                    (SELECT id FROM places WHERE id = %(place_id)s),
+                    %(zipcode)s, %(outcome)s, %(weight_lb)s)
+            ON CONFLICT (visit_id, place_id) DO UPDATE SET (zipcode, outcome, weight_lb, reported_on)
+                = (EXCLUDED.zipcode, EXCLUDED.outcome, EXCLUDED.weight_lb, EXCLUDED.reported_on)
             """,
             report.model_dump(),
         )

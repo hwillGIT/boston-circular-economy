@@ -8,7 +8,7 @@ router = APIRouter()
 
 @router.post("/visit-outcomes", status_code=status.HTTP_204_NO_CONTENT, responses=NO_DATABASE)
 def report_visit_outcome(report: OutcomeInput, database: CurrentDatabase) -> None:
-    """Saves an anonymous answer to "Did it work out?" for a ZIP code."""
+    """Saves an anonymous answer to "Did it work out?". A visit gives one answer about each place."""
     actions.report_visit_outcome(database, report)
 
 

@@ -6,6 +6,7 @@ from pathlib import Path
 
 from persistence.clinics import ClinicRepository
 from persistence.connection import Connection, connect
+from persistence.personas import PersonaRepository
 from persistence.places import PlaceRepository
 from persistence.repair_requests import RepairRequestRepository
 from persistence.visit_outcomes import VisitOutcomeRepository
@@ -21,6 +22,7 @@ class Database:
 
     def __init__(self, connection: Connection) -> None:
         self._connection = connection
+        self.personas = PersonaRepository(connection)
         self.places = PlaceRepository(connection)
         self.clinics = ClinicRepository(connection)
         self.repair_requests = RepairRequestRepository(connection)

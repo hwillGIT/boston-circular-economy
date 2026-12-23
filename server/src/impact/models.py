@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 from enum import StrEnum
+from uuid import UUID
 
 from fields import Pounds, ZipCode
 from pydantic import BaseModel, Field
@@ -14,6 +15,8 @@ class Outcome(StrEnum):
 
 
 class OutcomeInput(BaseModel):
+    visit_id: UUID | None = Field(default=None, description="The visit that gives this answer.")
+    place_id: str | None = Field(default=None, description="The place the answer is about.")
     zipcode: ZipCode
     outcome: Outcome
     weight_lb: Pounds | None = None
