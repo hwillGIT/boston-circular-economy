@@ -130,18 +130,27 @@ For this reason ./prototype check also counts the listings in the data.
 ### Restore a backup
 
 On the last line of the restore command, name your backup file.
-The command unpacks the file beside the saved data and checks the database.
+The command stops the prototype and unpacks the file beside the saved data.
+It checks the database and its tables.
 Only then does it replace the saved data.
 
-    ./prototype stop
+    ./prototype stop &&
     docker compose run --rm --no-deps -T --entrypoint sh prototype -c '
       set -e
       cd /app/data
-      # Puts back the files that an unfinished restore set aside.
+      # Puts the saved files back after an unfinished restore.
+      # .aside holds some of them. .previous holds all of them,
+      # so each file beside it comes from the backup.
       tidy() {
-        for f in .previous/*; do [ ! -e "$f" ] || mv "$f" .; done
+        if [ -d .previous ]; then
+          for f in * .seed-sha256; do rm -rf "$f"; done
+          mv .previous .aside
+        fi
+        if [ -d .aside ]; then
+          for f in .aside/* .aside/.[!.]*; do [ ! -e "$f" ] || mv "$f" .; done
+          rmdir .aside
+        fi
         rm -rf .restore
-        [ ! -d .previous ] || rmdir .previous
       }
       tidy
       trap tidy EXIT
@@ -149,19 +158,39 @@ Only then does it replace the saved data.
       tar -C .restore -xf -
       test -s .restore/dev.db
       (cd /app/server && node -e "
-        const db = require(\"better-sqlite3\")(\"/app/data/.restore/dev.db\");
-        const result = db.pragma(\"quick_check\", { simple: true });
+        const Database = require(\"better-sqlite3\");
+        const tables = (db) => db
+          .prepare(\"select name from sqlite_master where type = ?\")
+          .all(\"table\").map((row) => row.name)
+          .filter((name) => !name.startsWith(\"sqlite_\"));
+        const seed = new Database(\"/app/seed/dev.db\", { readonly: true });
+        const db = new Database(\"/app/data/.restore/dev.db\");
+        if (db.pragma(\"quick_check\", { simple: true }) !== \"ok\") {
+          console.error(\"The backup database is damaged.\");
+          process.exit(1);
+        }
+        const found = tables(db);
+        const lacking = tables(seed).filter((name) => !found.includes(name));
         db.close();
-        process.exit(result === \"ok\" ? 0 : 1);
+        if (lacking.length) {
+          console.error(\"The backup lacks these tables: \" + lacking.join(\", \"));
+          process.exit(1);
+        }
       ")
-      mkdir .previous
-      for f in dev.db dev.db-wal dev.db-shm; do [ ! -e "$f" ] || mv "$f" .previous/; done
+      mkdir .aside
+      for f in * .[!.]*; do
+        case "$f" in .aside | .restore) continue ;; esac
+        [ ! -e "$f" ] || mv "$f" .aside/
+      done
+      mv .aside .previous
       for f in .restore/* .restore/.seed-sha256; do [ ! -e "$f" ] || mv "$f" .; done
       mv .previous .restore/previous
       echo "Backup restored."
     ' < prototype-data-backup-<date>-<time>.tar
 
 The command ends with `Backup restored.` on success.
+If the prototype does not stop, the restore does not start.
+The backup must hold each table of the seed data in the image.
 A restore that fails keeps your saved data.
 If the command is cut off, run it again before `./prototype start`.
 Then start the prototype:
