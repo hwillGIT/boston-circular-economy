@@ -129,14 +129,43 @@ For this reason ./prototype check also counts the listings in the data.
 
 ### Restore a backup
 
-Name your backup file in the second command.
-The command unpacks the file first.
-It replaces the saved data only when the file holds dev.db.
+On the last line of the restore command, name your backup file.
+The command unpacks the file beside the saved data and checks the database.
+Only then does it replace the saved data.
 
     ./prototype stop
-    docker compose run --rm --no-deps -T --entrypoint sh prototype \
-      -c 'd=$(mktemp -d) && tar -C "$d" -xf - && test -s "$d/dev.db" && rm -f /app/data/dev.db* && cp -R "$d/." /app/data/' \
-      < prototype-data-backup-<date>-<time>.tar
+    docker compose run --rm --no-deps -T --entrypoint sh prototype -c '
+      set -e
+      cd /app/data
+      # Puts back the files that an unfinished restore set aside.
+      tidy() {
+        for f in .previous/*; do [ ! -e "$f" ] || mv "$f" .; done
+        rm -rf .restore
+        [ ! -d .previous ] || rmdir .previous
+      }
+      tidy
+      trap tidy EXIT
+      mkdir .restore
+      tar -C .restore -xf -
+      test -s .restore/dev.db
+      (cd /app/server && node -e "
+        const db = require(\"better-sqlite3\")(\"/app/data/.restore/dev.db\");
+        const result = db.pragma(\"quick_check\", { simple: true });
+        db.close();
+        process.exit(result === \"ok\" ? 0 : 1);
+      ")
+      mkdir .previous
+      for f in dev.db dev.db-wal dev.db-shm; do [ ! -e "$f" ] || mv "$f" .previous/; done
+      for f in .restore/* .restore/.seed-sha256; do [ ! -e "$f" ] || mv "$f" .; done
+      mv .previous .restore/previous
+      echo "Backup restored."
+    ' < prototype-data-backup-<date>-<time>.tar
+
+The command ends with `Backup restored.` on success.
+A restore that fails keeps your saved data.
+If the command is cut off, run it again before `./prototype start`.
+Then start the prototype:
+
     ./prototype start
 
 ## Edit, rebuild, refresh
@@ -180,8 +209,6 @@ The plain command runs these under the surface:
 The same image runs in staging.
 Start it with an init process, so that stop is quick:
 docker run --init. Compose sets this for you.
-Local builds tag circular-economy:local.
-CI builds main once and tags sha-<commit> and staging.
-There is no latest tag. Why: latest hides what runs.
+Each build runs on your computer and tags the image circular-economy:local.
 Publishing the image is step two. It waits for a seed data check
 and a named staging owner.
