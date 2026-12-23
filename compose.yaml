@@ -7,6 +7,10 @@ services:
       context: .
       target: prototype
     image: circular-economy:local
+    # Node as process 1 ignores the stop signal. The init process ends it at once.
+    init: true
+    # Start again after a failure or a computer restart, until ./prototype stop.
+    restart: unless-stopped
     ports:
       # This computer only. Change the port with PROTOTYPE_PORT.
       - "127.0.0.1:${PROTOTYPE_PORT:-8080}:8080"
