@@ -82,7 +82,7 @@ The API and both pipeline jobs read and write the directory in `ETL_DATA_DIR`. T
 | [Data pipeline](docs/data-pipeline.md) | How does source data become the location file, and what remains after a failure? |
 | [Contributing](CONTRIBUTING.md) | How do we propose, document, and review a change? |
 
-Source files hold their own contracts as TSDoc and docstrings. A guide links to a contract and leaves its text in the source.
+Source files explain themselves in comments and docstrings, as [CONTRIBUTING.md](CONTRIBUTING.md#how-do-i-comment-code) asks. A guide links to a contract and leaves its text in the source.
 
 ## Milestones
 

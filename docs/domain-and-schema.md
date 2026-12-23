@@ -18,7 +18,7 @@ A goal is the visitor's wish: `repair`, `reuse`, `circular`, or `recycle`. A ser
 
 ## What are the seams?
 
-"Seams" means the four connection places. The repository leaves them unnamed. The word appears in two comments in the client, and both use it for a place where a test can replace a part.
+"Seams" means the four connection places. The code does not use this word.
 
 ## What do the location fields mean?
 

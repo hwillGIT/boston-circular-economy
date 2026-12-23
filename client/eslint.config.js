@@ -4,6 +4,7 @@ import reactHooks from 'eslint-plugin-react-hooks'
 import reactRefresh from 'eslint-plugin-react-refresh'
 import tseslint from 'typescript-eslint'
 import { defineConfig, globalIgnores } from 'eslint/config'
+import explainCode from './eslint-rules/explain-code.js'
 
 export default defineConfig([
   globalIgnores(['dist']),
@@ -19,5 +20,12 @@ export default defineConfig([
       ecmaVersion: 2020,
       globals: globals.browser,
     },
+  },
+  {
+    // CONTRIBUTING.md says how to write these comments. Generated files are not ours to explain.
+    files: ['**/*.{ts,tsx}'],
+    ignores: ['src/routeTree.gen.ts', 'src/api/schema.d.ts'],
+    plugins: { project: { rules: { 'explain-code': explainCode } } },
+    rules: { 'project/explain-code': 'error' },
   },
 ])

@@ -125,8 +125,6 @@ The four lists must agree, and only a reader keeps them in step. A type that is 
 
 On [`/explore`](../client/src/pages/explore.tsx), a visitor who selects a location sees a Log This Activity button in `LocationDetail`, and the button opens the form. Submitting the form calls `logActivity`, which sends `POST /api/v1/activities`. The server answers that route with 404, so the form shows the error text and skips `recordActivity`. `/explore` also loads its locations from `GET /api/v1/locations?all=true`. The server answers that call with 404 as well, so on this server the page lists no location to select.
 
-The comment in `co2.ts` that points to a server impact policy names a file that is not in this repository.
-
 ## What does not work?
 
 
@@ -135,6 +133,5 @@ The comment in `co2.ts` that points to a server impact policy names a file that 
 | The client calls eight routes beyond the three routes of the server: `/locations`, `/locations/{id}`, `/locations/nearby`, `/locations/geocode`, `/registrations`, `/activities`, `/activities/{id}`, and `/activities/stats`. | `server/src/main.py` mounts the public router, and that router has the three routes above. |
 | `POST /api/v1/feedback` answers 501 to a valid body. The client sends `kind`, `category`, and `message`. The server requires `reaction`, so the client body gets 422. | [`router.py`](../server/src/api/public/router.py), [`schema.py`](../server/src/api/public/schema.py), and [`feedback.ts`](../client/src/lib/api/feedback.ts). |
 | The client location type differs from the server `SearchResult`. | The client expects a numeric `id` and flat address fields. The server sends a string `id` and an `address` object. |
-| Some comments name server files that are not in the repository, such as `server/src/index.ts` and `server/src/db/migrations.ts`. | `git ls-files server` omits both. |
 | The server reads one JSON file as its whole data store and serves every caller alike. | [`router.py`](../server/src/api/public/router.py). |
 | `npm run lint -w client` reports errors. | The errors are in `client/src` files outside the guides. |

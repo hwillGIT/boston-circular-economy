@@ -87,7 +87,41 @@ Please also communicate conversations you had with other organizations relevant 
 
 Document software decisions in implementation details, code-discussion summaries, GitHub PRs, or tickets. Document product resources and research in the [Google Drive](https://drive.google.com/drive/folders/0AOq9AjRQulY0Uk9PVA).
 
-Contracts live in the code, as TSDoc on the function or component, and are reviewed there. A separate per-file doc holds only a fact that spans files.
+Contracts live in the code, in the comment above the function or component, and are reviewed there. A separate per-file doc holds only a fact that spans files.
+
+#### How do I comment code?
+
+Every TypeScript and Python file explains itself, so that a new volunteer understands it without asking anyone. Write for someone who has never seen the project.
+
+1. **Start the file with an overview.** Say what the file is for. A comparison with something from everyday life helps when the idea is hard to picture. Explain the comparison too.
+2. **Put a comment above every part:** each type, option, constant, class, field, function, and effect. Say what it does, and why it is there when the code cannot show that.
+3. **Use everyday words.** "Closes the panel with Escape" beats "handles the keydown event". Keep the technical word only when a reader has to search for it.
+4. **Explain, do not repeat.** `/** The name. */` above `name` is fine when there is nothing more to say. Add an example, a limit, or a reason wherever there is one.
+5. **Leave out tags** such as `@param` and `@returns`. The types already say that part.
+6. **Change the comment together with the code.** A wrong comment is worse than none.
+
+```ts
+/**
+ * @fileoverview visit.ts
+ *
+ * Think of this file as the clicker someone holds at a museum door. It counts that a visit happened
+ * and what the visitor looked for, and has no idea who walked in.
+ */
+
+/** What a Massachusetts ZIP code looks like. Our counts are about neighborhoods here. */
+const MASSACHUSETTS_ZIP = /^0(1\d|2[0-7])\d{2}$/;
+
+/**
+ * Keeps the visit in the browser and sends it to the server.
+ *
+ * Counting must never get in anyone's way. When it fails, the visitor hears nothing about it.
+ */
+function save(visit: PersonaVisitInput): void {
+```
+
+In Python the same comments are docstrings: one at the top of the file, and one in each class and function. A comment above a constant starts with `#`.
+
+`npm run lint -w client` reports every TypeScript part without a comment (the rule is [`explain-code`](client/eslint-rules/explain-code.js)). It can see that a comment is missing. Only a reviewer can see that it is unclear, so read the comments of a pull request as closely as its code.
 
 #### How do guides and contracts relate?
 
