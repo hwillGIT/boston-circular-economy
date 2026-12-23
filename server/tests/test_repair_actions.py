@@ -24,54 +24,57 @@ REQUEST = RepairRequestInput(
 
 
 @pytest.fixture
-def storage():
-    """A pretend database. Each test tells it what to answer."""
+def unit():
+    """What a pretend transaction can save. Each test tells it what to answer."""
     return SimpleNamespace(
-        clinics=Mock(ClinicStore),
-        repair_requests=Mock(RepairRequestStore),
-        events=Mock(EventOutbox),
-        transaction=nullcontext,
+        clinics=Mock(ClinicStore), repair_requests=Mock(RepairRequestStore), events=Mock(EventOutbox)
     )
 
 
-def test_a_request_to_an_unknown_clinic_is_not_saved(storage):
+@pytest.fixture
+def storage(unit):
+    """A pretend database. Like the real one, it can only save through its transaction."""
+    return SimpleNamespace(transaction=lambda: nullcontext(unit))
+
+
+def test_a_request_to_an_unknown_clinic_is_not_saved(storage, unit):
     """Nobody would ever read it."""
-    storage.clinics.exists.return_value = False
+    unit.clinics.exists.return_value = False
     with pytest.raises(UnknownClinic):
         submit_repair_request(storage, REQUEST)
-    storage.repair_requests.add.assert_not_called()
+    unit.repair_requests.add.assert_not_called()
 
 
 @pytest.mark.parametrize("stage", [Stage.RESOLVED_FIXED, Stage.RESOLVED_UNFIXABLE])
-def test_finishing_a_request_deletes_the_contact_details(storage, stage):
+def test_finishing_a_request_deletes_the_contact_details(storage, unit, stage):
     """Whether it was repaired or not, nobody needs the phone number anymore."""
-    storage.repair_requests.lock.return_value = LockedRequest(id=7, stage=Stage.IN_REPAIR)
+    unit.repair_requests.lock.return_value = LockedRequest(id=7, stage=Stage.IN_REPAIR)
     change_repair_stage(storage, "ABCD2345", StageChangeInput(stage=stage), ChangedBy.CLINIC)
-    storage.repair_requests.delete_contact.assert_called_once_with(7)
+    unit.repair_requests.delete_contact.assert_called_once_with(7)
 
 
-def test_a_change_to_an_unknown_request_is_refused(storage):
+def test_a_change_to_an_unknown_request_is_refused(storage, unit):
     """A mistyped code changes nothing."""
-    storage.repair_requests.lock.return_value = None
+    unit.repair_requests.lock.return_value = None
     with pytest.raises(UnknownRequest):
         change_repair_stage(storage, "x", StageChangeInput(stage=Stage.TRIAGED), ChangedBy.CLINIC)
-    storage.repair_requests.save_stage.assert_not_called()
+    unit.repair_requests.save_stage.assert_not_called()
 
 
-def test_a_change_tells_the_rest_of_the_site(storage):
+def test_a_change_tells_the_rest_of_the_site(storage, unit):
     """Whoever wants to act on it only learns the facts, and nothing about the visitor."""
-    storage.repair_requests.lock.return_value = LockedRequest(id=7, stage=Stage.SUBMITTED)
+    unit.repair_requests.lock.return_value = LockedRequest(id=7, stage=Stage.SUBMITTED)
     change_repair_stage(storage, "ABCD2345", StageChangeInput(stage=Stage.TRIAGED), ChangedBy.CLINIC)
-    (event,) = storage.events.add.call_args.args
+    (event,) = unit.events.add.call_args.args
     assert (event.kind, event.about) == (EventKind.REPAIR_STAGE_CHANGED, "7")
     assert event.details == {"from": "submitted", "to": "triaged", "changed_by": "clinic"}
 
 
-def test_a_refused_change_tells_nobody(storage):
+def test_a_refused_change_tells_nobody(storage, unit):
     """Nothing happened, so there is nothing to tell."""
-    storage.repair_requests.lock.return_value = LockedRequest(id=7, stage=Stage.SUBMITTED)
+    unit.repair_requests.lock.return_value = LockedRequest(id=7, stage=Stage.SUBMITTED)
     with pytest.raises(StageChangeRefused):
         change_repair_stage(
             storage, "ABCD2345", StageChangeInput(stage=Stage.RESOLVED_FIXED), ChangedBy.CLINIC
         )
-    storage.events.add.assert_not_called()
+    unit.events.add.assert_not_called()

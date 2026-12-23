@@ -39,8 +39,9 @@ A business folder uses the same file names as the others:
 3. **`api/dependencies.py` alone decides where data comes from.** (checked) It already chooses between
    two sources of places, PostgreSQL and the ETL files, and the search route cannot tell which it got.
 4. **SQL lives in `persistence/`.** (checked)
-5. **An action that saves more than one thing does so in `with storage.transaction():`.** Everything is
-   saved, or nothing is.
+5. **Saving only works inside `with storage.transaction() as unit:`.** (checked) `storage` can look things
+   up, and only `unit` can save. Everything the unit saves is saved together, or not at all. Whoever
+   forgets the transaction gets an error the first time the line runs.
 6. **Stages and the changes between them live in one table.** For repair requests it is `NEXT_STAGES` in
    `repairs/stages.py`. Nothing else may decide what comes next.
 7. **What happened is added, never edited.** `repair_request_changes` and `persona_choices` only grow, so
@@ -61,9 +62,9 @@ A business folder uses the same file names as the others:
     `tests/test_comments.py` in the root) [CONTRIBUTING.md](../CONTRIBUTING.md#how-do-i-comment-code) says
     how. Docstrings of routes and of the models they use also appear in the API documentation at `/docs`,
     so write those for people outside the team.
-13. **An event is saved in the same transaction as the change it tells about.** (checked) The server can
-    stop at any moment. Then both are there, or neither is, and nobody acts on something that never
-    happened.
+13. **An event is saved in the same transaction as the change it tells about.** Use one `unit` for both.
+    The server can stop at any moment. Then both are there, or neither is, and nobody acts on something
+    that never happened.
 14. **A listener may get the same event twice.** This happens when the power fails right after an email
     went out. Use `event.id` to notice it where that matters.
 15. **Something nobody expected is told twice.** `api/failures.py` stands around the whole server, so a
@@ -80,7 +81,8 @@ A business folder uses the same file names as the others:
 | Something that happened | Past tense | `submitted`, `resolved_fixed`, `repair_requested` |
 | Refusal | What is wrong | `UnknownClinic`, `StageChangeRefused` |
 | Input from the browser | Ends in `Input` | `RepairRequestInput` |
-| Saved records | Ends in `Repository` | `RepairRequestRepository` |
+| Saved records, for looking | Ends in `Reader` | `RepairRequestReader` |
+| Saved records, for saving | Ends in `Repository`. Only a transaction gives you one | `RepairRequestRepository` |
 
 Avoid names that fit anything: `process`, `handle`, `update`, `manager`, `data`. The route, its function,
 and the action share one name wherever they can.
@@ -91,11 +93,14 @@ Example: a resident adds a note to a repair request.
 
 1. **Rule.** In `repairs/stages.py`, write when a note is allowed, and test it without a database.
 2. **Input.** In `repairs/models.py`, add `RepairNoteInput`.
-3. **Storage.** In `repairs/storage.py`, add `add_note` to `RepairRequestStore`.
-4. **Action.** In `repairs/actions.py`, write `add_repair_note(storage, tracking_code, note)`: lock the
-   request, check the rule, save. Test it with a stand-in, as `tests/test_repair_actions.py` does.
-5. **SQL.** Add the column or table to `persistence/schema.sql` and the query to
-   `persistence/repair_requests.py`.
+3. **Storage.** In `repairs/storage.py`, add `add_note` to `RepairRequestStore`. Something that only looks
+   goes into `RepairRequestList`.
+4. **Action.** In `repairs/actions.py`, write `add_repair_note(storage, tracking_code, note)`: open a
+   transaction, lock the request, check the rule, save. Test it with a stand-in, as
+   `tests/test_repair_actions.py` does.
+5. **SQL.** Add the column or table to `persistence/schema.sql`, and the query to
+   `RepairRequestRepository` in `persistence/repair_requests.py`. Something that only looks goes into
+   `RepairRequestReader`.
 6. **Route.** In `api/public/repair_requests.py`, add a function that calls the action. Put
    `@explains_refusals()` under the route.
 7. **Types.** Run `npm run gen:api` in `client/`.
@@ -109,8 +114,8 @@ Example: email the clinic when a request arrives.
 
 1. **Listener.** In `events/listeners.py`, write a class with a `name`, the `kinds` it wants, and `receive`.
    Raise any error to get the event again later. Add the class to `LISTENERS`.
-2. **Event.** If the kind does not exist yet, add it to `EventKind`. Then call `storage.events.add(...)` in
-   the action, inside `with storage.transaction():`.
+2. **Event.** If the kind does not exist yet, add it to `EventKind`. Then call `unit.events.add(...)` in
+   the action, next to the change it tells about.
 
 `scripts/deliver_events.py` does the rest. It tries again after 1, 2, 4, 8, and 16 minutes, and then waits
 for a person. The action never waits for a listener, so a slow email service cannot keep a visitor waiting.

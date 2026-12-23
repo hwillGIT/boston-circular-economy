@@ -7,7 +7,8 @@ from impact.storage import ImpactStorage
 
 def report_visit_outcome(storage: ImpactStorage, report: OutcomeInput) -> None:
     """Saves how a visit went."""
-    storage.visit_outcomes.save(report)
+    with storage.transaction() as unit:
+        unit.visit_outcomes.save(report)
 
 
 def get_impact_totals(storage: ImpactStorage) -> ImpactTotals:

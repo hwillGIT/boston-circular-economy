@@ -6,29 +6,12 @@ from repairs.stages import Stage
 from persistence.connection import Connection
 
 
-class VisitOutcomeRepository:
-    """The drawer with the answers to "Did it work out?"."""
+class VisitOutcomeReader:
+    """The drawer with the answers to "Did it work out?", open for counting."""
 
     def __init__(self, connection: Connection) -> None:
         """Shares the connection with the other drawers."""
         self._connection = connection
-
-    def save(self, report: OutcomeInput) -> None:
-        """Saves an answer. A second one about the same place in the same visit replaces
-        the first. A visit or a place we do not know is left out, and the answer still
-        counts for its ZIP code.
-        """
-        self._connection.execute(
-            """
-            INSERT INTO visit_outcomes (visit_id, place_id, zipcode, outcome, weight_lb)
-            VALUES ((SELECT id FROM persona_visits WHERE id = %(visit_id)s),
-                    (SELECT id FROM places WHERE id = %(place_id)s),
-                    %(zipcode)s, %(outcome)s, %(weight_lb)s)
-            ON CONFLICT (visit_id, place_id) DO UPDATE SET (zipcode, outcome, weight_lb, reported_on)
-                = (EXCLUDED.zipcode, EXCLUDED.outcome, EXCLUDED.weight_lb, EXCLUDED.reported_on)
-            """,
-            report.model_dump(),
-        )
 
     def count_by_area(self) -> list[AreaCount]:
         """Counts by ZIP code. Answers from visitors and repairs finished by clinics are
@@ -58,3 +41,24 @@ class VisitOutcomeRepository:
             },
         )
         return [AreaCount(**row) for row in rows]
+
+
+class VisitOutcomeRepository(VisitOutcomeReader):
+    """The same drawer, open for saving. Only a transaction gives you one."""
+
+    def save(self, report: OutcomeInput) -> None:
+        """Saves an answer. A second one about the same place in the same visit replaces
+        the first. A visit or a place we do not know is left out, and the answer still
+        counts for its ZIP code.
+        """
+        self._connection.execute(
+            """
+            INSERT INTO visit_outcomes (visit_id, place_id, zipcode, outcome, weight_lb)
+            VALUES ((SELECT id FROM persona_visits WHERE id = %(visit_id)s),
+                    (SELECT id FROM places WHERE id = %(place_id)s),
+                    %(zipcode)s, %(outcome)s, %(weight_lb)s)
+            ON CONFLICT (visit_id, place_id) DO UPDATE SET (zipcode, outcome, weight_lb, reported_on)
+                = (EXCLUDED.zipcode, EXCLUDED.outcome, EXCLUDED.weight_lb, EXCLUDED.reported_on)
+            """,
+            report.model_dump(),
+        )

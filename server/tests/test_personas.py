@@ -43,7 +43,8 @@ def place(database):
         id="tailor", name="Tailor", lat=42.3, lon=-71.1, address=Address(), services=[],
         availability=Availability(), contact=Contact(),
     )
-    database.places.replace_list([location], DataSource.OPENSTREETMAP, {"tailor": "node/1"})
+    with database.transaction() as unit:
+        unit.places.replace_list([location], DataSource.OPENSTREETMAP, {"tailor": "node/1"})
     return location.id
 
 

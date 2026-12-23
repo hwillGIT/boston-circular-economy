@@ -60,7 +60,8 @@ def register_clinic(storage: RepairStorage, location_id: str, name: str) -> str:
     stolen database opens nothing. A new key replaces the old one.
     """
     key = secrets.token_urlsafe(24)
-    storage.clinics.save(Clinic(location_id=location_id, name=name), _hash(key))
+    with storage.transaction() as unit:
+        unit.clinics.save(Clinic(location_id=location_id, name=name), _hash(key))
     return key
 
 
@@ -82,18 +83,18 @@ def submit_repair_request(storage: RepairStorage, request: RepairRequestInput) -
     needed for it.
     """
     code = "".join(secrets.choice(CODE_LETTERS) for _ in range(CODE_LENGTH))
-    with storage.transaction():
-        if not storage.clinics.exists(request.clinic_id):
+    with storage.transaction() as unit:
+        if not unit.clinics.exists(request.clinic_id):
             raise UnknownClinic
-        request_id = storage.repair_requests.add(request, code, Stage.SUBMITTED)
+        request_id = unit.repair_requests.add(request, code, Stage.SUBMITTED)
         if request_id is None:
-            code = storage.repair_requests.tracking_code_of(request.submission_id)
+            code = unit.repair_requests.tracking_code_of(request.submission_id)
         else:
-            storage.repair_requests.add_change(request_id, Stage.SUBMITTED, ChangedBy.RESIDENT, None)
-            storage.events.add(
+            unit.repair_requests.add_change(request_id, Stage.SUBMITTED, ChangedBy.RESIDENT, None)
+            unit.events.add(
                 Event(EventKind.REPAIR_REQUESTED, str(request_id), {"clinic_id": request.clinic_id})
             )
-        storage.repair_requests.delete_contacts_older_than(CONTACT_DAYS)
+        unit.repair_requests.delete_contacts_older_than(CONTACT_DAYS)
     return get_repair_status(storage, code)
 
 
@@ -111,9 +112,9 @@ def change_repair_stage(
     A clinic brings its `clinic_id`. The request of another clinic is then unknown to it, as
     if it did not exist.
     """
-    with storage.transaction():
+    with storage.transaction() as unit:
         # The lock makes a second change wait, so it is checked against the stage the first one saved.
-        request = storage.repair_requests.lock(_tidy(tracking_code), clinic_id)
+        request = unit.repair_requests.lock(_tidy(tracking_code), clinic_id)
         if request is None:
             raise UnknownRequest
         check_change(
@@ -123,9 +124,9 @@ def change_repair_stage(
             appointment_at=change.appointment_at,
             note=change.note,
         )
-        storage.repair_requests.save_stage(request.id, _only_what_applies(change))
-        storage.repair_requests.add_change(request.id, change.stage, changed_by, change.note)
-        storage.events.add(
+        unit.repair_requests.save_stage(request.id, _only_what_applies(change))
+        unit.repair_requests.add_change(request.id, change.stage, changed_by, change.note)
+        unit.events.add(
             Event(
                 EventKind.REPAIR_STAGE_CHANGED,
                 str(request.id),
@@ -133,7 +134,7 @@ def change_repair_stage(
             )
         )
         if is_finished(change.stage):
-            storage.repair_requests.delete_contact(request.id)
+            unit.repair_requests.delete_contact(request.id)
 
 
 def cancel_repair_request(storage: RepairStorage, tracking_code: str) -> RepairRequestStatus:

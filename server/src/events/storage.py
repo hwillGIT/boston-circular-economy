@@ -9,14 +9,14 @@ from events.models import Event, WaitingEvent
 
 
 class EventOutbox(Protocol):
-    """The tray for outgoing mail. Other parts of the site put their events here."""
+    """The tray for outgoing mail. Other parts of the site put their events here.
+
+    Only a transaction gives you one. An event is therefore saved together with the change it tells
+    about, or neither is.
+    """
 
     def add(self, event: Event) -> None:
-        """Puts an event in the tray.
-
-        Call this inside `with storage.transaction():`, next to the change it tells about. Then
-        both are saved, or neither is.
-        """
+        """Puts an event in the tray."""
 
 
 class EventQueue(EventOutbox, Protocol):
@@ -46,13 +46,19 @@ class EventQueue(EventOutbox, Protocol):
         """Clears out old events that everyone has."""
 
 
-class EventStorage(Protocol):
-    """The part of the database that delivering events may touch."""
+class EventUnit(Protocol):
+    """Everything that delivering an event can save. It is saved together, or not at all."""
 
     @property
     def events(self) -> EventQueue:
         """The tray."""
 
-    def transaction(self) -> AbstractContextManager:
-        """Saves everything done inside the `with` block, or none of it."""
+
+class EventStorage(Protocol):
+    """The part of the database that delivering events may touch."""
+
+    def transaction(self) -> AbstractContextManager[EventUnit]:
+        """Opens a transaction. Everything saved with the unit it gives is saved together, or not
+        at all.
+        """
         ...

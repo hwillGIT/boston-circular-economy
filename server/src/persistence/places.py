@@ -13,8 +13,8 @@ COLUMNS = (
 )
 
 
-class PlaceRepository:
-    """The drawer where places are kept."""
+class PlaceReader:
+    """The drawer where places are kept, open for looking."""
 
     def __init__(self, connection: Connection) -> None:
         """Shares the connection with the other drawers."""
@@ -40,6 +40,10 @@ class PlaceRepository:
             """
         )
         return [_to_location(row) for row in rows]
+
+
+class PlaceRepository(PlaceReader):
+    """The same drawer, open for saving. Only a transaction gives you one."""
 
     def lock(self) -> None:
         """Makes a second load wait until this one is done. People can still search in the

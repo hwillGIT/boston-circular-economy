@@ -10,7 +10,9 @@ from persistence.connection import Connection
 
 
 class EventRepository:
-    """The drawer with events. The rest of the site calls it the tray for outgoing mail."""
+    """The drawer with events. The rest of the site calls it the tray for outgoing mail. Only a
+    transaction gives you one, since every use of it changes something.
+    """
 
     def __init__(self, connection: Connection) -> None:
         """Shares the connection with the other drawers. That is what lets an event be saved

@@ -22,7 +22,7 @@ class PlaceList(Protocol):
 
 
 class PlaceStore(PlaceList, Protocol):
-    """A list of places that can also be replaced."""
+    """A list of places that can also be replaced. Only a transaction gives you one."""
 
     def lock(self) -> None:
         """Makes a second load wait until this one is done, so two of them never mix."""
@@ -39,13 +39,19 @@ class PlaceStore(PlaceList, Protocol):
         """Lists exactly these places from now on."""
 
 
-class PlaceStorage(Protocol):
-    """The part of the database that the place actions may touch."""
+class PlaceUnit(Protocol):
+    """Everything a place action can save. It is saved together, or not at all."""
 
     @property
     def places(self) -> PlaceStore:
         """The places."""
 
-    def transaction(self) -> AbstractContextManager:
-        """Saves everything done inside the `with` block, or none of it."""
+
+class PlaceStorage(Protocol):
+    """The part of the database that the place actions may touch."""
+
+    def transaction(self) -> AbstractContextManager[PlaceUnit]:
+        """Opens a transaction. Everything saved with the unit it gives is saved together, or not
+        at all.
+        """
         ...

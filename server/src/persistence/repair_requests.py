@@ -12,12 +12,45 @@ from repairs.stages import ChangedBy, Stage
 from persistence.connection import Connection
 
 
-class RepairRequestRepository:
-    """The drawer where repair requests are kept."""
+class RepairRequestReader:
+    """The drawer where repair requests are kept, open for looking."""
 
     def __init__(self, connection: Connection) -> None:
         """Shares the connection with the other drawers."""
         self._connection = connection
+
+    def find(self, tracking_code: str) -> ClinicRepairRequest | None:
+        """Finds a request by its tracking code."""
+        found = self._read("r.tracking_code = %s", tracking_code)
+        return found[0] if found else None
+
+    def list_for_clinic(self, clinic_id: str) -> list[ClinicRepairRequest]:
+        """Gives the requests of one clinic, oldest first."""
+        return self._read("r.clinic_id = %s", clinic_id)
+
+    def _read(self, condition: str, value: str) -> list[ClinicRepairRequest]:
+        """Reads requests with their clinic, contact details, and history. The condition
+        always comes from this file and never from a visitor.
+        """
+        rows = self._connection.execute(
+            f"""
+            SELECT r.*, clinics.name AS clinic_name, contact.name, contact.email, contact.phone,
+                (SELECT json_agg(json_build_object(
+                            'stage', c.stage, 'note', c.note, 'changed_at', c.changed_at) ORDER BY c.id)
+                 FROM repair_request_changes c WHERE c.request_id = r.id) AS history
+            FROM repair_requests r
+            JOIN clinics ON clinics.location_id = r.clinic_id
+            LEFT JOIN repair_request_contacts contact ON contact.request_id = r.id
+            WHERE {condition}
+            ORDER BY r.id
+            """,
+            (value,),
+        )
+        return [ClinicRepairRequest(**row) for row in rows]
+
+
+class RepairRequestRepository(RepairRequestReader):
+    """The same drawer, open for saving. Only a transaction gives you one."""
 
     def add(self, request: RepairRequestInput, tracking_code: str, stage: Stage) -> int | None:
         """Saves a request, and its contact details in their own table. It gives back the
@@ -95,32 +128,3 @@ class RepairRequestRepository:
             "DELETE FROM repair_request_contacts WHERE created_at < now() - make_interval(days => %s)",
             (days,),
         )
-
-    def find(self, tracking_code: str) -> ClinicRepairRequest | None:
-        """Finds a request by its tracking code."""
-        found = self._read("r.tracking_code = %s", tracking_code)
-        return found[0] if found else None
-
-    def list_for_clinic(self, clinic_id: str) -> list[ClinicRepairRequest]:
-        """Gives the requests of one clinic, oldest first."""
-        return self._read("r.clinic_id = %s", clinic_id)
-
-    def _read(self, condition: str, value: str) -> list[ClinicRepairRequest]:
-        """Reads requests with their clinic, contact details, and history. The condition
-        always comes from this file and never from a visitor.
-        """
-        rows = self._connection.execute(
-            f"""
-            SELECT r.*, clinics.name AS clinic_name, contact.name, contact.email, contact.phone,
-                (SELECT json_agg(json_build_object(
-                            'stage', c.stage, 'note', c.note, 'changed_at', c.changed_at) ORDER BY c.id)
-                 FROM repair_request_changes c WHERE c.request_id = r.id) AS history
-            FROM repair_requests r
-            JOIN clinics ON clinics.location_id = r.clinic_id
-            LEFT JOIN repair_request_contacts contact ON contact.request_id = r.id
-            WHERE {condition}
-            ORDER BY r.id
-            """,
-            (value,),
-        )
-        return [ClinicRepairRequest(**row) for row in rows]

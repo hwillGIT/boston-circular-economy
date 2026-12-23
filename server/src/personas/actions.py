@@ -9,7 +9,8 @@ from personas.storage import PersonaStorage
 
 def record_persona_visit(storage: PersonaStorage, visit: PersonaVisitInput) -> None:
     """Saves a visit as it stands so far."""
-    storage.personas.save_visit(visit)
+    with storage.transaction() as unit:
+        unit.personas.save_visit(visit)
 
 
 def get_usage_totals(storage: PersonaStorage) -> UsageTotals:

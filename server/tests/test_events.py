@@ -8,6 +8,8 @@ from events.listeners import LISTENERS, ActivityLog
 from events.models import DeliveryReport, Event, EventKind
 from events.rules import MAXIMUM_ATTEMPTS, wait_before_next_attempt
 from persistence.database import open_database
+from persistence.events import EventRepository
+from persistence.repair_requests import RepairRequestRepository
 from repairs.actions import change_repair_stage, submit_repair_request
 from repairs.models import RepairRequestInput, StageChangeInput
 from repairs.stages import ChangedBy, Stage
@@ -55,16 +57,17 @@ def test_a_request_and_its_event_are_saved_together(database, connection, clinic
     assert [row["kind"] for row in rows(connection)] == ["repair_requested", "repair_stage_changed"]
 
 
-@pytest.mark.parametrize("step", ["events.add", "repair_requests.delete_contacts_older_than"])
-def test_a_crash_while_saving_leaves_neither(database, connection, clinic, monkeypatch, step):
+@pytest.mark.parametrize(
+    ("drawer", "step"),
+    [(EventRepository, "add"), (RepairRequestRepository, "delete_contacts_older_than")],
+)
+def test_a_crash_while_saving_leaves_neither(database, connection, clinic, monkeypatch, drawer, step):
     """The server stops halfway, either while saving the event or right after it."""
-    drawer, method = step.split(".")
-
     def crash(*_):
         """Pulls the plug."""
         raise KeyboardInterrupt
 
-    monkeypatch.setattr(getattr(database, drawer), method, crash)
+    monkeypatch.setattr(drawer, step, crash)
     with pytest.raises(KeyboardInterrupt):
         submit_repair_request(database, request())
     assert rows(connection) == []
@@ -155,8 +158,8 @@ def test_a_crash_during_delivery_loses_nothing(database, connection, clinic):
 def test_two_deliveries_side_by_side_do_not_share_an_event(database, database_url, clinic):
     """The second one steps over what the first one has in its hands."""
     submit_repair_request(database, request())
-    with open_database(database_url) as other, database.transaction():
-        assert database.events.take_next() is not None
+    with open_database(database_url) as other, database.transaction() as unit:
+        assert unit.events.take_next() is not None
         assert deliver_waiting_events(other, [Listener("one")]) == DeliveryReport(0, 0, 0)
 
 

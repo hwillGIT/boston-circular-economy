@@ -75,22 +75,22 @@ def test_only_the_persistence_folder_contains_sql(path):
     assert not SQL.search((SOURCE / path).read_text())
 
 
-def events_added(tree, inside=False):
-    """Finds every `storage.events.add(...)`, and says whether it sits in a transaction."""
-    for node in ast.iter_child_nodes(tree):
-        if isinstance(node, ast.With):
-            opened = any(ast.unparse(item.context_expr).endswith(".transaction()") for item in node.items)
-            yield from events_added(node, inside or opened)
-            continue
-        if isinstance(node, ast.Call) and ast.unparse(node.func).endswith("events.add"):
-            yield inside
-        yield from events_added(node, inside)
-
-
-def test_an_event_is_always_saved_together_with_its_change():
-    """Outside a transaction the server could stop in between. The change would be there, and
-    nobody would ever hear about it.
+def test_only_a_transaction_can_save():
+    """`Database` hands out drawers for looking, and `Unit` hands out the same drawers for saving. A
+    drawer for looking that changes something would open a way around the transaction.
     """
-    found = [saved for path in FILES for saved in events_added(ast.parse((SOURCE / path).read_text()))]
-    assert found, "No events are saved anywhere, so this test checks nothing."
-    assert all(found)
+    tree = ast.parse((SOURCE / "persistence/database.py").read_text())
+    classes = {node.name: ast.unparse(node) for node in tree.body if isinstance(node, ast.ClassDef)}
+    drawers = re.findall(r"self\.\w+ = (\w+)\(", classes["Database"])
+    assert drawers and all(name.endswith("Reader") for name in drawers)
+    assert all(name.endswith("Repository") for name in re.findall(r"self\.\w+ = (\w+)\(", classes["Unit"]))
+
+    readers = {
+        node.name: ast.unparse(node)
+        for path in (SOURCE / "persistence").glob("*.py")
+        for node in ast.parse(path.read_text()).body
+        if isinstance(node, ast.ClassDef) and node.name.endswith("Reader")
+    }
+    assert set(drawers) == set(readers)
+    changing = re.compile(r"\b(INSERT INTO|UPDATE|DELETE FROM|LOCK TABLE)\b")
+    assert [name for name, code in readers.items() if changing.search(code)] == []

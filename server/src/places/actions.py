@@ -60,21 +60,21 @@ def load_places(
     goes wrong halfway, visitors never see half a list.
     """
     source_ids = _source_ids(locations, provenance)
-    with storage.transaction():
-        storage.places.lock()
-        listed = storage.places.listed_ids()
+    with storage.transaction() as unit:
+        unit.places.lock()
+        listed = unit.places.listed_ids()
         if not allow_fewer and len(locations) < len(listed) * SMALLEST_SHARE:
             raise NotLoaded(
                 f"The file has {len(locations)} places, and the site lists {len(listed)}. "
                 "Run the pipeline again, or pass --allow-fewer if the drop is real."
             )
-        known = storage.places.ids_by_source(SOURCE)
+        known = unit.places.ids_by_source(SOURCE)
         places = [
             location.model_copy(update={"id": known.get(source_id, location.id)})
             for location, source_id in zip(locations, source_ids, strict=True)
         ]
         ids = [place.id for place in places]
-        storage.places.replace_list(places, SOURCE, dict(zip(ids, source_ids, strict=True)))
+        unit.places.replace_list(places, SOURCE, dict(zip(ids, source_ids, strict=True)))
 
     added = len(set(ids) - set(known.values()))
     return LoadReport(

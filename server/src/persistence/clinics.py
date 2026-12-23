@@ -5,24 +5,14 @@ from repairs.models import Clinic
 from persistence.connection import Connection
 
 
-class ClinicRepository:
-    """The drawer where clinics are kept."""
+class ClinicReader:
+    """The drawer where clinics are kept, open for looking."""
 
     def __init__(self, connection: Connection) -> None:
         """Shares the connection with the other drawers, so several of them can save
         something together.
         """
         self._connection = connection
-
-    def save(self, clinic: Clinic, key_hash: str) -> None:
-        """Adds a clinic, or gives a known one a new name and key."""
-        self._connection.execute(
-            """
-            INSERT INTO clinics (location_id, name, key_hash) VALUES (%s, %s, %s)
-            ON CONFLICT (location_id) DO UPDATE SET name = EXCLUDED.name, key_hash = EXCLUDED.key_hash
-            """,
-            (clinic.location_id, clinic.name, key_hash),
-        )
 
     def list_all(self) -> list[Clinic]:
         """Gives every clinic, in name order."""
@@ -45,3 +35,17 @@ class ClinicRepository:
             f"SELECT location_id, name FROM clinics WHERE {column} = %s", (value,)
         ).fetchone()
         return Clinic(**row) if row else None
+
+
+class ClinicRepository(ClinicReader):
+    """The same drawer, open for saving. Only a transaction gives you one."""
+
+    def save(self, clinic: Clinic, key_hash: str) -> None:
+        """Adds a clinic, or gives a known one a new name and key."""
+        self._connection.execute(
+            """
+            INSERT INTO clinics (location_id, name, key_hash) VALUES (%s, %s, %s)
+            ON CONFLICT (location_id) DO UPDATE SET name = EXCLUDED.name, key_hash = EXCLUDED.key_hash
+            """,
+            (clinic.location_id, clinic.name, key_hash),
+        )

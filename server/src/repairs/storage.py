@@ -1,5 +1,8 @@
 """A shopping list: everything the repair actions need from a database. `persistence/`
 delivers it, and a test can get by with much less.
+
+The list has two halves. Reading works at any time. Saving only works with the unit that
+`storage.transaction()` gives, so nobody can forget to save things together.
 """
 
 from contextlib import AbstractContextManager
@@ -12,11 +15,8 @@ from repairs.models import Clinic, ClinicRepairRequest, LockedRequest, RepairReq
 from repairs.stages import ChangedBy, Stage
 
 
-class ClinicStore(Protocol):
-    """Where clinics are kept."""
-
-    def save(self, clinic: Clinic, key_hash: str) -> None:
-        """Adds a clinic, or gives a known one a new name and key."""
+class ClinicList(Protocol):
+    """The clinics, for reading."""
 
     def list_all(self) -> list[Clinic]:
         """Gives every clinic."""
@@ -28,8 +28,25 @@ class ClinicStore(Protocol):
         """Finds a clinic by the fingerprint of its key."""
 
 
-class RepairRequestStore(Protocol):
-    """Where repair requests are kept."""
+class ClinicStore(ClinicList, Protocol):
+    """The clinics, for reading and saving."""
+
+    def save(self, clinic: Clinic, key_hash: str) -> None:
+        """Adds a clinic, or gives a known one a new name and key."""
+
+
+class RepairRequestList(Protocol):
+    """The repair requests, for reading."""
+
+    def find(self, tracking_code: str) -> ClinicRepairRequest | None:
+        """Finds a request by its tracking code."""
+
+    def list_for_clinic(self, clinic_id: str) -> list[ClinicRepairRequest]:
+        """Gives the requests of one clinic."""
+
+
+class RepairRequestStore(RepairRequestList, Protocol):
+    """The repair requests, for reading and saving."""
 
     def add(self, request: RepairRequestInput, tracking_code: str, stage: Stage) -> int | None:
         """Saves a new request and gives its number, or nothing when this one was saved before."""
@@ -56,15 +73,9 @@ class RepairRequestStore(Protocol):
     def delete_contacts_older_than(self, days: int) -> None:
         """Deletes the contact details of every request older than this."""
 
-    def find(self, tracking_code: str) -> ClinicRepairRequest | None:
-        """Finds a request by its tracking code."""
 
-    def list_for_clinic(self, clinic_id: str) -> list[ClinicRepairRequest]:
-        """Gives the requests of one clinic."""
-
-
-class RepairStorage(Protocol):
-    """The part of the database that the repair actions may touch."""
+class RepairUnit(Protocol):
+    """Everything a repair action can save. It is saved together, or not at all."""
 
     @property
     def clinics(self) -> ClinicStore:
@@ -78,6 +89,20 @@ class RepairStorage(Protocol):
     def events(self) -> EventOutbox:
         """The tray for events, so others can hear what happened."""
 
-    def transaction(self) -> AbstractContextManager:
-        """Saves everything done inside the `with` block, or none of it."""
+
+class RepairStorage(Protocol):
+    """The part of the database that the repair actions may touch."""
+
+    @property
+    def clinics(self) -> ClinicList:
+        """The clinics, for reading."""
+
+    @property
+    def repair_requests(self) -> RepairRequestList:
+        """The repair requests, for reading."""
+
+    def transaction(self) -> AbstractContextManager[RepairUnit]:
+        """Opens a transaction. Everything saved with the unit it gives is saved together, or not
+        at all.
+        """
         ...

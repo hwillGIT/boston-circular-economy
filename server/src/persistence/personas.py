@@ -21,34 +21,12 @@ from persistence.connection import Connection
 ANSWERS = tuple(Persona.model_fields)
 
 
-class PersonaRepository:
-    """The drawer with personas, their visits, and what each visit chose and did."""
+class PersonaReader:
+    """The drawer with personas, their visits, and what each visit chose and did, open for counting."""
 
     def __init__(self, connection: Connection) -> None:
         """Shares the connection with the other drawers."""
         self._connection = connection
-
-    def save_visit(self, visit: PersonaVisitInput) -> None:
-        """Saves a visit as it stands so far.
-
-        The site sends the whole visit each time. Something that is already saved is
-        updated, and something that is missing this time is kept. A message that got lost on
-        the way does no harm.
-        """
-        with self._connection.transaction():
-            answered = visit.persona is not None and visit.persona != Persona()
-            self._connection.execute(
-                """
-                INSERT INTO persona_visits (id, persona_id, zipcode) VALUES (%s, %s, %s)
-                ON CONFLICT (id) DO UPDATE SET
-                    persona_id = COALESCE(EXCLUDED.persona_id, persona_visits.persona_id),
-                    zipcode = COALESCE(EXCLUDED.zipcode, persona_visits.zipcode)
-                """,
-                (visit.visit_id, self._find_or_add(visit.persona) if answered else None, visit.zipcode),
-            )
-            self._save_choices(visit.visit_id, visit.choices)
-            for engagement in visit.engagements:
-                self._save_engagement(visit.visit_id, engagement)
 
     def count_usage(self) -> UsageCounts:
         """Counts everything in one go: the total, each persona, and each ZIP code.
@@ -111,6 +89,31 @@ class PersonaRepository:
             """
         )
         return [QuestionUsage(**row) for row in rows]
+
+
+class PersonaRepository(PersonaReader):
+    """The same drawer, open for saving. Only a transaction gives you one."""
+
+    def save_visit(self, visit: PersonaVisitInput) -> None:
+        """Saves a visit as it stands so far.
+
+        The site sends the whole visit each time. Something that is already saved is
+        updated, and something that is missing this time is kept. A message that got lost on
+        the way does no harm.
+        """
+        answered = visit.persona is not None and visit.persona != Persona()
+        self._connection.execute(
+            """
+            INSERT INTO persona_visits (id, persona_id, zipcode) VALUES (%s, %s, %s)
+            ON CONFLICT (id) DO UPDATE SET
+                persona_id = COALESCE(EXCLUDED.persona_id, persona_visits.persona_id),
+                zipcode = COALESCE(EXCLUDED.zipcode, persona_visits.zipcode)
+            """,
+            (visit.visit_id, self._find_or_add(visit.persona) if answered else None, visit.zipcode),
+        )
+        self._save_choices(visit.visit_id, visit.choices)
+        for engagement in visit.engagements:
+            self._save_engagement(visit.visit_id, engagement)
 
     def _find_or_add(self, persona: Persona) -> int:
         """Gives the number of a persona, and adds the persona if it is new.
