@@ -26,7 +26,7 @@ guard_for() {
     server/*) echo '^  server/' ;;
     package.json) echo ' in package\.json$' ;;
     package-lock.json) echo ' in package-lock\.json$' ;;
-    dev.db) echo '^  dev\.db$' ;;
+    dev.db | 'dev.db*') echo '^  dev\.db$' ;;
   esac
 }
 
@@ -141,13 +141,52 @@ echo '{"workspaces":["client"],"scripts":{"server":"x"}}' >"$work/case/package.j
 stops 'a "server" script with no server workspace' "$workspace"
 
 # COPY . . sends the build context to the source stage.
-for pattern in 'prototype-data-backup-*' '**/.venv' '**/__pycache__'; do
+for pattern in 'prototype-data-backup-*' '**/.venv' '**/__pycache__' '**/.npmrc'; do
   if grep -qxF "$pattern" "$root/.dockerignore"; then
     ok ".dockerignore excludes $pattern"
   else
     bad ".dockerignore excludes $pattern"
   fi
 done
+
+# Lists each database name that the context keeps, at three depths. The last
+# matching line wins. A pattern also matches all files of a folder that it names.
+kept="$(python3 -I - "$root/.dockerignore" <<'PY'
+import sys
+from fnmatch import fnmatchcase
+
+lines = [line.strip() for line in open(sys.argv[1])]
+rules = [line for line in lines if line and not line.startswith("#")]
+
+
+def matches(pattern, parts):
+    if pattern.startswith("**/"):
+        return any(fnmatchcase(part, pattern[3:]) for part in parts)
+    wanted = pattern.split("/")
+    return len(parts) >= len(wanted) and all(map(fnmatchcase, parts, wanted))
+
+
+names = """dev.db dev.db-wal dev.db-shm dev.db-journal dev.db.bak dev.db.old
+dev.db~ dev.db_backup a.db a.db2 a.db3 a.db3-journal a.sqlite a.sqlite2
+a.sqlite3 a.sqlite3-shm a.sqlite_backup a.sqlite-journal a.sqlite.old
+a.sqlitedb a.duckdb a.duckdb.wal a.duckdb_backup a.bak""".split()
+for folder in ("", "server/", "server/src/db/"):
+    for name in names:
+        path = folder + name
+        keep = True
+        for rule in rules:
+            if matches(rule.lstrip("!"), path.split("/")):
+                keep = rule.startswith("!")
+        if keep:
+            print(path)
+PY
+)"
+if [ "$kept" = "$(printf 'dev.db\ndev.db-wal')" ]; then
+  ok "the build context keeps no database but dev.db and dev.db-wal"
+else
+  bad "the build context keeps no database but dev.db and dev.db-wal:"
+  sed 's/^/        /' <<<"$kept"
+fi
 
 # ./prototype start stops before it builds. The docker on PATH only records calls.
 mkdir -p "$work/bin"
