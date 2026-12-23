@@ -1,6 +1,8 @@
-"""Create the tables in the database named by DATABASE_URL. Safe to run again.
+"""Creates the tables in the database. Running it again is safe, since everything that is
+there already stays.
 
 From server/:
+
     uv run python scripts/set_up_database.py
 """
 

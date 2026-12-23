@@ -11,7 +11,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Ping */
+        /**
+         * Ping
+         * @description Answers "pong". This is the quickest way to see whether the server is awake.
+         */
         get: operations["ping_api_v1_ping_get"];
         put?: never;
         post?: never;
@@ -28,7 +31,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Search */
+        /**
+         * Search
+         * @description Gives every place the site knows. The website does the filtering, so it can react
+         *     right away when a visitor picks something else.
+         */
         get: operations["search_api_v1_search_get"];
         put?: never;
         post?: never;
@@ -47,7 +54,11 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Submit User Feedback */
+        /**
+         * Submit User Feedback
+         * @description Will take feedback one day. For now it checks the message and answers 501, "not
+         *     there yet".
+         */
         post: operations["submit_user_feedback_api_v1_feedback_post"];
         delete?: never;
         options?: never;
@@ -64,7 +75,7 @@ export interface paths {
         };
         /**
          * List Clinics
-         * @description Lists the places that receive repair requests through this site.
+         * @description Lists the places that take repair requests through this site.
          */
         get: operations["list_clinics_api_v1_clinics_get"];
         put?: never;
@@ -86,7 +97,10 @@ export interface paths {
         put?: never;
         /**
          * Submit Repair Request
-         * @description Sends a request to a clinic. Sending the same `submission_id` again returns the first request.
+         * @description Sends a request to a clinic.
+         *
+         *     When the connection drops, send it again with the same `submission_id`. The answer is
+         *     then the first request, and nothing is saved twice.
          */
         post: operations["submit_repair_request_api_v1_repair_requests_post"];
         delete?: never;
@@ -102,7 +116,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get Repair Request */
+        /**
+         * Get Repair Request
+         * @description Shows where a request is now, and everything that happened to it. It never shows a
+         *     name, an email address, or a phone number, because a tracking code can end up in the
+         *     wrong hands.
+         */
         get: operations["get_repair_request_api_v1_repair_requests__tracking_code__get"];
         put?: never;
         post?: never;
@@ -123,7 +142,8 @@ export interface paths {
         put?: never;
         /**
          * Cancel Repair Request
-         * @description Cancels a request for the resident. Answers 422 once the clinic has the item.
+         * @description Takes a request back. Once the clinic has the item, it answers 422 and the visitor
+         *     has to call.
          */
         post: operations["cancel_repair_request_api_v1_repair_requests__tracking_code__cancel_post"];
         delete?: never;
@@ -143,7 +163,8 @@ export interface paths {
         put?: never;
         /**
          * Report Visit Outcome
-         * @description Saves an anonymous answer to "Did it work out?". A visit gives one answer about each place.
+         * @description Saves an answer to "Did it work out?". Nobody has to say who they are. A second
+         *     answer about the same place in the same visit replaces the first.
          */
         post: operations["report_visit_outcome_api_v1_visit_outcomes_post"];
         delete?: never;
@@ -161,7 +182,7 @@ export interface paths {
         };
         /**
          * Get Impact
-         * @description Gives points, credits, and badges for the whole city and for each ZIP code.
+         * @description Gives the points, credits, and badges of the whole city and of each ZIP code.
          */
         get: operations["get_impact_api_v1_impact_get"];
         put?: never;
@@ -183,7 +204,8 @@ export interface paths {
         put?: never;
         /**
          * Save Persona Visit
-         * @description Saves a visit as it stands so far. Send it again whenever the visit changes.
+         * @description Saves a visit as it stands so far. The site sends it again whenever something
+         *     changes, and it still counts once.
          */
         post: operations["save_persona_visit_api_v1_persona_visits_post"];
         delete?: never;
@@ -201,7 +223,8 @@ export interface paths {
         };
         /**
          * Get Usage Totals
-         * @description Counts visits, searches, opened places, and contacts, and what visitors did at each question.
+         * @description Counts visits, searches, opened places, and contacts. It also shows at which
+         *     question people changed their mind or gave up.
          */
         get: operations["get_usage_totals_api_v1_persona_visits_totals_get"];
         put?: never;
@@ -219,7 +242,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Repair Requests */
+        /**
+         * List Repair Requests
+         * @description Lists the requests that were sent to this clinic, oldest first.
+         */
         get: operations["list_repair_requests_api_v1_clinic_repair_requests_get"];
         put?: never;
         post?: never;
@@ -240,7 +266,7 @@ export interface paths {
         put?: never;
         /**
          * Change Repair Request Stage
-         * @description Moves a request to one of its `next_stages`. Answers 422 for any other stage.
+         * @description Moves a request to one of its `next_stages`. Any other stage gets a 422 with the reason.
          */
         post: operations["change_repair_request_stage_api_v1_clinic_repair_requests__tracking_code__stage_post"];
         delete?: never;
@@ -255,10 +281,14 @@ export interface components {
     schemas: {
         /**
          * Activity
+         * @description Everything you can do at a place, seen through the eyes of a visitor.
          * @enum {string}
          */
         Activity: "repair_free" | "repair_paid" | "donation_drop" | "donation_pick" | "resale_buy" | "resale_sell" | "refill" | "borrowing" | "renting" | "lending";
-        /** Address */
+        /**
+         * Address
+         * @description Where a place is. Any part can be missing, because the sources are not complete.
+         */
         Address: {
             /** Street */
             street?: string | null;
@@ -269,7 +299,10 @@ export interface components {
             /** Postcode */
             postcode?: string | null;
         };
-        /** AreaImpact */
+        /**
+         * AreaImpact
+         * @description What people in one ZIP code have achieved together.
+         */
         AreaImpact: {
             /** Items Repaired */
             items_repaired: number;
@@ -289,7 +322,10 @@ export interface components {
             /** Zipcode */
             zipcode: string;
         };
-        /** AreaUsage */
+        /**
+         * AreaUsage
+         * @description How often things happened among visitors from one ZIP code.
+         */
         AreaUsage: {
             /** Visits */
             visits: number;
@@ -307,7 +343,10 @@ export interface components {
             /** Zipcode */
             zipcode: string;
         };
-        /** Availability */
+        /**
+         * Availability
+         * @description When a place is there.
+         */
         Availability: {
             /** Opening Hours */
             opening_hours?: string | null;
@@ -319,7 +358,8 @@ export interface components {
         };
         /**
          * Choice
-         * @description One answer as it was given. A visitor who changes their mind gives a second one.
+         * @description One answer, the moment it was given. Someone who changes their mind gives a second
+         *     one, and we keep both.
          */
         Choice: {
             /**
@@ -333,7 +373,10 @@ export interface components {
              */
             answer: string;
         };
-        /** Clinic */
+        /**
+         * Clinic
+         * @description A place that takes repair requests through this site.
+         */
         Clinic: {
             /** Location Id */
             location_id: string;
@@ -342,7 +385,8 @@ export interface components {
         };
         /**
          * ClinicRepairRequest
-         * @description What the clinic sees. The contact fields are empty once the request is finished.
+         * @description What the clinic sees: everything above, the details of the item, and how to reach
+         *     the visitor. The contact details disappear once the request is finished.
          */
         ClinicRepairRequest: {
             /** Tracking Code */
@@ -378,12 +422,22 @@ export interface components {
             email: string | null;
             /** Phone */
             phone: string | null;
-            /** Can Cancel */
+            /**
+             * Can Cancel
+             * @description Whether the visitor can still take it back. The page shows the button only then.
+             */
             readonly can_cancel: boolean;
-            /** Next Stages */
+            /**
+             * Next Stages
+             * @description The stages this request may go to next. The clinic's page makes a button for
+             *     each, and so never has to know the rules.
+             */
             readonly next_stages: components["schemas"]["Stage"][];
         };
-        /** Contact */
+        /**
+         * Contact
+         * @description How to reach a place.
+         */
         Contact: {
             /** Phone */
             phone?: string | null;
@@ -394,7 +448,10 @@ export interface components {
             /** Social */
             social?: string | null;
         };
-        /** Engagement */
+        /**
+         * Engagement
+         * @description Something a visitor did, and how often.
+         */
         Engagement: {
             /**
              * Kind
@@ -406,7 +463,10 @@ export interface components {
             /** Times */
             times: number;
         };
-        /** FeedbackInput */
+        /**
+         * FeedbackInput
+         * @description What a visitor can tell us.
+         */
         FeedbackInput: {
             /**
              * Reaction
@@ -425,7 +485,10 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
-        /** Impact */
+        /**
+         * Impact
+         * @description What people have achieved together.
+         */
         Impact: {
             /** Items Repaired */
             items_repaired: number;
@@ -443,7 +506,10 @@ export interface components {
             /** Badges */
             badges: string[];
         };
-        /** ImpactTotals */
+        /**
+         * ImpactTotals
+         * @description Everything the impact page shows.
+         */
         ImpactTotals: {
             total: components["schemas"]["Impact"];
             /**
@@ -459,15 +525,20 @@ export interface components {
         };
         /**
          * ItemCategory
+         * @description The groups of items a visitor can bring.
          * @enum {string}
          */
         ItemCategory: "shoes" | "electronics" | "clothing" | "books" | "furniture" | "tools";
         /**
          * Outcome
+         * @description How a visit can end.
          * @enum {string}
          */
         Outcome: "repaired" | "donated" | "unresolved";
-        /** OutcomeInput */
+        /**
+         * OutcomeInput
+         * @description The answer to "Did it work out?".
+         */
         OutcomeInput: {
             /**
              * Visit Id
@@ -487,7 +558,7 @@ export interface components {
         };
         /**
          * Persona
-         * @description One set of preferences and responses. Visitors who answer alike have the same persona.
+         * @description One set of answers. A question that was not answered stays empty.
          */
         Persona: {
             /** Goal */
@@ -510,7 +581,10 @@ export interface components {
             /** Willing Miles */
             willing_miles?: number | null;
         };
-        /** PersonaUsage */
+        /**
+         * PersonaUsage
+         * @description How often things happened among visitors with the same persona.
+         */
         PersonaUsage: {
             /** Visits */
             visits: number;
@@ -527,7 +601,10 @@ export interface components {
             outcomes_reported: number;
             persona: components["schemas"]["Persona"];
         };
-        /** PersonaVisitInput */
+        /**
+         * PersonaVisitInput
+         * @description One visit, from opening the site to closing the tab.
+         */
         PersonaVisitInput: {
             /**
              * Visit Id
@@ -553,7 +630,7 @@ export interface components {
         };
         /**
          * QuestionUsage
-         * @description What visitors did at one question.
+         * @description What happened at one question. This is where we see which question makes people leave.
          */
         QuestionUsage: {
             /**
@@ -577,7 +654,10 @@ export interface components {
              */
             left_after: number;
         };
-        /** RepairRequestInput */
+        /**
+         * RepairRequestInput
+         * @description What the form sends.
+         */
         RepairRequestInput: {
             /**
              * Submission Id
@@ -626,7 +706,8 @@ export interface components {
         };
         /**
          * RepairRequestStatus
-         * @description What anyone with the tracking code can see. It never holds a name, email, or phone number.
+         * @description What anyone with the tracking code can see. It never holds a name, an email address,
+         *     or a phone number.
          */
         RepairRequestStatus: {
             /** Tracking Code */
@@ -642,10 +723,17 @@ export interface components {
             appointment_at: string | null;
             /** History */
             history: components["schemas"]["StageChange"][];
-            /** Can Cancel */
+            /**
+             * Can Cancel
+             * @description Whether the visitor can still take it back. The page shows the button only then.
+             */
             readonly can_cancel: boolean;
         };
-        /** SearchResponse */
+        /**
+         * SearchResponse
+         * @description The answer to a search. The list sits inside an object, so we can add something next
+         *     to it later without breaking the website.
+         */
         SearchResponse: {
             /**
              * Results
@@ -653,7 +741,10 @@ export interface components {
              */
             results?: components["schemas"]["SearchResult"][];
         };
-        /** SearchResult */
+        /**
+         * SearchResult
+         * @description One place, the way the website receives it.
+         */
         SearchResult: {
             /**
              * Id
@@ -674,17 +765,24 @@ export interface components {
             /** Last Verified */
             last_verified?: string | null;
         };
-        /** Service */
+        /**
+         * Service
+         * @description One thing a place does for one kind of item, such as "paid repair of shoes".
+         */
         Service: {
             activity: components["schemas"]["Activity"];
             item_category: components["schemas"]["ItemCategory"];
         };
         /**
          * Stage
+         * @description Every stage a request can be in.
          * @enum {string}
          */
         Stage: "submitted" | "triaged" | "scheduled" | "in_repair" | "resolved_fixed" | "resolved_unfixable" | "abandoned";
-        /** StageChange */
+        /**
+         * StageChange
+         * @description One line in the history of a request.
+         */
         StageChange: {
             stage: components["schemas"]["Stage"];
             /** Note */
@@ -695,7 +793,10 @@ export interface components {
              */
             changed_at: string;
         };
-        /** StageChangeInput */
+        /**
+         * StageChangeInput
+         * @description What a clinic sends to move a request along.
+         */
         StageChangeInput: {
             stage: components["schemas"]["Stage"];
             /**
@@ -714,7 +815,10 @@ export interface components {
              */
             weight_lb?: number | null;
         };
-        /** Usage */
+        /**
+         * Usage
+         * @description How often things happened.
+         */
         Usage: {
             /** Visits */
             visits: number;
@@ -730,7 +834,10 @@ export interface components {
             /** Outcomes Reported */
             outcomes_reported: number;
         };
-        /** UsageTotals */
+        /**
+         * UsageTotals
+         * @description What may be shown to everyone.
+         */
         UsageTotals: {
             total: components["schemas"]["Usage"];
             /**

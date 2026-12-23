@@ -1,8 +1,10 @@
-"""Load the places that the ETL pipeline wrote to files into the database named by DATABASE_URL.
+"""Puts the places that the data jobs found into the database.
 
-Run it once to fill a new database, and again after each pipeline run to update the list.
+Run it once to fill a new database, and again after each run of the data jobs. If far fewer
+places come in than before, it stops and says so, because the source was probably busy.
 
 From server/:
+
     ETL_DATA_DIR=../etl/data uv run python scripts/load_places.py
 """
 

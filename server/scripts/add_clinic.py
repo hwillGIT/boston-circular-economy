@@ -1,8 +1,10 @@
-"""Let a place receive repair requests, and print the key its volunteers sign in with.
+"""Lets a place receive repair requests, and prints the key its volunteers use.
 
-The key is shown once. Run the command again to replace a lost key.
+The key is shown this one time, so write it down. If it gets lost, run the command again for
+a new one. The old key then stops working.
 
 From server/:
+
     uv run python scripts/add_clinic.py LOCATION_ID "Clinic name"
 """
 

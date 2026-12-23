@@ -1,4 +1,9 @@
-"""Decides which places the site lists, and lists them."""
+"""Decides which places the site lists, and lists them.
+
+Think of loading places as a librarian who replaces the catalog. New places are added, known
+ones are updated, and the ones that are gone leave the shelf. Each keeps its number, so old
+links still work.
+"""
 
 from dataclasses import dataclass
 
@@ -6,26 +11,35 @@ from contracts.domain import DataSource, Location, LocationProvenance
 
 from places.storage import PlaceList, PlaceStorage
 
-# The only source the site may store. Google's terms do not allow keeping its place details.
+# The only source we may keep. Google's terms do not allow storing details about its places.
 SOURCE = DataSource.OPENSTREETMAP
 
-# OpenStreetMap can answer with part of the data when it is busy. A file with this much less in it than
-# the site lists now is treated as a failed run, not as places that closed.
+# OpenStreetMap sometimes answers with half of the data when it is busy. If a file has less
+# than this share of the places we list now, something went wrong, and we do not believe
+# that all those places closed.
 SMALLEST_SHARE = 0.8
 
 
 class NoPlacesYet(Exception):
+    """Nobody has loaded any places yet."""
+
     pass
 
 
 class NotLoaded(Exception):
-    """The file was refused, and the database is unchanged."""
+    """The file was refused. The database is exactly as it was before."""
 
 
 @dataclass
 class LoadReport:
+    """What changed, for the person who started the load."""
+
+    # Places we did not know before.
     added: int
+    # Places we knew already.
     updated: int
+    # Places that are not in the file anymore. They stay in the database, hidden, because
+    # old repair requests point to them.
     no_longer_listed: int
 
 
@@ -36,10 +50,12 @@ def load_places(
     *,
     allow_fewer: bool = False,
 ) -> LoadReport:
-    """Makes the site list exactly these places. Used for the first load and for every later one.
+    """Makes the site list exactly these places. The first load and every later one use
+    this.
 
-    A place already in the database keeps its id, so links and clinic keys keep working. A place that
-    is missing from `locations` is no longer listed.
+    A place we know keeps its number, so links and clinic keys keep working. A place that is
+    missing from the file is no longer listed. Everything is saved together. If something
+    goes wrong halfway, visitors never see half a list.
     """
     source_ids = _source_ids(locations, provenance)
     with storage.transaction():
@@ -65,7 +81,7 @@ def load_places(
 
 
 def list_places(places: PlaceList) -> list[Location]:
-    """Gives every place the site lists. Raises NoPlacesYet before the first load."""
+    """Gives every place the site lists, or raises NoPlacesYet before the first load."""
     found = places.list_all()
     if not found:
         raise NoPlacesYet
@@ -73,7 +89,9 @@ def list_places(places: PlaceList) -> list[Location]:
 
 
 def _source_ids(locations: list[Location], provenance: list[LocationProvenance]) -> list[str]:
-    """Gives the OpenStreetMap id of each place, in order. Refuses places from any other source."""
+    """Finds the OpenStreetMap number of each place, in the same order. A place from any
+    other source stops the whole load, because we may not keep it.
+    """
     sources = {entry.location_id: entry.source_to_id for entry in provenance}
     for location in locations:
         if set(sources.get(location.id, {})) != {SOURCE}:

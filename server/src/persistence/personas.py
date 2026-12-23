@@ -1,3 +1,5 @@
+"""Saves visits in the database, and counts them."""
+
 from uuid import UUID
 
 from personas.models import (
@@ -14,16 +16,25 @@ from personas.models import (
 
 from persistence.connection import Connection
 
+# The columns of the `personas` table. They are the fields of `Persona`, so a new question
+# only has to be added there and in the table.
 ANSWERS = tuple(Persona.model_fields)
 
 
 class PersonaRepository:
-    """Saves personas, their visits, and what each visit chose and did."""
+    """The drawer with personas, their visits, and what each visit chose and did."""
 
     def __init__(self, connection: Connection) -> None:
+        """Shares the connection with the other drawers."""
         self._connection = connection
 
     def save_visit(self, visit: PersonaVisitInput) -> None:
+        """Saves a visit as it stands so far.
+
+        The site sends the whole visit each time. Something that is already saved is
+        updated, and something that is missing this time is kept. A message that got lost on
+        the way does no harm.
+        """
         with self._connection.transaction():
             answered = visit.persona is not None and visit.persona != Persona()
             self._connection.execute(
@@ -40,6 +51,11 @@ class PersonaRepository:
                 self._save_engagement(visit.visit_id, engagement)
 
     def count_usage(self) -> UsageCounts:
+        """Counts everything in one go: the total, each persona, and each ZIP code.
+
+        `GROUPING SETS` is what makes that possible. It adds the same visits up in three
+        ways, and each line that comes back says which of the three it belongs to.
+        """
         rows = self._connection.execute(
             """
             WITH visits AS (
@@ -75,6 +91,9 @@ class PersonaRepository:
         )
 
     def _count_questions(self) -> list[QuestionUsage]:
+        """Counts what happened at each question: how many answered it, how many changed
+        their mind, and for how many it was the last thing they did.
+        """
         rows = self._connection.execute(
             """
             WITH answers AS (
@@ -94,6 +113,11 @@ class PersonaRepository:
         return [QuestionUsage(**row) for row in rows]
 
     def _find_or_add(self, persona: Persona) -> int:
+        """Gives the number of a persona, and adds the persona if it is new.
+
+        The odd "update" sets the goal to what it was. Without it, PostgreSQL would give no
+        number back for a persona we already have.
+        """
         row = self._connection.execute(
             f"""
             INSERT INTO personas ({", ".join(ANSWERS)})
@@ -106,7 +130,7 @@ class PersonaRepository:
         return row["id"]
 
     def _save_choices(self, visit_id: UUID, choices: list[Choice]) -> None:
-        """Adds the choices that are not saved yet. A saved choice never changes."""
+        """Adds the answers that are not saved yet. An answer that is saved never changes."""
         with self._connection.cursor() as cursor:
             cursor.executemany(
                 """
@@ -120,7 +144,7 @@ class PersonaRepository:
             )
 
     def _save_engagement(self, visit_id: UUID, engagement: Engagement) -> None:
-        """Leaves out an engagement with a place that is not in the database."""
+        """Saves something a visitor did. If it was about a place we do not know, it is left out."""
         self._connection.execute(
             """
             INSERT INTO persona_engagements (visit_id, kind, place_id, times)

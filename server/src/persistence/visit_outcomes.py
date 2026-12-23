@@ -1,3 +1,5 @@
+"""Saves how visits went, and counts the answers."""
+
 from impact.models import AreaCount, Outcome, OutcomeInput
 from repairs.stages import Stage
 
@@ -5,10 +7,17 @@ from persistence.connection import Connection
 
 
 class VisitOutcomeRepository:
+    """The drawer with the answers to "Did it work out?"."""
+
     def __init__(self, connection: Connection) -> None:
+        """Shares the connection with the other drawers."""
         self._connection = connection
 
     def save(self, report: OutcomeInput) -> None:
+        """Saves an answer. A second one about the same place in the same visit replaces
+        the first. A visit or a place we do not know is left out, and the answer still
+        counts for its ZIP code.
+        """
         self._connection.execute(
             """
             INSERT INTO visit_outcomes (visit_id, place_id, zipcode, outcome, weight_lb)
@@ -22,6 +31,9 @@ class VisitOutcomeRepository:
         )
 
     def count_by_area(self) -> list[AreaCount]:
+        """Counts by ZIP code. Answers from visitors and repairs finished by clinics are
+        put on one pile first, so both count the same.
+        """
         rows = self._connection.execute(
             """
             WITH reports AS (

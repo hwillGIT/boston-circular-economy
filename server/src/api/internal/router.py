@@ -1,4 +1,6 @@
-"""Routes for clinics. Each call carries the clinic's own key and reaches that clinic's requests only."""
+"""The routes for clinics. Every call brings the clinic's own key, and the key opens that
+clinic's requests and no others.
+"""
 
 from typing import Annotated
 
@@ -11,6 +13,7 @@ from repairs import actions
 from repairs.models import Clinic, ClinicRepairRequest, StageChangeInput
 from repairs.stages import ChangedBy
 
+# Collects the routes in this file. `main.py` adds them to the server.
 router = APIRouter()
 
 
@@ -20,6 +23,11 @@ def get_clinic(
         HTTPAuthorizationCredentials | None, Depends(HTTPBearer(auto_error=False))
     ],
 ) -> Clinic:
+    """Finds out which clinic is calling, from its key.
+
+    A missing key and a wrong key get the same answer. Anyone who is guessing learns nothing
+    from it.
+    """
     clinic = actions.find_clinic_by_key(database, credentials.credentials) if credentials else None
     if clinic is None:
         raise HTTPException(
@@ -30,12 +38,15 @@ def get_clinic(
     return clinic
 
 
+# Write this as the type of a parameter, and only a clinic with a working key gets in.
 CurrentClinic = Annotated[Clinic, Depends(get_clinic)]
+# Tells readers of the documentation that a route can answer 401.
 WRONG_KEY = {status.HTTP_401_UNAUTHORIZED: {"description": "The clinic key is missing or wrong."}}
 
 
 @router.get("/repair-requests", responses={**NO_DATABASE, **WRONG_KEY})
 def list_repair_requests(clinic: CurrentClinic, database: CurrentDatabase) -> list[ClinicRepairRequest]:
+    """Lists the requests that were sent to this clinic, oldest first."""
     return actions.list_clinic_requests(database, clinic.location_id)
 
 
@@ -48,7 +59,7 @@ def list_repair_requests(clinic: CurrentClinic, database: CurrentDatabase) -> li
 def change_repair_request_stage(
     tracking_code: str, change: StageChangeInput, clinic: CurrentClinic, database: CurrentDatabase
 ) -> None:
-    """Moves a request to one of its `next_stages`. Answers 422 for any other stage."""
+    """Moves a request to one of its `next_stages`. Any other stage gets a 422 with the reason."""
     actions.change_repair_stage(
         database, tracking_code, change, ChangedBy.CLINIC, clinic_id=clinic.location_id
     )

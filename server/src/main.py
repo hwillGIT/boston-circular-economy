@@ -1,3 +1,7 @@
+"""This is where the server starts. Think of it as the front desk of a building: it knows
+which department answers which question, and sends every request to the right door.
+"""
+
 from api.internal.router import router as clinic_router
 from api.public.impact import router as impact_router
 from api.public.personas import router as persona_router
@@ -5,6 +9,7 @@ from api.public.repair_requests import router as repair_router
 from api.public.router import router as public_router
 from fastapi import FastAPI
 
+# The server itself, and the name it goes by in its own documentation at /docs.
 app = FastAPI(
     title="Boston Circular Economy API",
     description="API for interacting with server-side functionalities",

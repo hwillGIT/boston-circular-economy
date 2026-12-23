@@ -1,4 +1,6 @@
-"""Opens PostgreSQL. Nothing outside this folder imports the driver or contains SQL."""
+"""Opens the door to PostgreSQL. Nothing outside this folder talks to the database, and
+nothing outside this folder contains SQL.
+"""
 
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -6,16 +8,20 @@ from contextlib import contextmanager
 import psycopg
 from psycopg.rows import dict_row
 
-# Rows come back as dictionaries, and each `with connection.transaction()` block saves as one unit.
+# An open line to the database. Each row comes back as a dictionary, so the code can ask for
+# a column by name.
 Connection = psycopg.Connection[dict]
 
 
 class DatabaseUnavailable(Exception):
-    """No database is configured, or it cannot be reached."""
+    """There is no database, or it does not answer."""
 
 
 @contextmanager
 def connect(url: str | None) -> Iterator[Connection]:
+    """Opens a line for as long as the `with` block runs. It gives up after five seconds,
+    because a visitor will not wait any longer.
+    """
     if not url:
         raise DatabaseUnavailable
     try:

@@ -1,6 +1,8 @@
-"""The stages of a repair request and the changes allowed between them.
+"""The stages of a repair request, and which one may follow which.
 
-This file is the only definition of that order. To add a stage, add it to `Stage` and `NEXT_STAGES`.
+Think of a board game: a piece moves along the board, and from each square it can only reach
+certain others. This file is the board. It is the only place that knows the order. To add a
+stage, add it to `Stage` and to `NEXT_STAGES`.
 """
 
 from datetime import UTC, datetime
@@ -8,6 +10,8 @@ from enum import StrEnum
 
 
 class Stage(StrEnum):
+    """Every stage a request can be in."""
+
     SUBMITTED = "submitted"  # sent by the resident
     TRIAGED = "triaged"  # read and accepted by the clinic
     SCHEDULED = "scheduled"  # has a clinic appointment
@@ -18,10 +22,14 @@ class Stage(StrEnum):
 
 
 class ChangedBy(StrEnum):
+    """Who moved a request. The visitor may do less than the clinic."""
+
     RESIDENT = "resident"
     CLINIC = "clinic"
 
 
+# The board itself: from each stage, the stages it can go to. An empty line is the end of
+# the road.
 NEXT_STAGES: dict[Stage, tuple[Stage, ...]] = {
     Stage.SUBMITTED: (Stage.TRIAGED, Stage.ABANDONED),
     Stage.TRIAGED: (Stage.SCHEDULED, Stage.ABANDONED),
@@ -33,15 +41,17 @@ NEXT_STAGES: dict[Stage, tuple[Stage, ...]] = {
     Stage.ABANDONED: (),
 }
 
-# A resident can cancel until the clinic has the item. The clinic makes every other change.
+# In these stages a visitor can still take the request back. After that the clinic has the
+# item in its hands, and only the clinic can change something.
 CANCELLABLE = frozenset({Stage.SUBMITTED, Stage.TRIAGED, Stage.SCHEDULED})
 
 
 class StageChangeRefused(Exception):
-    """The request cannot make this change. The message says why, in words a visitor can read."""
+    """This request cannot make this change. The message says why, in words a visitor can read."""
 
 
 def is_finished(stage: Stage) -> bool:
+    """Says whether a request has reached the end. Nothing can follow."""
     return not NEXT_STAGES[stage]
 
 
@@ -53,7 +63,14 @@ def check_change(
     appointment_at: datetime | None = None,
     note: str | None = None,
 ) -> None:
-    """Raises StageChangeRefused unless the request may go from `current` to `target`."""
+    """Lets a change pass, or raises StageChangeRefused with the reason.
+
+    - A finished request stays as it is.
+    - A visitor can only cancel, and only before the clinic has the item.
+    - A stage can only be followed by one of its next stages.
+    - An appointment has to be in the future.
+    - A clinic that closes a request has to say why.
+    """
     if is_finished(current):
         raise StageChangeRefused("This request is finished and cannot change.")
     if changed_by is ChangedBy.RESIDENT and not (
@@ -74,4 +91,5 @@ def check_change(
 
 
 def _words(stage: Stage) -> str:
+    """Writes a stage the way people say it: "in repair" instead of "in_repair"."""
     return stage.value.replace("_", " ")

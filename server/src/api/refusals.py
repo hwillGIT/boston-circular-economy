@@ -1,4 +1,9 @@
-"""Turns a refusal from the business rules into the answer a caller gets. Routes add `@explains_refusals()`."""
+"""Translates "no" into something a visitor can read.
+
+The rules of the site live elsewhere and know nothing about web pages. When one of them
+refuses something, this file picks the right answer and the right sentence. A route joins in
+with `@explains_refusals()`.
+"""
 
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -11,6 +16,12 @@ from repairs.stages import StageChangeRefused
 
 @contextmanager
 def explains_refusals() -> Iterator[None]:
+    """Watches over a route, and turns a refusal into an answer.
+
+    - No places loaded yet: 503, because it will work later.
+    - An unknown clinic or tracking code: 404.
+    - A change that is not allowed: 422, with the reason in plain words.
+    """
     try:
         yield
     except NoPlacesYet:
