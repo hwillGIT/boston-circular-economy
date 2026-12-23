@@ -56,5 +56,7 @@ alike share it. A visit has a random id that the browser forgets when its tab cl
 comes back is a new visit. A visit keeps every answer in the order it was given, so a change of mind stays
 visible. Visits never point to a repair request, because a request has a name.
 
+[ARCHITECTURE.md](ARCHITECTURE.md) explains where new code goes, how to name it, and why.
+
 To run the server tests, point `TEST_DATABASE_URL` at any PostgreSQL database. Each test makes its own
 tables and drops them, so existing data is safe.
