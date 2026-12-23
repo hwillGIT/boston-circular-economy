@@ -22,8 +22,12 @@ RESET="Fix: run ./prototype reset-data. It backs up the data first."
 mkdir -p "$DATA_DIR" 2>/dev/null && [ -w "$DATA_DIR" ] ||
   stop "The data folder $DATA_DIR cannot be written." "$RESET"
 SEED_SHA="$(cat "$SEED.sha256")"
+if [ -f "$SEED.warning" ]; then cat "$SEED.warning"; fi
 
 if [ ! -f "$DB_PATH" ]; then
+  # SQLite would replay an old log into the new copy of the seed.
+  [ ! -s "$DB_PATH-wal" ] ||
+    stop "A write-ahead log is in the data folder without its database." "$RESET"
   # The copy takes its real name only when it is whole.
   part="$DB_PATH.partial"
   rm -f "$part"
@@ -52,8 +56,17 @@ const fail = (why) => {
   console.error(process.argv[2]);
   process.exit(1);
 };
+let Database;
 try {
-  const db = require('better-sqlite3')(process.argv[1], { readonly: true });
+  Database = require('better-sqlite3');
+  new Database(':memory:').close();
+} catch (error) {
+  console.error('The database library cannot start: ' + error.message);
+  console.error('Fix: build the image again with ./prototype start. Keep your data.');
+  process.exit(1);
+}
+try {
+  const db = new Database(process.argv[1], { readonly: true });
   if (db.pragma('quick_check', { simple: true }) !== 'ok') fail('The saved data is damaged.');
   const t = db.prepare(\"select name from sqlite_master where type='table' and name='locations'\").get();
   if (!t) fail('Saved data has the wrong layout: no locations table.');

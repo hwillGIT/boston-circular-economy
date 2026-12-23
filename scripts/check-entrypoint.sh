@@ -58,6 +58,19 @@ fi
 chmod 444 "$app/data/dev.db"
 stops "a read-only database stops and names the fix" "cannot be written"
 
+fresh old-log
+echo rows >"$app/data/dev.db-wal"
+stops "a log without its database stops and names the fix" "without its database"
+
+fresh warned
+echo "Warning: the seed holds 4 accounts and 1 sessions." >"$app/seed/dev.db.warning"
+run
+if [ "$status" -eq 0 ] && grep -q '^Warning: the seed holds 4 accounts' <<<"$output"; then
+  ok "each start repeats the account warning"
+else
+  bad "each start repeats the account warning (exit $status)"
+fi
+
 fresh no-seed
 rm -f "$app/seed/dev.db"
 stops "an image with no seed stops and names the fix" "holds no seed data"
