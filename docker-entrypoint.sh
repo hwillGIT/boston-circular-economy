@@ -3,6 +3,8 @@
 # A new seed prints a notice. It never replaces saved data.
 set -e
 DB_PATH="${SQLITE_PATH:-/app/data/dev.db}"
+# The guard below changes folder, so it takes the full path.
+case "$DB_PATH" in /*) ;; *) DB_PATH="$PWD/$DB_PATH" ;; esac
 SEED=/app/seed/dev.db
 SEED_SHA="$(cat /app/seed/dev.db.sha256)"
 mkdir -p "$(dirname "$DB_PATH")"
@@ -20,9 +22,10 @@ else
   fi
 fi
 # Data-layout guard: fail in plain words, never corrupt saved data.
-node -e "
+# Run from server/, so Node finds packages in server/node_modules too.
+(cd /app/server && node -e "
 const db = require('better-sqlite3')(process.argv[1], { readonly: true });
 const t = db.prepare(\"select name from sqlite_master where type='table' and name='locations'\").get();
 if (!t) { console.error('Saved data has the wrong layout: no locations table.'); console.error('Back it up, then run ./prototype reset-data.'); process.exit(1); }
-" "$DB_PATH" || exit 1
+" "$DB_PATH") || exit 1
 exec "$@"
