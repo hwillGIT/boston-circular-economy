@@ -29,7 +29,7 @@ export default function ErrorNotice({ error, onRetry }: ErrorNoticeProps) {
     <main className="not-found-page" role="alert" data-error-code={error.code}>
       <h1>Something went wrong</h1>
       <p>{error.message}</p>
-      {error.requestId && <p>If you write to us about this, mention number {error.requestId}.</p>}
+      {error.requestId && <p>If you write to us about this, mention reference code {error.requestId}.</p>}
       <div className="decision-actions">
         {error.nextStep !== 'fix' && (
           <button

@@ -170,7 +170,7 @@ export default function ExploreSidebar({
             <p className="sidebar-empty-text">Could not load locations</p>
             <p className="sidebar-empty-sub">{error}</p>
             {errorRequestId && (
-              <p className="sidebar-empty-sub">Reference: {errorRequestId}</p>
+              <p className="sidebar-empty-sub">Reference code: {errorRequestId}</p>
             )}
             {onRetry && (
               <button

@@ -15,6 +15,7 @@ import {
   refusalReason,
   type RepairRequestStatus,
 } from '../../lib/api';
+import { withReference } from '../../lib/errors/errorCatalog';
 import { formatCode, formatWhen, STAGE_TEXT } from '../../repairs/stageText';
 import '../../repairs/repairs.css';
 
@@ -32,6 +33,8 @@ function TrackPage() {
   const [attempt, setAttempt] = useState(0);
   const [confirming, setConfirming] = useState(false);
   const [problem, setProblem] = useState('');
+  // Why the request did not load. It may carry a reference code.
+  const [failure, setFailure] = useState<unknown>();
 
   /** Gets the request from the server. */
   useEffect(() => {
@@ -41,7 +44,9 @@ function TrackPage() {
         if (!left) setRequest(found);
       },
       (error: unknown) => {
-        if (!left) setRequest(error instanceof ApiError && error.status === 404 ? 'unknown' : 'failed');
+        if (left) return;
+        setFailure(error);
+        setRequest(error instanceof ApiError && error.status === 404 ? 'unknown' : 'failed');
       },
     );
     return () => {
@@ -58,7 +63,9 @@ function TrackPage() {
     try {
       setRequest(await cancelRepairRequest(code));
     } catch (error) {
-      setProblem(refusalReason(error) ?? 'Your request was not cancelled. Try again.');
+      setProblem(
+        refusalReason(error) ?? withReference('Your request was not cancelled. Try again.', error),
+      );
     }
     setConfirming(false);
   };
@@ -101,7 +108,7 @@ function TrackPage() {
             setAttempt((count) => count + 1);
           }}
         >
-          <p>Your request is safe. We could not reach it just now.</p>
+          <p>{withReference('Your request is safe. We could not reach it just now.', failure)}</p>
         </DecisionEmptyState>
       </DecisionLayout>
     );

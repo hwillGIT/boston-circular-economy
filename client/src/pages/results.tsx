@@ -38,6 +38,7 @@ import ResultsSheet from '../components/ResultsSheet';
 import ViewSwitch, { type ResultsView } from '../components/ViewSwitch';
 import { COST_GROUP_WORDS, MARKER_COLORS, MARKER_LABELS } from '../lib/types';
 import { getLocations, isServiceMissing, NO_PROVIDER_LIST } from '../lib/api';
+import { withReference } from '../lib/errors/errorCatalog';
 import { personaFromJourney } from '../personas/persona';
 import { recordSearch } from '../personas/visit';
 
@@ -227,7 +228,7 @@ function ResultsPage() {
           setError(
             isServiceMissing(err)
               ? NO_PROVIDER_LIST
-              : 'We could not load preview listings right now.',
+              : withReference('We could not load preview listings right now.', err),
           );
         }
       } finally {

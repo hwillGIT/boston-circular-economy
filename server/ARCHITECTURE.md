@@ -63,6 +63,10 @@ A business folder uses the same file names as the others:
     happened.
 14. **A listener may get the same event twice.** This happens when the power fails right after an email
     went out. Use `event.id` to notice it where that matters.
+15. **Something nobody expected is told twice.** `api/failures.py` stands around the whole server, so a
+    route needs no code for it. The visitor reads a calm sentence with a reference code. The log gets the
+    same code and the whole cause. Never put the cause in the answer. The log can repeat what the database
+    said, so only people who look after the site may read it.
 
 ## Names
 
@@ -115,6 +119,7 @@ arrives, not before.
 
 | Idea | Add it when |
 | --- | --- |
+| Collecting errors from visitors' browsers | The team has a place to read them. Pass it to `GlobalErrorInterceptor` in `client/src/main.tsx`. Today they stay in the console of that browser |
 | Emails or texts to visitors | The City has chosen a service for it. Add a listener. A finished repair deletes the contact details at once, so "your item is ready" needs them kept until that message is out |
 | Interchangeable ways to deliver a request | Requests reach places in a second way, such as email |
 | Separate tables for reading | A page is slow, and an index does not fix it |

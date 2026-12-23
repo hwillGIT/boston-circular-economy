@@ -31,6 +31,7 @@ import MapLegend from '../components/MapLegend';
 import ViewSwitch, { type ResultsView } from '../components/ViewSwitch';
 import { COST_GROUP_WORDS, MARKER_COLORS, MARKER_LABELS } from '../lib/types';
 import { ApiError, getLocations, isServiceMissing, NO_PROVIDER_LIST } from '../lib/api';
+import { withReference } from '../lib/errors/errorCatalog';
 import { getJourneyState } from '../decision/journeyState';
 import { personaFromSearch } from '../personas/persona';
 import { recordSearch } from '../personas/visit';
@@ -135,7 +136,7 @@ function SearchPage() {
         } else if (isServiceMissing(err)) {
           setError(NO_PROVIDER_LIST);
         } else {
-          setError('We could not load listings right now.');
+          setError(withReference('We could not load listings right now.', err));
         }
       })
       .finally(() => {

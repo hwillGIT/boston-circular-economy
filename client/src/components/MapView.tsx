@@ -304,7 +304,7 @@ export default function MapView({
         <div className="map-view-error" role="alert">
           <p className="map-view-error-title">{PROVIDERS_FAILURE_TITLE}</p>
           <p>{onRetryProviders ? PROVIDERS_FAILURE_BODY : providersError}</p>
-          {providersRequestId && <p>Reference: {providersRequestId}</p>}
+          {providersRequestId && <p>Reference code: {providersRequestId}</p>}
           {onRetryProviders && (
             <button type="button" className="map-view-retry" onClick={onRetryProviders}>
               Try again

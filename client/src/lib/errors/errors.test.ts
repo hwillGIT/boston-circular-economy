@@ -7,7 +7,7 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../api/client';
-import { ERROR_CATALOG, mapBrowserErrorToCatalog } from './errorCatalog';
+import { ERROR_CATALOG, mapBrowserErrorToCatalog, withReference } from './errorCatalog';
 import { GlobalErrorInterceptor } from './GlobalErrorInterceptor';
 
 /** Makes the error that a failed answer turns into. */
@@ -54,6 +54,12 @@ describe('the phrase book', () => {
     const mapped = mapBrowserErrorToCatalog(answer(500));
     expect(mapped.requestId).toBe('req-7');
     expect(mapped.message).not.toMatch(/API|500|secret/);
+  });
+
+  it('adds the reference code to the words of a page, when there is one', () => {
+    expect(withReference('It did not load.', answer(500))).toBe('It did not load. Reference code: req-7.');
+    // The request never reached the server, so nothing about it is in the log.
+    expect(withReference('It did not load.', new TypeError('Failed to fetch'))).toBe('It did not load.');
   });
 
   it('gives every entry a code of its own', () => {

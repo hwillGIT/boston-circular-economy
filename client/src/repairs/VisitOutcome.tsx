@@ -10,6 +10,7 @@
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { reportVisitOutcome, type VisitOutcome as Outcome } from '../lib/api';
+import { withReference } from '../lib/errors/errorCatalog';
 import { currentVisitId } from '../personas/visit';
 import './repairs.css';
 
@@ -69,8 +70,8 @@ export function VisitOutcome({ placeId, zipcode: knownZip = '', onAnswered }: Vi
       });
       setStatus('sent');
       onAnswered();
-    } catch {
-      setProblem('Your answer was not saved. Try again.');
+    } catch (error) {
+      setProblem(withReference('Your answer was not saved. Try again.', error));
       setStatus('asking');
     }
   };

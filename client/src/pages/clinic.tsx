@@ -19,6 +19,7 @@ import {
   type ClinicRepairRequest,
   type RepairStage,
 } from '../lib/api';
+import { withReference } from '../lib/errors/errorCatalog';
 import { formatCode, formatWhen, STAGE_TEXT } from '../repairs/stageText';
 import '../repairs/repairs.css';
 
@@ -54,6 +55,8 @@ function ClinicPage() {
   const [wrongKey, setWrongKey] = useState(false);
   const [requests, setRequests] = useState<ClinicRepairRequest[] | 'loading' | 'failed'>('loading');
   const [reads, setReads] = useState(0);
+  // Why the requests did not load. It may carry a reference code.
+  const [failure, setFailure] = useState<unknown>();
 
   /**
    * Forgets the key and goes back to the box. When the server turned the key down, the page
@@ -82,7 +85,10 @@ function ClinicPage() {
       (error: unknown) => {
         if (left) return;
         if (error instanceof ApiError && error.status === 401) signOut(true);
-        else setRequests('failed');
+        else {
+          setFailure(error);
+          setRequests('failed');
+        }
       },
     );
     return () => {
@@ -119,7 +125,7 @@ function ClinicPage() {
           </div>
         ) : (
           <DecisionEmptyState title="The requests did not load" actionLabel="Try again" onAction={readAgain}>
-            <p>Check your connection.</p>
+            <p>{withReference('Check your connection.', failure)}</p>
           </DecisionEmptyState>
         )}
       </DecisionLayout>
@@ -318,7 +324,9 @@ function StageForm({ request, target, clinicKey, onDone, onCancel }: StageFormPr
       });
       onDone();
     } catch (error) {
-      setProblem(refusalReason(error) ?? 'The change was not saved. Try again.');
+      setProblem(
+        refusalReason(error) ?? withReference('The change was not saved. Try again.', error),
+      );
       setSaving(false);
     }
   };

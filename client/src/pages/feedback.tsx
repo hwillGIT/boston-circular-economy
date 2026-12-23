@@ -12,6 +12,7 @@ import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { StickyActionBar } from '../decision';
 import { ApiError, getLocation, isServiceMissing, submitFeedback, type FeedbackKind } from '../lib/api';
+import { withReference } from '../lib/errors/errorCatalog';
 import './Feedback.css';
 
 /** Puts this page at `/feedback` and reads its address. */
@@ -201,7 +202,7 @@ function FeedbackPage() {
       if (text !== '' && !text.startsWith('API ')) setSubmitError(text);
       else if (refused)
         setSubmitError('This server does not accept feedback reports yet. Your text stays in the form.');
-      else setSubmitError('We could not send your feedback. Try again.');
+      else setSubmitError(withReference('We could not send your feedback. Try again.', err));
     } finally {
       setSending(false);
     }
