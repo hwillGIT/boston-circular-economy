@@ -1,3 +1,10 @@
+"""Keeps everything in plain JSON files in one folder. You can open them in any editor,
+which helps when something looks odd.
+
+- `snapshots/`: what each source told us.
+- `output/`: the finished places.
+"""
+
 import json
 from collections.abc import Sequence
 from pathlib import Path
@@ -12,13 +19,18 @@ from contracts.domain import (
 
 from data_store.base import BaseDataStore
 
+# The name of the list of places inside a file.
 loc_key = "locations"
+# The name of the list of services inside a file.
 service_claims_key = "service_claims"
 
 
 class LocalDataStore(BaseDataStore):
 
+    """A storage room made of files."""
+
     def __init__(self, data_dir: Path) -> None:
+        """Remembers which folder to use. The folders inside it are made when something is saved."""
         self.data_dir = data_dir
         self.snapshots_dir = data_dir / "snapshots"
         self.output_dir = data_dir / "output"
@@ -28,6 +40,9 @@ class LocalDataStore(BaseDataStore):
         source: DataSource,
         normalized_locations: list[NormalizedLocation],
     ) -> None:
+        """Adds these places to what we already had from this source. A place with the same
+        number is replaced by the newer record.
+        """
         file_path = self._get_snapshot_path(source)
         existing_locations = (
             self._read_locations(file_path, NormalizedLocation) if file_path.exists() else []
@@ -42,6 +57,7 @@ class LocalDataStore(BaseDataStore):
         self,
         source: DataSource,
     ) -> list[NormalizedLocation]:
+        """Gets everything this source told us."""
         file_path = self._get_snapshot_path(source)
         return self._read_locations(file_path, NormalizedLocation)
 
@@ -49,12 +65,13 @@ class LocalDataStore(BaseDataStore):
         self,
         service_claims: list[ServiceClaim],
     ) -> None:
+        """Adds these services to what we already had. The same one twice is kept once."""
         file_path = self._get_service_claims_path()
         existing_claims = (
             self.read_service_claims() if file_path.exists() else []
         )
-        # A claim has no fields beyond its identity, so writing an existing
-        # claim again keeps one copy instead of adding a duplicate.
+        # A line has nothing in it but who offers what. Writing the same one again changes
+        # nothing.
         merged_claims = {
             (
                 claim.data_source,
@@ -74,6 +91,7 @@ class LocalDataStore(BaseDataStore):
             file.write(json.dumps(payload, indent=2))
 
     def read_service_claims(self) -> list[ServiceClaim]:
+        """Gets everything we know about who offers what."""
         file_path = self._get_service_claims_path()
         if not file_path.exists():
             raise FileNotFoundError(file_path)
@@ -87,10 +105,14 @@ class LocalDataStore(BaseDataStore):
         ]
 
     def read_output_locations(self) -> list[Location]:
+        """Gets the finished places."""
         file_path = self.output_dir / "locations.json"
         return self._read_locations(file_path, Location)
 
     def read_location_provenance(self) -> list[LocationProvenance]:
+        """Gets which records each place was made from. Before the first run there is no
+        such file, and the list is empty.
+        """
         file_path = self.output_dir / "location_provenance.json"
         if not file_path.exists():
             return []
@@ -99,6 +121,9 @@ class LocalDataStore(BaseDataStore):
     def _read_locations[T: Location | NormalizedLocation | LocationProvenance](
         self, file_path: Path, model: type[T]
     ) -> list[T]:
+        """Reads a file and turns every entry back into an object. An entry with the wrong
+        shape stops the reading, before it can do harm further on.
+        """
         if not file_path.exists():
             raise FileNotFoundError(file_path)
 
@@ -114,6 +139,7 @@ class LocalDataStore(BaseDataStore):
         self,
         output_locations: list[Location],
     ) -> None:
+        """Saves the finished places, in place of the old ones."""
         file_path = self.output_dir / "locations.json"
         self._write_locations(file_path, output_locations)
 
@@ -121,6 +147,7 @@ class LocalDataStore(BaseDataStore):
             self,
             output_location_provenance: list[LocationProvenance],
     ) -> None:
+        """Saves which records each place was made from, in place of the old list."""
         file_path = self.output_dir / "location_provenance.json"
         self._write_locations(file_path, output_location_provenance)
 
@@ -129,6 +156,7 @@ class LocalDataStore(BaseDataStore):
         file_path: Path,
         locations: Sequence[Location | NormalizedLocation | LocationProvenance],
     ) -> None:
+        """Writes a list to a file, and makes the folder first if it is not there."""
         locations_serialized = [location.model_dump(mode="json") for location in locations]
         payload = { loc_key: locations_serialized }
 
@@ -137,7 +165,9 @@ class LocalDataStore(BaseDataStore):
             file.write(json.dumps(payload, indent=2))
 
     def _get_snapshot_path(self, source: DataSource) -> Path:
+        """Where the file of a source is."""
         return self.snapshots_dir / f"{source.value}_snapshot.json"
 
     def _get_service_claims_path(self) -> Path:
+        """Where the file with the services is."""
         return self.snapshots_dir / "service_claims.json"

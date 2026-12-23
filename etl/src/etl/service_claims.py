@@ -1,3 +1,5 @@
+"""Writes down what places offer, based on the question we asked."""
+
 from contracts.domain import NormalizedLocation, Service, ServiceClaim
 
 
@@ -5,11 +7,10 @@ def build_service_claims(
     locations: list[NormalizedLocation],
     services: list[Service],
 ) -> list[ServiceClaim]:
-    """
-    Claim that every location returned by a query offers every service of that query.
+    """Says that every place in an answer offers every service that goes with the question.
 
-    The query, not the location record, says what a place offers. A search for
-    tailors, for example, returns places that repair clothing.
+    A record often does not say what a place does. The question does: whoever turns up in a
+    search for tailors repairs clothes.
     """
     return [
         ServiceClaim(

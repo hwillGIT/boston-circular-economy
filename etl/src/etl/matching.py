@@ -1,4 +1,9 @@
-"""Location matching and normalization for deduplication across data sources."""
+"""Finds out whether two records are about the same place.
+
+It works a bit like recognizing someone at a party. The same phone number settles it right
+away. The same address is almost as good. With only a similar name, they had better be
+standing close together.
+"""
 
 import math
 from enum import Enum
@@ -9,14 +14,18 @@ from contracts.domain import NormalizedLocation
 from rapidfuzz import fuzz
 from scourgify.normalize import normalize_addr_str
 
-# Tuning constants
+# Two records that are farther apart than this many meters are never the same place.
 MAX_MATCH_DISTANCE_M = 150  # meters
+# How alike two names have to be, from 0 to 100. The words may come in another order.
 NAME_SIMILARITY_THRESHOLD = 90  # token_set_ratio, 0-100
+# How alike two streets have to be, from 0 to 100.
 STREET_SIMILARITY_THRESHOLD = 90  # token_set_ratio, 0-100
 
 
 class MatchTier(Enum):
-    """Match tiers in priority order. First tier that fires wins."""
+    """How we recognized a place, from the surest sign to the weakest. The first sign that
+    fits decides.
+    """
 
     PHONE = 1
     ADDRESS = 2
@@ -24,7 +33,9 @@ class MatchTier(Enum):
 
 
 def haversine_m(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
-    """Compute great-circle distance in meters between two lat/lon points."""
+    """Measures the distance in meters between two spots, in a straight line across the
+    curved Earth.
+    """
     R = 6371000  # Earth radius in meters
     phi1 = math.radians(lat1)
     phi2 = math.radians(lat2)
@@ -41,18 +52,11 @@ def haversine_m(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
 
 
 def normalize_phones(raw_phone: str | None) -> set[str]:
-    """
-    Parse and normalize phone numbers to E.164 format.
+    """Rewrites phone numbers in one standard form, such as +16176283618, so that they can
+    be compared.
 
-    Handles semicolon-separated multi-value OSM tags, extensions, vanity numbers,
-    and malformed formatting. Returns a set of valid E.164 strings.
-
-    Args:
-        raw_phone: Raw phone string, possibly semicolon-separated, or None.
-
-    Returns:
-        Set of normalized E.164 phone numbers (e.g. {"+16176283618"}).
-        Empty set if input is None or contains no valid numbers.
+    One field can hold several numbers with a semicolon in between. Anything that is not a
+    real phone number is left out.
     """
     if not raw_phone:
         return set()
@@ -69,72 +73,44 @@ def normalize_phones(raw_phone: str | None) -> set[str]:
                 )
                 valid.add(e164)
         except phonenumbers.NumberParseException:
-            # Unparseable or invalid, skip it
+            # This is not a phone number, so go on with the next one.
             pass
 
     return valid
 
 
 def normalize_street(raw_street: str | None) -> tuple[str, str | None] | None:
-    """
-    Normalize a street line to canonical USPS form, separating unit designators.
+    """Rewrites a street in the short form of the US Postal Service, and takes the unit off
+    the end. "119 Braintree Street Ste 405" becomes "119 BRAINTREE ST" and "405".
 
-    Handles suffix abbreviations (Street -> ST, Avenue -> AVE), directionals
-    (North -> N), and unit designators (Ste 405 -> STE 405 in address_line_2).
-    Returns uppercase canonical form.
-
-    Unit handling rationale:
-    - Units are extracted to prevent false positives (merging different suites
-      in the same building)
-    - If both records have units and they differ, the ADDRESS tier rejects the match
-    - If one or both records lack unit info, the match is accepted (can't rule it out)
-    - This prevents the dangerous case (merging Ste 405 with Ste 200) while
-      accepting the uncertain case (Ste 405 with no unit info)
-
-    Args:
-        raw_street: Raw street line, e.g. "230 Elm Street" or "119 Braintree St Ste 405".
-
-    Returns:
-        Tuple of (street_line, unit_id) where street_line is the normalized street
-        (e.g. "230 ELM ST") and unit_id is the extracted unit identifier if present
-        (e.g. "15" or "405" or "15A"), or None if no unit.
-        Returns None if input is None or normalization fails.
+    The unit is kept apart because it matters. Two shops in one building have the same
+    street and different units, and should not become one. A street nobody can make sense of
+    gives nothing.
     """
     if not raw_street:
         return None
 
     try:
         normalized = normalize_addr_str(raw_street)
-        # normalize_addr_str returns an OrderedDict with address_line_1, address_line_2, etc.
+        # The first line is the street, and the second one is the unit.
         line1 = normalized.get("address_line_1")
         if not line1:
             return None
         line2 = normalized.get("address_line_2")
 
-        # Extract unit identifier from line2 if present
+        # Keep only the number of the unit.
         unit_id = extract_unit_identifier(line2) if line2 else None
 
         return (line1, unit_id)
     except Exception:
-        # Unparseable address, return None
+        # Nobody can make sense of this address.
         return None
 
 
 def extract_unit_identifier(unit_str: str) -> str:
-    """
-    Extract unit identifier (number/letter), ignoring type keywords.
-
-    Normalizes unit designators so that "APT 15", "UNIT 15", and "#15" all
-    compare as equivalent. Preserves letter suffixes like "15A".
-
-    Args:
-        unit_str: Unit designator string like "APT 15" or "STE 405".
-
-    Returns:
-        Just the identifier portion, e.g. "15" or "405" or "15A".
-    """
+    """Keeps only the number or letter of a unit, so "APT 15", "UNIT 15", and "#15" are all "15"."""
     cleaned = unit_str.upper()
-    # Remove common unit type keywords
+    # Take off the word in front, such as "Suite".
     for keyword in [
         "APT",
         "APARTMENT",
@@ -150,52 +126,36 @@ def extract_unit_identifier(unit_str: str) -> str:
         "#",
     ]:
         cleaned = cleaned.replace(keyword, "")
-    # Return normalized whitespace
+    # Tidy up the spaces that are left.
     return " ".join(cleaned.split())
 
 
 def names_are_similar(name1: str, name2: str) -> bool:
+    """Says whether two names could belong to the same business.
+
+    Endings such as "Inc" and "LLC" do not count, and neither do extra words. "Goodwill" and
+    "Goodwill Store & Donation Center" are alike. An empty name is like nothing at all.
     """
-    Check if two business names are similar enough to be the same location.
-
-    Strips legal suffixes (Inc, LLC, etc.) and compares using token_set_ratio,
-    which handles extra words like "Store & Donation Center" and reordering.
-
-    Args:
-        name1: First business name.
-        name2: Second business name.
-
-    Returns:
-        True if token_set_ratio >= NAME_SIMILARITY_THRESHOLD.
-    """
-    # Guard: reject blank names to prevent false matches
+    # An empty name says nothing.
     if not name1 or not name1.strip() or not name2 or not name2.strip():
         return False
 
-    # Strip legal suffixes
+    # Take off "Inc", "LLC", and the like.
     clean1 = basename(name1)
     clean2 = basename(name2)
 
-    # Compare with token_set_ratio (handles subsets and reordering)
+    # Compare word by word, in any order.
     score = fuzz.token_set_ratio(clean1.lower(), clean2.lower())
 
     return score >= NAME_SIMILARITY_THRESHOLD
 
 
 def _are_street_suffixes_compatible(tokens1: list[str], tokens2: list[str]) -> bool:
-    """
-    Check if street suffixes are compatible between two addresses.
+    """Checks the last word of two streets. Commonwealth Avenue and Commonwealth Street
+    sound alike, and are not the same place.
 
-    Prevents false matches like "1000 COMMONWEALTH AVE" with "1000 COMMONWEALTH ST".
-    Handles directionals (N, S, E, W) which can appear in different positions.
-
-    Args:
-        tokens1: Tokens from first normalized street address.
-        tokens2: Tokens from second normalized street address.
-
-    Returns:
-        True if suffixes are compatible (match can proceed).
-        False if suffixes conflict (match should be rejected).
+    Directions are allowed to move around. "100 N Main St" and "100 Main St N" are the same
+    street.
     """
     if not tokens1 or not tokens2:
         return True
@@ -205,57 +165,50 @@ def _are_street_suffixes_compatible(tokens1: list[str], tokens2: list[str]) -> b
     suffix1 = tokens1[-1]
     suffix2 = tokens2[-1]
 
-    # If last tokens match, suffixes are compatible
+    # The last words are the same.
     if suffix1 == suffix2:
         return True
 
-    # Last tokens differ - need to determine if they're incompatible
+    # They differ. Now find out whether that matters.
 
-    # Case 1: Both are directionals but different (N ≠ S)
+    # Two directions that are not the same, such as north and south.
     if suffix1 in DIRECTIONALS and suffix2 in DIRECTIONALS:
         return False  # Different directionals = different streets
 
-    # Case 2: One is directional, other is not
-    # (handles "100 N MAIN ST" vs "100 MAIN ST N")
+    # Only one of them ends in a direction, as in "100 N MAIN ST" and "100 MAIN ST N".
     if suffix1 in DIRECTIONALS or suffix2 in DIRECTIONALS:
-        # Check if both addresses have the same set of tokens
+        # The same words in another order are the same street.
         if set(tokens1) != set(tokens2):
             return False  # Different token sets = different streets
         return True  # Same tokens, different positions - allow match
 
-    # Case 3: Both are street types (ST, AVE, RD, etc.) and they differ
+    # Two kinds of streets, such as an avenue and a road.
     return False  # Different street types = different streets
 
 
 def evaluate_pair(
     loc1: NormalizedLocation, loc2: NormalizedLocation
 ) -> MatchTier | None:
+    """Compares two records that are close together, and says how we recognized them, or
+    that we did not.
+
+    1. The same phone number.
+    2. The same house number on the same street. If both name a unit, it has to be the same
+       one.
+    3. A similar name.
+
+    Two addresses that clearly differ end the search. A similar name can then not bring them
+    back together, because a chain often has two shops near each other.
     """
-    Evaluate a candidate pair and return the first matching tier or None.
-
-    Assumes the pair is already within MAX_MATCH_DISTANCE_M (caller's responsibility).
-
-    Cascade order:
-    1. PHONE: Same phone number (E.164 sets intersect)
-    2. ADDRESS: Same house number and similar street name
-    3. NAME: Similar business names
-
-    Args:
-        loc1: First location.
-        loc2: Second location.
-
-    Returns:
-        The first MatchTier that fires, or None if no tier matches.
-    """
-    # PHONE tier: normalized phone sets intersect
+    # The phone number comes first.
     phones1 = normalize_phones(loc1.contact.phone)
     phones2 = normalize_phones(loc2.contact.phone)
 
-    # Perform set intersection to check for any common phone numbers.
+    # One number in common is enough.
     if phones1 and phones2 and phones1 & phones2:
         return MatchTier.PHONE
 
-    # ADDRESS tier: same house number and similar street
+    # Then the address.
     result1 = normalize_street(loc1.address.street)
     result2 = normalize_street(loc2.address.street)
 
@@ -263,38 +216,38 @@ def evaluate_pair(
         street1, unit_id1 = result1
         street2, unit_id2 = result2
 
-        # Extract house number (first token containing any digits)
+        # The house number is the first word with a digit in it.
         tokens1 = street1.split()
         tokens2 = street2.split()
 
         num1 = next((t for t in tokens1 if any(c.isdigit() for c in t)), None)
         num2 = next((t for t in tokens2 if any(c.isdigit() for c in t)), None)
 
-        # If both have house numbers but they differ, addresses don't match
+        # Both have a house number, so they have to be the same.
         if num1 and num2:
             if num1 != num2:
                 return None  # Different house numbers = different locations
 
-            # Check if street suffixes are compatible
-            # (prevents "1000 COMMONWEALTH AVE" matching "1000 COMMONWEALTH ST")
+            # The kind of street has to fit, or Commonwealth Avenue would match Commonwealth
+            # Street.
             if not _are_street_suffixes_compatible(tokens1, tokens2):
                 return None  # Incompatible street types or directionals
 
-            # Check street name similarity (handles "UNION PK ST" vs "UNION PARK ST")
+            # The names of the streets may differ a little, as in "UNION PK ST" and "UNION
+            # PARK ST".
             street_score = fuzz.token_set_ratio(street1, street2)
             if street_score < STREET_SIMILARITY_THRESHOLD:
                 return None  # Same house number but street names don't match
 
-            # Veto: if both have unit IDs and they differ, reject
-            # (prevents merging different suites in the same building)
+            # Two different units are two different businesses, even in one building.
             if unit_id1 and unit_id2 and unit_id1 != unit_id2:
-                # Different unit identifiers = different locations
+                # Not the same door.
                 return None
             else:
-                # Same unit ID, or at least one missing -> accept
+                # The same door, or one of them did not mention it.
                 return MatchTier.ADDRESS
 
-    # NAME tier: similar business names
+    # The name comes last.
     if names_are_similar(loc1.name, loc2.name):
         return MatchTier.NAME
 

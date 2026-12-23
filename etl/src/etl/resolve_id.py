@@ -1,3 +1,9 @@
+"""Makes sure a place keeps its number.
+
+Every run of the data jobs builds the list from nothing, and gives out new numbers. If we
+left it at that, every link to a place would break each time.
+"""
+
 from contracts.domain import Location, LocationProvenance
 
 
@@ -6,12 +12,11 @@ def resolve_location_ids(
     merged_location_provenance: list[LocationProvenance],
     previous_location_provenance: list[LocationProvenance],
 ) -> tuple[list[Location], list[LocationProvenance]]:
-    """Check if any incoming location provenance already exist in previous location provenance data store.
-    -   If so, overwrite incoming location uid with existing location uid.
-    -   Else, do nothing.
+    """Gives a place its old number back when it was made from exactly the same records as
+    last time. Otherwise it keeps the new one.
     """
 
-    # If no previous location provenance, do nothing.
+    # This is the first run, so there are no old numbers.
     if not previous_location_provenance:
         return merged_location, merged_location_provenance
 
@@ -19,7 +24,7 @@ def resolve_location_ids(
         merged_location, merged_location_provenance
     ):
         for previous_lp in previous_location_provenance:
-            # If existing previous location provenance, overwrite location id with existing location id.
+            # Made from the same records as last time, so it is the same place.
             if location_provenance.source_to_id == previous_lp.source_to_id:
                 location.id = previous_lp.location_id
                 location_provenance.location_id = previous_lp.location_id

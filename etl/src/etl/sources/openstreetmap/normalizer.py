@@ -1,3 +1,9 @@
+"""Translates records from OpenStreetMap into ours.
+
+Anyone can edit OpenStreetMap, which makes it rich and a little messy. The same fact can be
+written in two ways, and many facts are missing. This file expects that.
+"""
+
 from typing import Any
 
 from contracts.domain import Address, Availability, Contact, NormalizedLocation
@@ -7,7 +13,7 @@ from etl.dtos import RawLocation
 
 
 def _clean(value: str | None) -> str | None:
-    """Return the stripped value, or None if it is missing or blank."""
+    """Trims the spaces off a value. A value with nothing left in it counts as missing."""
     if value is None:
         return None
     value = value.strip()
@@ -15,11 +21,8 @@ def _clean(value: str | None) -> str | None:
 
 
 def _coordinates(payload: dict[str, Any]) -> tuple[float, float] | None:
-    """
-    Return an element's (lat, lon), or None if it has no coordinates.
-
-    Nodes carry lat/lon directly. Ways and relations carry center.lat/center.lon,
-    which Overpass adds because the query ends with `out center;`.
+    """Finds the spot of a place, or nothing when it has none. A small shop is a single
+    point. A building is an outline, and OpenStreetMap gives us its middle.
     """
     center = payload.get("center", {})
     lat = payload.get("lat", center.get("lat"))
@@ -30,12 +33,8 @@ def _coordinates(payload: dict[str, Any]) -> tuple[float, float] | None:
 
 
 def _address(tags: dict[str, str]) -> Address:
-    """
-    Build an Address from the addr:* tags, with missing parts as None.
-
-    The street includes the house number and unit when present
-    (e.g. "12 Main Street Suite 4"). The unit is added as written, and matching
-    reads it back off the end of the street.
+    """Puts the address together. The house number and the unit go into the street, as in
+    "12 Main Street Suite 4". Parts we do not know stay empty.
     """
     street = _clean(tags.get("addr:street"))
     housenumber = _clean(tags.get("addr:housenumber"))
@@ -56,11 +55,8 @@ def _address(tags: dict[str, str]) -> Address:
 
 
 def _contact(tags: dict[str, str]) -> Contact:
-    """
-    Build a Contact from the phone and website tags, copied as-is.
-
-    OSM treats `phone` and `contact:phone` (and `website` and `contact:website`)
-    as the same. The bare tag is used when present; otherwise the `contact:` one.
+    """Finds the phone number and the website. OpenStreetMap has two labels for each, and
+    we look at both.
     """
     return Contact(
         phone=_clean(tags.get("phone")) or _clean(tags.get("contact:phone")),
@@ -69,25 +65,25 @@ def _contact(tags: dict[str, str]) -> Contact:
 
 
 def _availability(tags: dict[str, str]) -> Availability:
-    """Build an Availability from the opening_hours tag, kept in OSM syntax."""
+    """Takes over the opening hours just as they are written, such as "Mo-Fr 09:00-17:00"."""
     return Availability(opening_hours=_clean(tags.get("opening_hours")))
 
 
 class OpenStreetMapNormalizer(BaseNormalizer):
-    """Map raw Overpass elements to NormalizedLocations."""
+    """The translator for OpenStreetMap."""
 
     def normalize(self, raw_locations: list[RawLocation]) -> list[NormalizedLocation]:
-        """Normalize OSM elements, skipping any without a name or coordinates."""
+        """Translates every record, and leaves out places without a name or a spot on the
+        map. Nobody could find those.
+        """
         locations = (self._normalize_raw_location(raw) for raw in raw_locations)
         return [location for location in locations if location is not None]
 
     def _normalize_raw_location(
         self, raw_location: RawLocation
     ) -> NormalizedLocation | None:
-        """
-        Normalize one element, or return None if it has no name or coordinates.
-
-        Services are left empty because they come from the query args, not the payload.
+        """Translates one record. The services stay empty, because they come from the
+        question and not from the record.
         """
         tags = raw_location.payload.get("tags", {})
 

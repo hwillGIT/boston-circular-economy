@@ -1,6 +1,5 @@
-"""
-    OpenStreetMap queries that find places by who runs them (name, brand,
-    operator or Wikidata ID).
+"""The questions that find places by who runs them, such as "every Goodwill store". Mappers
+label the same chain in different ways, and its name is often the best thing to go by.
 """
 from dataclasses import dataclass
 
@@ -11,41 +10,52 @@ from etl.dtos import QueryArgs
 
 @dataclass(frozen=True)
 class Organization:
-    """Define how to find an organization in OpenStreetMap.
+    """How to recognize one organization on the map.
 
-    Matches use the organization's identity tags and must also match `scope`
-    to avoid unrelated places with similar names.
+    The name alone is not enough. "Red Cross" also finds offices and blood drives, so
+    `scope` says what kind of place it has to be.
     """
 
+    # A short name for us. OpenStreetMap never sees it.
     key: str
-    # Overpass regex, matched case-insensitively against each of `fields`
+    # What the name looks like. Capital letters do not matter.
     pattern: str
+    # What kind of place it has to be, such as a shop.
     scope: str
+    # The number of the organization in Wikidata. It is the surest sign, if the mapper
+    # filled it in.
     wikidata: str | None = None
+    # The labels in which the name can be.
     fields: tuple[str, ...] = ("name", "brand", "operator")
 
     def filters(self) -> list[str]:
+        """Writes one search for each label, and one for the Wikidata number. A place only
+        has to fit one of them.
+        """
         selectors = [f'["{field}"~"{self.pattern}",i]{self.scope}' for field in self.fields]
         if self.wikidata:
             selectors.append(f'["brand:wikidata"="{self.wikidata}"]{self.scope}')
         return selectors
 
 
-# Each organization expands to one selector per identity field, plus one for
-# its Wikidata ID. E.g. Goodwill:
-#     ["name"~"Goodwill",i]["shop"]
-#     ["brand"~"Goodwill",i]["shop"]
-#     ["operator"~"Goodwill",i]["shop"]
-#     ["brand:wikidata"="Q5583655"]["shop"]
-# The querier wraps each one as `nwr<selector>(bbox);` and unions (ORs) all
-# the filters in one query into a single Overpass request.
 def organization_filters(organizations: list[Organization]) -> list[str]:
+    """Puts the searches of several organizations together, so OpenStreetMap gets one
+    question instead of many.
+
+    For Goodwill, that looks like this:
+
+        ["name"~"Goodwill",i]["shop"]
+        ["brand"~"Goodwill",i]["shop"]
+        ["operator"~"Goodwill",i]["shop"]
+        ["brand:wikidata"="Q5583655"]["shop"]
+    """
     return [f for org in organizations for f in org.filters()]
 
 
 # Wikidata IDs and scopes checked against live Overpass results for DEFAULT_BBOX.
 
-# Thrift chains that sell secondhand clothing and accept donations.
+# Chains that sell used clothes and take donations. The numbers and kinds were checked
+# against real answers for the Boston area.
 THRIFT_CHAINS = [
     # "Goodwill" also matches operator="Morgan Memorial Goodwill Industries",
     # the regional operator of Boston-area Goodwill stores.
@@ -55,13 +65,13 @@ THRIFT_CHAINS = [
     Organization("savers", "^Savers$", '["shop"]', wikidata="Q7428188"),
 ]
 
-# Sells donated furniture, tools and building materials, not clothing.
+# Sells donated furniture, tools, and building materials. It takes no clothes.
 HABITAT_RESTORE = [
     # Not "ReStore": that also matches "Restore Hyper Wellness" and "Restorers without Borders".
     Organization("habitat_restore", "Habitat for Humanity", '["shop"]', wikidata="Q108414596"),
 ]
 
-# Operators of clothing donation bins.
+# Who puts out the bins for used clothes.
 DONATION_BIN_OPERATORS = [
     Organization("planet_aid", "Planet Aid", '["amenity"="recycling"]', wikidata="Q7201055"),
     # Donation bins only; the office and blood donation sites are out of scope.
@@ -71,6 +81,7 @@ DONATION_BIN_OPERATORS = [
 ]
 
 
+# Each entry is one question, with what we know about every place in the answer.
 ORG_QUERY_ARGS: list[QueryArgs] = [
     {
         "querier": {"tag_filters": organization_filters(THRIFT_CHAINS)},

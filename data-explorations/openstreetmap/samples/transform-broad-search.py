@@ -1,22 +1,23 @@
 #!/usr/bin/env python3
-"""
-Transform OSM Overpass API data into the Circular Economy Source Schema.
+"""An early experiment: takes one big answer from OpenStreetMap, and rewrites it as a list
+of places. The real data jobs in etl/ do this work now.
 
-Reads:  broad-search-00.json  (raw Overpass response)
-Writes: sources.json  (array of source objects)
-
-No external dependencies — uses only Python stdlib.
+It reads broad-search-00.json, writes sources.json, and needs nothing but Python.
 """
 
 import json
 import os
 
+# The folder this file is in.
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+# The answer from OpenStreetMap.
 INPUT_FILE = os.path.join(SCRIPT_DIR, "broad-search-00.json")
+# The list we make from it.
 OUTPUT_FILE = os.path.join(SCRIPT_DIR, "sources.json")
 
 # ── Mapping tables ──────────────────────────────────────────────────────────
 
+# What a kind of shop tells us about what you can do there.
 ACTIVITY_MAP = {
     "charity": {"donate", "resell"},
     "second_hand": {"resell", "reuse"},
@@ -27,6 +28,7 @@ ACTIVITY_MAP = {
     "musical_instrument": set(),
 }
 
+# What a kind of shop tells us about the items it handles.
 MATERIAL_MAP = {
     "tailor": {"clothing"},
     "computer": {"electronics"},
@@ -34,7 +36,7 @@ MATERIAL_MAP = {
     "musical_instrument": {"musical_instruments"},
 }
 
-# Keywords scanned in name / name:en / description to add material categories
+# Words in a name or description that give away what a shop handles.
 MATERIAL_KEYWORDS = {
     "clothing": ["clothing", "clothes", "apparel", "fashion", "vintage", "consignment"],
     "electronics": ["electronics", "computer", "printer", "typewriter", "fax"],
@@ -47,24 +49,24 @@ MATERIAL_KEYWORDS = {
 
 
 def infer_activities(tags: dict) -> list[str]:
-    """Derive circular_activities from OSM tags."""
+    """Works out what you can do at a place, from its labels."""
     activities: set[str] = set()
     shop = tags.get("shop", "")
 
-    # From shop type
+    # What the kind of shop tells us.
     activities.update(ACTIVITY_MAP.get(shop, set()))
 
-    # Explicit repair tag (yes, or semicolon-delimited value like "pump;motor")
+    # The label "repair" can say yes, or name what is repaired, such as "pump;motor".
     repair_val = tags.get("repair", "")
     if repair_val and repair_val != "no":
         activities.add("repair")
 
-    # second_hand tag
+    # The label for used goods.
     if tags.get("second_hand") in ("yes", "only"):
         activities.add("resell")
         activities.add("reuse")
 
-    # rental tag
+    # The label for renting things out.
     if tags.get("rental") == "yes":
         activities.add("rent")
 
@@ -72,14 +74,14 @@ def infer_activities(tags: dict) -> list[str]:
 
 
 def infer_materials(tags: dict) -> list[str]:
-    """Derive material_categories from OSM tags."""
+    """Works out which items a place handles, from its kind and from the words in its name."""
     materials: set[str] = set()
     shop = tags.get("shop", "")
 
-    # From shop type
+    # What the kind of shop tells us.
     materials.update(MATERIAL_MAP.get(shop, set()))
 
-    # Keyword scan across name, name:en, and description
+    # Look for telling words in the names and the description.
     text = " ".join(
         [
             tags.get("name", ""),
@@ -96,7 +98,7 @@ def infer_materials(tags: dict) -> list[str]:
 
 
 def build_address(tags: dict) -> dict:
-    """Build address sub-object from addr:* tags."""
+    """Puts the address together from its parts."""
     housenumber = tags.get("addr:housenumber")
     street_name = tags.get("addr:street")
 
@@ -118,7 +120,7 @@ def build_address(tags: dict) -> dict:
 
 
 def build_contact(tags: dict) -> dict:
-    """Build contact sub-object from phone/email/website/social tags."""
+    """Finds the phone number, email address, website, and social pages."""
     phone = tags.get("phone") or tags.get("contact:phone")
     email = tags.get("email")
     website = tags.get("website") or tags.get("contact:website")
@@ -140,19 +142,19 @@ def build_contact(tags: dict) -> dict:
 
 
 def osm_to_source(element: dict) -> dict:
-    """Transform one OSM element into a circular economy source."""
+    """Rewrites one record from OpenStreetMap."""
     tags = element.get("tags", {})
     etype = element["type"]
     eid = element["id"]
 
-    # Coordinates
+    # A point has a spot of its own. For an outline we use the middle.
     if etype == "node":
         lat, lon = element["lat"], element["lon"]
     else:
         lat = element["center"]["lat"]
         lon = element["center"]["lon"]
 
-    # Last verified
+    # When someone last checked it.
     last_verified = tags.get("check_date") or tags.get("check_date:opening_hours")
 
     return {
@@ -180,6 +182,7 @@ def osm_to_source(element: dict) -> dict:
 
 
 def main():
+    """Reads the file, rewrites every record, and saves the result."""
     with open(INPUT_FILE, "r") as f:
         data = json.load(f)
 

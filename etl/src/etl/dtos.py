@@ -1,3 +1,15 @@
+"""The shapes in which places travel through the data jobs.
+
+Think of a workshop with three benches. On each one, the same place looks a bit more
+finished:
+
+1. `RawLocation`: exactly what a source sent.
+2. `NormalizedLocation`: rewritten in our own words.
+3. `Location`: doubles are merged, and it is ready for the site.
+
+The last two are in `contracts.domain`, because the server uses them as well.
+"""
+
 from datetime import datetime
 from typing import Any, TypedDict
 
@@ -17,21 +29,28 @@ Everything else in this file is a supporting type for NormalizedLocation.
 Data objects migrated to contracts.domain, which is a dependency by other parts of the project.
 """
 
-# RawLocation is the boundary between the querier and the normalizer.
 class RawLocation(BaseModel):
+    """A place exactly as a source sent it."""
+
+    # Who sent it.
     data_source: DataSource
+    # The number that source gave it.
     data_source_id: str
+    # When we asked.
     fetched_at: datetime
+    # Everything the source said, untouched.
     payload: dict
 
-# QueryArgs describes one query: how to run the querier and what its results offer.
-# Querier kwargs differ per source, so they stay a plain dict.
 class QueryArgs(TypedDict):
+    """One question to a source, together with what the answer tells us."""
+
+    # What the messenger needs to ask the question. Every source needs something else, so
+    # this is a plain dictionary.
     querier: dict[str, Any]
-    # Services every location returned by this query offers.
+    # What every place in the answer offers. Whoever turns up in a search for tailors
+    # repairs clothes.
     services: list[Service]
 
-# MatchGroup is the boundary between MergeProcessor.match() and .prioritize().
-# Keyed by DataSource; a source is only present if it has a NormalizedLocation
-# for this business. Never empty.
+# All records about one real place, with at most one from each source. A source that does
+# not know the place is left out, and there is always at least one.
 MatchGroup = dict[DataSource, NormalizedLocation]

@@ -1,3 +1,7 @@
+"""Runs the whole process of turning many records into one clean list, in three steps: find
+the pairs, pick the best ones, and merge them.
+"""
+
 from contracts.domain import (
     DataSource,
     Location,
@@ -11,16 +15,19 @@ from etl.matching import MAX_MATCH_DISTANCE_M, MatchTier, evaluate_pair, haversi
 
 
 class MergeProcessor:
+    """Think of a matchmaker with a pile of cards from each source. Each card may be paired
+    once, and the surest pairs are made first.
+    """
+
     def process(
         self,
         locations_by_source: dict[DataSource, list[NormalizedLocation]],
     ) -> tuple[list[Location], list[LocationProvenance]]:
+        """Does all three steps, and gives the finished places with the records they came from."""
         matched_pairs = self.group(locations_by_source)
         match_groups = self.prioritize(matched_pairs, locations_by_source)
         return self.merge(match_groups)
 
-    # Group candidate location pairs across sources.
-    # Assumes each source's list has no duplicate entries for the same business.
     def group(
         self,
         locations_by_source: dict[DataSource, list[NormalizedLocation]],
@@ -34,16 +41,14 @@ class MergeProcessor:
             DataSource,
         ]
     ]:
-        """
-        Generate and evaluate candidate location pairs across data sources.
+        """Step one: finds every pair of records from different sources that could be the
+        same place.
 
-        Stage 1: Generate candidate pairs within MAX_MATCH_DISTANCE_M
-        Stage 2: Evaluate each pair with the cascade (PHONE > ADDRESS > NAME)
-
-        Returns:
-            List of matched pairs with metadata: (loc1, loc2, tier, distance, source1, source2)
+        It first throws out all pairs that are too far apart, because comparing names and
+        addresses takes much longer than measuring a distance. Within one source, every
+        record is taken to be a place of its own.
         """
-        # Stage 1: Generate all cross-source candidate pairs within distance threshold
+        # Find every pair that is close enough together.
         candidate_pairs: list[
             tuple[NormalizedLocation, NormalizedLocation, float, DataSource, DataSource]
         ] = []
@@ -59,8 +64,7 @@ class MergeProcessor:
                                 (loc1, loc2, distance, source1, source2)
                             )
 
-        # Stage 2: Evaluate each candidate pair with the cascade
-        # Store as (loc1, loc2, tier, distance, source1, source2)
+        # Now look closely at each of those pairs.
         matched_pairs: list[
             tuple[
                 NormalizedLocation,
@@ -79,7 +83,6 @@ class MergeProcessor:
 
         return matched_pairs
 
-    # Prioritize matched pairs and perform one-to-one assignment.
     def prioritize(
         self,
         matched_pairs: list[
@@ -94,17 +97,14 @@ class MergeProcessor:
         ],
         locations_by_source: dict[DataSource, list[NormalizedLocation]],
     ) -> list[MatchGroup]:
-        """
-        Sort matched pairs by tier/distance and perform one-to-one assignment.
+        """Step two: keeps the best pairs.
 
-        Each location can only be assigned to one match group. Better matches
-        (higher tier, shorter distance) are assigned first.
-
-        Returns:
-            List of MatchGroups, where each group is a dict[DataSource, NormalizedLocation].
-            Unmatched locations become single-source groups.
+        A record can fit several others. The surest sign wins, and then the shortest
+        distance. Each record is used once, and the ones without a partner stay on their
+        own.
         """
-        # Sort by tier priority (PHONE > ADDRESS > NAME), then distance, then IDs for stability
+        # The surest sign first, then the shortest distance. The numbers at the end only
+        # make sure that two runs give the same order.
         matched_pairs.sort(
             key=lambda x: (
                 x[2].value,  # tier priority
@@ -114,8 +114,7 @@ class MergeProcessor:
             )
         )
 
-        # Track which locations have been "claimed" by a match group.
-        # Each location can only be in a single group.
+        # Everyone who already has a partner.
         claimed: set[tuple[DataSource, str]] = set()
         groups: list[MatchGroup] = []
 
@@ -123,13 +122,13 @@ class MergeProcessor:
             key1 = (source1, loc1.data_source_id)
             key2 = (source2, loc2.data_source_id)
 
-            # Only accept if neither location is already claimed
+            # Both still have to be free.
             if key1 not in claimed and key2 not in claimed:
                 groups.append({source1: loc1, source2: loc2})
                 claimed.add(key1)
                 claimed.add(key2)
 
-        # Add unmatched locations as single-source groups
+        # Everyone without a partner stays alone.
         for source, locations in locations_by_source.items():
             for loc in locations:
                 key = (source, loc.data_source_id)
@@ -138,18 +137,12 @@ class MergeProcessor:
 
         return groups
 
-    # Merge each match group into a single location, with its location provenance.
     def merge(
         self,
         match_groups: list[MatchGroup],
     ) -> tuple[list[Location], list[LocationProvenance]]:
-        """
-        Merge each MatchGroup into a single Location, while preserving its source in LocationProvenance.
-
-        Delegates to merge_group() for field-level merging logic.
-
-        Returns:
-            Pair of list[Locations] and list[LocationProvenance], one per MatchGroup.
+        """Step three: turns every group into one place, and keeps the list of records it
+        came from. `field_merge.py` decides which source is believed.
         """
         merged_groups = [merge_group(group) for group in match_groups]
         return (

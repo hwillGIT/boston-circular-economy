@@ -1,3 +1,11 @@
+"""The second data job. It takes what every source told us, finds out which records are
+about the same place, and writes the finished list.
+
+Run it after `scrape_to_local`:
+
+    uv run merge-process-to-local
+"""
+
 import os
 from pathlib import Path
 
@@ -9,9 +17,12 @@ from etl.resolve_id import resolve_location_ids
 
 
 def main() -> None:
-    # Reads NormalizedLocation source snapshots and writes final Location output.
-    # Write data to the directory specified by the ETL_DATA_DIR env var, defaulting
-    # to "data" under the current working directory if the env var is not set
+    """Runs the job from start to finish.
+
+    A place that was in the last list keeps its number. Links to it, and the repair requests
+    that were sent there, go on working.
+    """
+    # The files go to the folder in ETL_DATA_DIR, or to "data" right here.
     data_dir = Path(os.environ.get("ETL_DATA_DIR", "data"))
     store = LocalDataStore(data_dir)
     locations_by_source = {
@@ -20,8 +31,7 @@ def main() -> None:
     }
     merged_locations, merged_locations_provenance = MergeProcessor().process(locations_by_source)
 
-    # Lookup existing LocationProvenance data store:
-    #   - If any existing Location has same provenance, reuse that Location.id
+    # Give places their old number back, so that links keep working.
     merged_locations, merged_locations_provenance = resolve_location_ids(
         merged_locations, 
         merged_locations_provenance,

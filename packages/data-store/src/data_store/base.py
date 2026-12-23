@@ -1,3 +1,7 @@
+"""Describes what a storage room has to be able to do, without saying how. Today everything
+goes into files. A database could take over by doing the same eight things.
+"""
+
 from abc import ABC, abstractmethod
 
 from contracts.domain import (
@@ -10,7 +14,7 @@ from contracts.domain import (
 
 
 class BaseDataStore(ABC):
-    """Subclass this to implement a new storage backend."""
+    """The job description. Write a class that does all of this, and the data jobs can use it."""
 
     @abstractmethod
     def write_source_snapshot(
@@ -18,26 +22,28 @@ class BaseDataStore(ABC):
         source: DataSource,
         normalized_locations: list[NormalizedLocation],
     ) -> None:
-        """Create or update NormalizedLocations for one source. Never deletes."""
+        """Puts away the places one source knows. Known ones are updated, and nothing is
+        ever deleted.
+        """
 
     @abstractmethod
     def read_source_snapshot(
         self,
         source: DataSource,
     ) -> list[NormalizedLocation]:
-        """Load the latest NormalizedLocation snapshot for one source."""
+        """Gets the places one source knows."""
 
     @abstractmethod
     def write_service_claims(
         self,
         service_claims: list[ServiceClaim],
     ) -> None:
-        """Create or update ServiceClaims across all sources. Never deletes."""
+        """Puts away which place offers which service. Nothing is ever deleted."""
         pass
 
     @abstractmethod
     def read_service_claims(self) -> list[ServiceClaim]:
-        """Load all ServiceClaims across all sources."""
+        """Gets everything we know about who offers what."""
         pass
 
     @abstractmethod
@@ -45,19 +51,19 @@ class BaseDataStore(ABC):
         self,
         output_locations: list[Location],
     ) -> None:
-        """Persist merged locations after deduplication across sources."""
+        """Puts away the finished places, with doubles already merged."""
 
     @abstractmethod
     def read_output_locations(self) -> list[Location]:
-        """Load the merged locations after deduplication across sources."""
+        """Gets the finished places."""
 
     @abstractmethod
     def write_location_provenance(
         self,
         location_provenance: list[LocationProvenance],
     ) -> None:
-        """Persist location provenance information."""
+        """Puts away which records each finished place was made from."""
 
     @abstractmethod
     def read_location_provenance(self) -> list[LocationProvenance]:
-        """Load the location provenance information."""
+        """Gets which records each finished place was made from."""

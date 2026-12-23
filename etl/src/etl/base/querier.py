@@ -1,16 +1,18 @@
+"""Describes what every messenger has to do. A messenger goes to one source, asks a
+question, and brings back everything it was told.
+"""
+
 from abc import ABC, abstractmethod
 
 from etl.dtos import RawLocation
 
 
 class BaseQuerier(ABC):
-    """
-    Subclass this to implement a new data source.
-
-    fetch() should return all locations for the source,
-    handling pagination internally if the API requires it.
-    """
+    """Write one of these for each new source."""
 
     @abstractmethod
     def fetch(self) -> list[RawLocation]:
+        """Brings back every place that fits the question. When the source answers in
+        pages, it goes through all of them.
+        """
         pass

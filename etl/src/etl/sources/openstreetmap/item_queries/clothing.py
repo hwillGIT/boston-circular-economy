@@ -1,13 +1,13 @@
-"""
-    Clothing OpenStreetMap queries, found by what a place is (its tags).
-"""
+"""The questions about clothes: who sells them used, who repairs them, and who takes them."""
 from contracts.domain import Activity, ItemCategory, Service
 
 from etl.dtos import QueryArgs
 
 
+# Each entry is one question. `tag_filters` says which labels a place must have in
+# OpenStreetMap, and one of them is enough. `services` says what we then know about it.
 CLOTHING_QUERY_ARGS: list[QueryArgs] = [
-    # Buy secondhand clothing
+    # Shops that sell used clothes.
     {
         "querier": {
             "tag_filters": [
@@ -19,7 +19,7 @@ CLOTHING_QUERY_ARGS: list[QueryArgs] = [
             Service(activity=Activity.RESALE_BUY, item_category=ItemCategory.CLOTHING),
         ],
     },
-    # Repair / alter clothing
+    # Tailors, and others who repair clothes.
     {
         "querier": {
             "tag_filters": [
@@ -32,7 +32,7 @@ CLOTHING_QUERY_ARGS: list[QueryArgs] = [
             Service(activity=Activity.REPAIR_PAID, item_category=ItemCategory.CLOTHING),
         ],
     },
-    # Charity shops sell donated goods and accept donations
+    # Charity shops take clothes and sell them again.
     {
         "querier": {
             "tag_filters": [
@@ -45,7 +45,7 @@ CLOTHING_QUERY_ARGS: list[QueryArgs] = [
             Service(activity=Activity.DONATION_DROP, item_category=ItemCategory.CLOTHING),
         ],
     },
-    # Clothing drop-off bins and recycling points
+    # Bins and recycling points that take clothes.
     {
         "querier": {
             "tag_filters": [

@@ -1,3 +1,9 @@
+"""The messenger that asks Google for places.
+
+Google charges for questions, and more for some details than for others. So this file asks
+for as little as it can.
+"""
+
 import os
 from datetime import datetime, timezone
 from time import sleep
@@ -9,10 +15,11 @@ from etl.base.querier import BaseQuerier
 from etl.dtos import RawLocation
 
 
+# Where Google takes questions.
 TEXT_SEARCH_URL = "https://places.googleapis.com/v1/places:searchText"
 
-# Phone, website, and opening hours raise the billing tier.
-# Keep the mask limited to the fields the normalizer needs, plus pagination.
+# The details we ask for. Phone numbers, websites, and opening hours put us in a higher
+# price class, so add nothing here that we do not really need.
 FIELD_MASK = (
     "places.id,places.displayName,places.location,places.addressComponents,"
     "places.nationalPhoneNumber,places.websiteUri,places.regularOpeningHours,"
@@ -21,6 +28,8 @@ FIELD_MASK = (
 
 
 class GooglePlacesQuerier(BaseQuerier):
+    """Asks one question, such as "shoe repair", around one spot on the map."""
+
     def __init__(
         self,
         text_query: str,
@@ -28,12 +37,17 @@ class GooglePlacesQuerier(BaseQuerier):
         longitude: float,
         radius_m: float,
     ):
+        """Remembers the question, the middle of the circle, and how far around it to look."""
         self.text_query = text_query
         self.latitude = latitude
         self.longitude = longitude
         self.radius_m = radius_m
 
     def fetch(self) -> list[RawLocation]:
+        """Asks the question and goes through every page of the answer.
+
+        It needs a key in GOOGLE_API_KEY. A place that turns up on two pages is kept once.
+        """
         api_key = os.environ.get("GOOGLE_API_KEY")
         if not api_key:
             raise RuntimeError("GOOGLE_API_KEY is not set")
@@ -83,12 +97,16 @@ class GooglePlacesQuerier(BaseQuerier):
                 next_page_token = page.get("nextPageToken")
                 if not next_page_token:
                     break
-                # Google returns nextPageToken; the next request sends it as pageToken.    
+                # Google hands out a `nextPageToken`, and wants it back as `pageToken`.
                 body["pageToken"] = next_page_token
 
         return locations
 
     def _fetch_page(self, client: httpx.Client, body: dict, headers: dict) -> dict:
+        """Gets one page. When Google is busy or the connection fails, it waits a moment
+        and tries again, up to three times. A mistake in the question itself is not
+        tried again.
+        """
         max_attempts = 3
 
         for attempt in range(1, max_attempts + 1):

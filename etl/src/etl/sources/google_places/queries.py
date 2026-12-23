@@ -1,10 +1,11 @@
-"""Google Places query definitions."""
+"""The questions we want to ask Google."""
 
 from contracts.domain import Activity, ItemCategory, Service
 
 from etl.dtos import QueryArgs
 
 
+# Shoe repair, within 10 kilometers of downtown Boston.
 SHOE_REPAIR_QUERY: QueryArgs = {
     "querier": {
         "text_query": "shoe repair",
@@ -17,5 +18,6 @@ SHOE_REPAIR_QUERY: QueryArgs = {
     ],
 }
 
-# Enable this query once the Google Places normalizer is implemented (#113).
+# The questions that are really asked. There are none yet, because nobody can translate the
+# answers (#113).
 GOOGLE_PLACES_QUERY_ARGS: list[QueryArgs] = []
