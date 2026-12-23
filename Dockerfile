@@ -12,6 +12,14 @@ WORKDIR /src
 COPY . .
 RUN sh prototype-preflight.sh
 
+# ---- Seed: one database file from dev.db and dev.db-wal ----
+# Its own stage, so a code edit leaves the seed layer as it is.
+FROM node:24-bookworm@sha256:2eff7bfe375e165896a9398f15ec98647a1882909c9fb31fca16dd3e1dfe3624 AS seed
+WORKDIR /seed
+COPY --from=source /src/dev.db* ./in/
+COPY --from=source /src/prototype-seed.py ./
+RUN python3 -I prototype-seed.py in out/dev.db
+
 # ---- Stage 1: install and build ----
 FROM node:24-bookworm@sha256:2eff7bfe375e165896a9398f15ec98647a1882909c9fb31fca16dd3e1dfe3624 AS build
 WORKDIR /app
@@ -52,7 +60,7 @@ RUN node server/dist/prototype-imports.mjs /tmp/meta.json better-sqlite3 \
  && rm server/dist/prototype-imports.mjs /tmp/meta.json
 # Read-only seed. First start copies it to the data volume.
 # Rebuilds never touch the volume. See docker-entrypoint.sh.
-COPY --from=source /src/dev.db ./seed/dev.db
+COPY --from=seed /seed/out/dev.db ./seed/dev.db
 COPY --from=source /src/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 RUN chmod 755 /usr/local/bin/docker-entrypoint.sh \
  && chmod 444 /app/seed/dev.db \

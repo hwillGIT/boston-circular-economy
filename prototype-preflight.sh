@@ -31,6 +31,7 @@ echo "The prototype cannot build: the local prototype source is not in this fold
 echo "Missing:$missing"
 echo "Fix: make a separate copy of this folder. In that copy, delete client/ and"
 echo "server/. Then copy the prototype's client/, server/, package.json,"
-echo "package-lock.json and dev.db into it. Do not commit them."
+echo "package-lock.json, dev.db and dev.db-wal (if present) into it."
+echo "Do not commit them."
 echo "Then run ./prototype start in that copy. Steps: docs/docker.md"
 exit 1

@@ -16,15 +16,18 @@ data
 packages
 *.md
 !README.md
-dev.db-shm
-dev.db-wal
-server/dev.db
-server/dev.db-shm
-server/dev.db-wal
+# The seed is dev.db and dev.db-wal at the top of this folder, and no other database.
+**/*.db
+**/*.db-shm
+**/*.db-wal
+!dev.db
+!dev.db-wal
+server/data
 .env
 .env.*
 **/.env
 **/.env.*
+**/.npmrc
 npm-debug.log
 prototype-data-backup-*
 **/.venv

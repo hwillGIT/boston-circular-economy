@@ -26,7 +26,7 @@ guard_for() {
     server/*) echo '^  server/' ;;
     package.json) echo ' in package\.json$' ;;
     package-lock.json) echo ' in package-lock\.json$' ;;
-    dev.db) echo '^  dev\.db$' ;;
+    dev.db | 'dev.db*') echo '^  dev\.db$' ;;
   esac
 }
 
@@ -141,7 +141,8 @@ echo '{"workspaces":["client"],"scripts":{"server":"x"}}' >"$work/case/package.j
 stops 'a "server" script with no server workspace' "$workspace"
 
 # COPY . . sends the build context to the source stage.
-for pattern in 'prototype-data-backup-*' '**/.venv' '**/__pycache__'; do
+for pattern in 'prototype-data-backup-*' '**/.venv' '**/__pycache__' \
+  '**/*.db' '!dev.db' '!dev.db-wal' '**/.npmrc'; do
   if grep -qxF "$pattern" "$root/.dockerignore"; then
     ok ".dockerignore excludes $pattern"
   else
