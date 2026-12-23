@@ -19,13 +19,18 @@ COPY --from=source /src/package.json /src/package-lock.json ./
 COPY --from=source /src/client/package.json client/
 COPY --from=source /src/server/package.json server/
 RUN --mount=type=cache,target=/root/.npm npm ci --include=dev
+# The bundler belongs to this package, so no prototype has to declare it.
+RUN --mount=type=cache,target=/root/.npm \
+  npm install --prefix /opt/bundler --no-audit --no-fund esbuild@0.27.3
 COPY --from=source /src/client/ client/
 COPY --from=source /src/server/ server/
-RUN cd client && ../node_modules/.bin/vite build \
- && cd ../server && ../node_modules/.bin/esbuild src/index.ts \
+# npm exec takes the vite nearest to client/.
+RUN cd client && npm exec --no -- vite build \
+ && cd ../server && /opt/bundler/node_modules/.bin/esbuild src/index.ts \
       --bundle --platform=node --format=esm \
-      --outfile=dist/index.js --packages=external
-RUN npm prune --omit=dev
+      --outfile=dist/index.js --packages=external --metafile=meta.json
+# npm keeps a package in server/node_modules when two versions are in use.
+RUN npm prune --omit=dev && mkdir -p server/node_modules
 
 # ---- Stage 2: the prototype ----
 FROM node:24-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 AS prototype
@@ -34,9 +39,17 @@ ENV NODE_ENV=production \
     PORT=8080 \
     SQLITE_PATH=/app/data/dev.db
 COPY --from=build /app/node_modules ./node_modules
+COPY --from=build /app/server/node_modules ./server/node_modules
+# Holds "type": "module", which tells Node how to load the bundle.
+COPY --from=build /app/server/package.json ./server/
 COPY --from=build /app/client/dist ./client/dist
 COPY --from=build /app/server/dist ./server/dist
 COPY --from=source /src/package.json ./
+# A missing package stops the build here, not at the first start.
+COPY --from=source /src/prototype-imports.mjs ./server/dist/
+COPY --from=build /app/server/meta.json /tmp/meta.json
+RUN node server/dist/prototype-imports.mjs /tmp/meta.json better-sqlite3 \
+ && rm server/dist/prototype-imports.mjs /tmp/meta.json
 # Read-only seed. First start copies it to the data volume.
 # Rebuilds never touch the volume. See docker-entrypoint.sh.
 COPY --from=source /src/dev.db ./seed/dev.db
