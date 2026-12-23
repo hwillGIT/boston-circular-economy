@@ -1,6 +1,11 @@
 /**
- * Keeps a record of this visit in this tab and sends it to the server: each choice as it is made, the
- * persona they add up to, the ZIP code, and what the visitor did. The id is a random number. It ends with the tab, so the next visit is new.
+ * @fileoverview visit.ts
+ *
+ * Think of this file as the clicker someone holds at a museum door. It counts that a visit
+ * happened and what the visitor looked for, and has no idea who walked in.
+ *
+ * Each visit gets a random number that lives in one browser tab. Close the tab and the number
+ * is gone, so the same person coming back tomorrow is a new visit to us.
  */
 
 import { getJourneyState, subscribeToJourney } from '../decision/journeyState';
@@ -13,12 +18,18 @@ import {
 } from '../lib/api';
 import { personaFromJourney } from './persona';
 
+/** Where the browser keeps this visit. */
 const STORAGE_KEY = 'boston-persona-visit';
+/** What a Massachusetts ZIP code looks like. Our counts are about neighborhoods here. */
 const MASSACHUSETTS_ZIP = /^0(1\d|2[0-7])\d{2}$/;
 
-// Used when the browser blocks storage. The visit then ends when the page reloads.
+/**
+ * A second copy of the visit, for browsers that refuse to store anything. It lasts until the
+ * page reloads.
+ */
 let current: PersonaVisitInput | undefined;
 
+/** Finds this visit, if there is one. */
 function read(): PersonaVisitInput | undefined {
   try {
     const stored = window.sessionStorage.getItem(STORAGE_KEY);
@@ -28,22 +39,31 @@ function read(): PersonaVisitInput | undefined {
   }
 }
 
-/** Counting never gets in the way of the visitor, so a failure here stays silent. */
+/**
+ * Keeps the visit in the browser and sends it to the server.
+ *
+ * Counting must never get in anyone's way. When it fails, the visitor hears nothing about it.
+ */
 function save(visit: PersonaVisitInput): void {
   current = visit;
   try {
     window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(visit));
   } catch {
-    // `current` holds the visit.
+    // The browser refused. `current` still has the visit.
   }
   void savePersonaVisit(visit).catch(() => undefined);
 }
 
+/**
+ * Adds something the visitor did. Doing the same thing again raises its count instead of adding
+ * a new line.
+ */
 function addEngagement(
   visit: PersonaVisitInput,
   kind: Engagement['kind'],
   placeId?: string,
 ): PersonaVisitInput {
+  /** Whether two lines are about the same action at the same place. */
   const same = (done: Engagement) => done.kind === kind && done.place_id === placeId;
   const before = visit.engagements.find(same);
   return {
@@ -55,7 +75,10 @@ function addEngagement(
   };
 }
 
-/** Counts the visit once, however many pages the visitor opens. */
+/**
+ * Starts a visit when the first page opens. More pages in the same tab still count as one
+ * visit.
+ */
 export function startVisit(): void {
   if (!read() && 'randomUUID' in crypto) {
     save({ visit_id: crypto.randomUUID(), choices: [], engagements: [] });
@@ -63,8 +86,10 @@ export function startVisit(): void {
 }
 
 /**
- * Records every answer that differs from the last one given to the same question, so a change of mind
- * adds to the trail and a page reload does not.
+ * Writes down every answer that is different from the last one to the same question.
+ *
+ * This keeps a trail of changed minds, such as "repair" first and "reuse" later. Reloading the
+ * page adds nothing to it.
  */
 function recordChoices(): void {
   const visit = read();
@@ -82,13 +107,19 @@ function recordChoices(): void {
   if (given.length > 0) save({ ...visit, choices: [...visit.choices, ...given] });
 }
 
-/** Follows the visitor's answers for as long as the page is open. */
+/** Listens to the notepad for as long as the site is open. */
 export const followChoices = () => subscribeToJourney(recordChoices);
 
-/** Gives the id that ties a "Did it work out?" answer to this visit. */
+/**
+ * The number of this visit. It connects a later "It was repaired" with the search that led
+ * there.
+ */
 export const currentVisitId = () => read()?.visit_id;
 
-/** Counts a search and keeps its answers as the persona. Going back to the same results is not new. */
+/**
+ * Counts a search and keeps the persona that goes with it. Going back to the same results does
+ * not count twice.
+ */
 export function recordSearch(persona: Persona, location: string | undefined): void {
   const visit = read();
   if (!visit) return;
@@ -99,7 +130,7 @@ export function recordSearch(persona: Persona, location: string | undefined): vo
   save(addEngagement({ ...visit, persona, zipcode }, 'search'));
 }
 
-/** Counts something the visitor did with one place. */
+/** Counts something the visitor did with one place, such as calling it. */
 export function recordEngagement(kind: Exclude<Engagement['kind'], 'search'>, placeId: string): void {
   const visit = read();
   if (visit) save(addEngagement(visit, kind, placeId));

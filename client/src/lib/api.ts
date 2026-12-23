@@ -1,9 +1,8 @@
 /**
- * Serves the names of `lib/api/index.ts` under the one import path `lib/api`.
+ * @fileoverview api.ts
  *
- * @remarks
- * 1. `export * from './api/index'` forwards each name that `api/index.ts` exports.
- * 2. An import of `lib/api` and an import of `lib/api/index` receive the same names.
+ * Lets the rest of the site write `lib/api` instead of `lib/api/index`. Everything itself lives
+ * in the `api` folder.
  */
 
 export * from './api/index';

@@ -1,4 +1,11 @@
-/** Asks how a visit went and credits the answer to a ZIP code. */
+/**
+ * @fileoverview VisitOutcome.tsx
+ *
+ * Asks one question after a visit: "Did it work out?"
+ *
+ * The answers are how we know whether the site helps at all. They are added up by ZIP code and
+ * never by person.
+ */
 
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
@@ -6,28 +13,40 @@ import { reportVisitOutcome, type VisitOutcome as Outcome } from '../lib/api';
 import { currentVisitId } from '../personas/visit';
 import './repairs.css';
 
+/**
+ * The answers a visitor can pick from. "It did not work out" is one of them, since a count of
+ * only happy endings would teach us nothing.
+ */
 const ANSWERS: Array<{ outcome: Outcome; label: string }> = [
   { outcome: 'repaired', label: 'It was repaired' },
   { outcome: 'donated', label: 'I gave it away' },
   { outcome: 'unresolved', label: 'It did not work out' },
 ];
 
+/** What a Massachusetts ZIP code looks like. */
 const MASSACHUSETTS_ZIP = /^0(1\d|2[0-7])\d{2}$/;
 
+/** What the question needs to know. */
 interface VisitOutcomeProps {
+  /** The place the visitor went to. */
   placeId: string;
-  /** Fills in the ZIP code when the visitor already gave one. */
+  /** Their ZIP code, if they gave it earlier. It saves them typing it again. */
   zipcode?: string;
-  /** Runs once the answer is saved, so the page does not ask again. */
+  /** Runs once the answer is safe, so the page stops asking. */
   onAnswered: () => void;
 }
 
+/** The question, its buttons, and the thank-you afterwards. */
 export function VisitOutcome({ placeId, zipcode: knownZip = '', onAnswered }: VisitOutcomeProps) {
   const [zipcode, setZipcode] = useState(MASSACHUSETTS_ZIP.test(knownZip) ? knownZip : '');
   const [weight, setWeight] = useState('');
   const [status, setStatus] = useState<'asking' | 'sending' | 'sent'>('asking');
   const [problem, setProblem] = useState('');
 
+  /**
+   * Checks the ZIP code and the weight, then sends the answer. When sending fails, the visitor
+   * can try again and keeps what they typed.
+   */
   const answer = async (outcome: Outcome) => {
     if (!MASSACHUSETTS_ZIP.test(zipcode)) {
       setProblem('Enter a five-digit Massachusetts ZIP code.');

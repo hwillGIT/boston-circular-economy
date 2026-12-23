@@ -1,11 +1,12 @@
 /**
- * Reads the provider directory for every screen.
+ * @fileoverview locations.ts
  *
- * The server gives one route, `GET /search`, which returns every provider. This file turns each
- * result into the `Location` that the screens use, and does the filtering, the distances, and the
- * ZIP code centres. When the server takes over one of those jobs, only this file changes.
+ * Think of this file as a librarian for places. The server hands over the whole catalog in one
+ * go, and this file finds what a visitor asked for: the right service, near the right ZIP code,
+ * closest first.
  *
- * Every function rejects with the error of `fetchJSON` when the request fails.
+ * The server may take over some of this work one day. Then only this file changes, and no page
+ * notices.
  */
 
 import type { components } from '../../api/schema';
@@ -13,12 +14,22 @@ import { SERVICE_TYPE_ACTIVITIES, type ServiceType } from '../activities';
 import { normalizeLocation, type Location, type LocationId, type MergedLocation } from '../types';
 import { ApiError, API_BASE, fetchJSON } from './client';
 
+/** One place as the server sends it. */
 type SearchResult = components['schemas']['SearchResult'];
 
+/** The size of the Earth, needed to measure distance on a round surface. */
 const EARTH_RADIUS_MILES = 3958.8;
+/** Turns miles into meters. */
 const METERS_PER_MILE = 1609.344;
 
-/** Narrows `getLocations`. Every field is optional, and a provider must match them all. */
+/**
+ * What a visitor is looking for. Leave a field out and it does not narrow the search. A place
+ * has to match everything that is filled in.
+ *
+ * - `page`, `limit`: which part of a long list to give.
+ * - `category`: the kind of item, such as "clothing".
+ * - `service-type`: "repair", "reuse", or "donate".
+ */
 export interface LocationFilters {
   page?: number;
   limit?: number;
@@ -34,9 +45,13 @@ export interface LocationFilters {
   all?: boolean;
 }
 
+/** A spot on the map. */
 type Point = { lat: number; lon: number };
 
-/** Gives the straight-line distance in miles. */
+/**
+ * Measures the distance between two spots in a straight line, as a bird would fly. Walking
+ * takes longer.
+ */
 function milesBetween(a: Point, b: Point): number {
   const rad = (degrees: number) => (degrees * Math.PI) / 180;
   const h =
@@ -45,7 +60,10 @@ function milesBetween(a: Point, b: Point): number {
   return 2 * EARTH_RADIUS_MILES * Math.asin(Math.sqrt(h));
 }
 
-/** Flattens one server result into the record that `normalizeLocation` reads. */
+/**
+ * Lays out one place the way the rest of the screens expect it. The server groups the address
+ * and contact details, and the screens want them side by side.
+ */
 function toMergedLocation(result: SearchResult): MergedLocation {
   const { address, contact, availability } = result;
   return {
@@ -69,14 +87,18 @@ function toMergedLocation(result: SearchResult): MergedLocation {
   };
 }
 
+/** Fetches the whole catalog of places. */
 async function loadDirectory(): Promise<MergedLocation[]> {
   const { results } = await fetchJSON<{ results: SearchResult[] }>(`${API_BASE}/search`);
   return results.map(toMergedLocation);
 }
 
 /**
- * Finds the middle of the providers listed under a ZIP code, which stands in for the centre of the
- * ZIP code. The results pages match the words of this error to show their own message.
+ * Finds the middle of a ZIP code by averaging the places listed in it.
+ *
+ * This is a stand-in for a real table of ZIP code centers. A ZIP code with no places has no
+ * middle, so the search stops with an error, and the results pages look for its exact words to
+ * show their own message.
  */
 function zipCentre(directory: MergedLocation[], zipcode: string): Point & { count: number } {
   const inZip = directory.filter((row) => row.postcode?.startsWith(zipcode));
@@ -87,7 +109,7 @@ function zipCentre(directory: MergedLocation[], zipcode: string): Point & { coun
   return { lat: mean('lat'), lon: mean('lon'), count: inZip.length };
 }
 
-/** Adds the distance from a point to each provider, nearest first. */
+/** Measures how far each place is from a spot, and puts the nearest first. */
 function byDistance(directory: MergedLocation[], from: Point): MergedLocation[] {
   return directory
     .map((row) => ({ ...row, distance_miles: milesBetween(from, row) }))
@@ -95,8 +117,10 @@ function byDistance(directory: MergedLocation[], from: Point): MergedLocation[] 
 }
 
 /**
- * Tells whether one service of a provider matches every service filter at once. A shop that
- * repairs shoes and sells clothing does not match a search for clothing repair.
+ * Says whether a place offers what the visitor wants, all in one service.
+ *
+ * A shop that repairs shoes and sells clothing does both halves of "clothing repair" without
+ * doing that, so one single service has to match everything.
  */
 function offers(row: MergedLocation, filters: LocationFilters): boolean {
   const named = filters.activity?.split(',').filter(Boolean);
@@ -113,11 +137,10 @@ function offers(row: MergedLocation, filters: LocationFilters): boolean {
 }
 
 /**
- * Gets the providers that match the filters.
+ * Gives the places that match a search.
  *
- * @returns One page of providers, 100 unless `limit` says otherwise, or every match with `all`.
- *   `meta.total` counts every match.
- * @throws `ApiError` with status 400 when no provider is listed under `zipcode`.
+ * It hands over 100 at a time unless told otherwise, or every match when `all` is set.
+ * `meta.total` always counts every match, so a page can say "showing 100 of 240".
  */
 export async function getLocations(
   filters: LocationFilters = {},
@@ -140,23 +163,22 @@ export async function getLocations(
   };
 }
 
-/** Gets every provider. */
+/** Gives every place there is. */
 export async function getAllLocations(): Promise<Location[]> {
   return (await getLocations({ all: true })).data;
 }
 
-/**
- * Gets one provider.
- *
- * @throws `ApiError` with status 404 when the directory has no provider with this id.
- */
+/** Gives one place, or an error when it is no longer listed. */
 export async function getLocation(id: LocationId): Promise<Location> {
   const row = (await loadDirectory()).find((candidate) => candidate.id === id);
   if (!row) throw new ApiError(404, 'NOT_FOUND', 'This provider is no longer listed.', null);
   return normalizeLocation(row);
 }
 
-/** Gets the providers within `radiusM` meters of a point, nearest first. */
+/**
+ * Gives the places around a spot, nearest first. The default reach is 2,000 meters, about a
+ * 25-minute walk.
+ */
 export async function getNearbyLocations(
   lat: number,
   lng: number,
@@ -168,7 +190,7 @@ export async function getNearbyLocations(
   return { data: near.map(normalizeLocation), meta: { limit: near.length, total: near.length } };
 }
 
-/** Gets the centre of a ZIP code and the number of providers it is averaged from. */
+/** Gives the middle of a ZIP code, and how many places that middle was worked out from. */
 export async function geocodeZip(
   zipcode: string,
 ): Promise<{ zipcode: string; lat: number; lon: number; count: number }> {

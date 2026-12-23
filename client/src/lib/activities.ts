@@ -1,27 +1,33 @@
-/** Groups the service activities of the shared data model by what a visitor wants to do. */
+/**
+ * @fileoverview activities.ts
+ *
+ * Sorts everything a place can do into the three things a visitor comes for: repair, reuse, or
+ * donate.
+ */
 
-/** Names a choice on `/search`. */
+/** What a visitor wants, in the words of the search page. */
 export type ServiceType = 'repair' | 'reuse' | 'donate';
 
 /**
- * Describes one way a working item finds its next use.
+ * One way to give a working item a second life, said three times: for the computer, for the
+ * visitor, and for the place.
  */
 export interface ReuseActivity {
-  /** Names the stored activity. */
+  /** The name in our data, such as `donation_drop`. */
   activity: string;
-  /** Labels what the visitor does. */
+  /** What the visitor does, such as "Drop off a donation". */
   userWords: string;
-  /** States what a provider that offers the activity does. `reuseActivitySentence` joins these phrases. */
+  /**
+   * What the place does, such as "takes donations dropped off". These join up into a sentence
+   * about a place.
+   */
   placeWords: string;
 }
 
 /**
- * Lists the eight reuse activities, in display order.
+ * The eight ways to reuse something, in the order the screens list them.
  *
- * @remarks
- * `optionAdapter.ts` keeps a service for the `reuse` goal when its activity is in this list, and
- * `ReuseCoverage` lists one row for each entry. Refill sits in the list as the eighth entry, so a
- * `reuse` journey asks for it and shows it with its own row.
+ * Every reuse screen reads this one list, so adding a ninth way here adds it everywhere.
  */
 export const REUSE_ACTIVITIES: ReuseActivity[] = [
   { activity: 'donation_drop', userWords: 'Drop off a donation', placeWords: 'takes donations dropped off' },
@@ -34,16 +40,13 @@ export const REUSE_ACTIVITIES: ReuseActivity[] = [
   { activity: 'refill', userWords: 'Refill a container', placeWords: 'refills containers' },
 ];
 
-/** Feeds the `reuse` service type of `/search` with the eight activity names of `REUSE_ACTIVITIES`. */
+/** Just the data names from the list above, for asking the server. */
 export const REUSE_ACTIVITY_NAMES: string[] = REUSE_ACTIVITIES.map((entry) => entry.activity);
 
 /**
- * Maps each service type of the `/search` route to its activities.
+ * Which services count for each choice on the search page.
  *
- * @remarks
- * `repair` maps to `repair_free` and `repair_paid`. `reuse` maps to the same array as
- * `REUSE_ACTIVITY_NAMES`, which includes the two donation activities. `donate` maps to
- * `donation_drop` and `donation_pick`, so a donation appears under both `reuse` and `donate`.
+ * Donating also counts as reuse, so a donation center shows up under both.
  */
 export const SERVICE_TYPE_ACTIVITIES: Record<ServiceType, string[]> = {
   repair: ['repair_free', 'repair_paid'],

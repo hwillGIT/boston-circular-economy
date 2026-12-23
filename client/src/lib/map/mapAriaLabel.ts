@@ -1,21 +1,12 @@
 /**
- * Writes the announcement of the map region from the provider count.
+ * @fileoverview mapAriaLabel.ts
  *
- * The map is a supplementary view of the provider list. The announcement
- * states the count and points to the list for full details. The count
- * sits inside the sentence, so one function owns the whole text and a
- * later translation replaces one string.
- *
- * @param count - The number of providers on the map.
- * @returns `Map view of 1 provider. Use the list for full details and
- *   contact information.` for 1. The same sentence with `<count> providers`
- *   for any other number, including 0.
- *
- * @example
- * mapAriaLabel(1);
- * // 'Map view of 1 provider. Use the list for full details and contact information.'
- * mapAriaLabel(2);
- * // 'Map view of 2 providers. Use the list for full details and contact information.'
+ * Describes the map to people who cannot see it.
+ */
+
+/**
+ * Says how many places the map shows, and points to the list, which has the same places in
+ * full. Nobody should have to use a map to get an address.
  */
 export function mapAriaLabel(count: number): string {
   return count === 1

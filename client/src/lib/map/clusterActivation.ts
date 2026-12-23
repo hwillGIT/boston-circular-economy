@@ -1,52 +1,36 @@
 /**
- * Decides cluster activation, as pure functions of plain numbers.
+ * @fileoverview clusterActivation.ts
  *
- * Activating a cluster button zooms to the expansion zoom of the cluster,
- * centred on it. When zooming cannot split the cluster, activation moves
- * focus to the first list entry of the cluster. The file also builds the text that a cluster button
- * shows and the label that a screen reader announces.
+ * When many places sit close together, the map shows one button with a number, such as "12
+ * providers". This file decides what happens when a visitor presses it.
  */
 
 import type { LocationId } from '../types';
 
-/** Names the outcome of a cluster activation: zoom to a level, or focus the first list entry. */
+/**
+ * The two things that can happen: move closer until the group splits up, or go to the first
+ * place in the list.
+ */
 export type ClusterActivation =
   | { action: 'zoom'; zoom: number }
   | { action: 'focus-first' };
 
 /**
- * Decides whether activating a cluster zooms or moves focus.
+ * Picks between those two.
  *
- * @param args - `currentZoom`, `expansionZoom`, and `maxZoom`.
- * @returns `{ action: 'focus-first' }` when `currentZoom >= maxZoom`, when
- *   `expansionZoom > maxZoom`, or when `expansionZoom <= currentZoom`.
- *   Otherwise `{ action: 'zoom', zoom: expansionZoom }`.
- * @remarks
- * An `expansionZoom` equal to `maxZoom` zooms, when `currentZoom` is lower.
- * An `expansionZoom` of `Infinity` gives `focus-first`.
- * Every comparison with `NaN` is false, so a `NaN` expansion zoom gives
- * `{ action: 'zoom', zoom: NaN }`.
- *
- * @example
- * resolveClusterActivation({ currentZoom: 10, expansionZoom: 12, maxZoom: 16 });
- * // { action: 'zoom', zoom: 12 }
- * resolveClusterActivation({ currentZoom: 16, expansionZoom: 17, maxZoom: 16 });
- * // { action: 'focus-first' }
- * resolveClusterActivation({ currentZoom: 12, expansionZoom: 12, maxZoom: 16 });
- * // { action: 'focus-first' }
+ * Moving closer is what people expect. Some places share one building, though, and no amount of
+ * zooming will separate them. The list can still tell them apart, so we go there.
  */
 export function resolveClusterActivation(args: {
-  /** The map's zoom when the cluster is activated. */
+  /** How close the map is right now. */
   currentZoom: number;
-  /** The zoom at which this cluster breaks apart
-   * (`getClusterExpansionZoom`). */
+  /** How close it has to be before this group splits up. */
   expansionZoom: number;
-  /** The map's maximum zoom (overzoom past the tile maxzoom). */
+  /** The closest the map can get. */
   maxZoom: number;
 }): ClusterActivation {
-  // Step 1: zooming cannot split the cluster in three cases. The map is at
-  // its maximum zoom, the expansion zoom is above the maximum, or the
-  // expansion zoom is not above the current zoom. Each case moves focus.
+  // Moving closer would not help: we are at the limit already, the group needs more than the
+  // limit, or it will not split up any further.
   if (
     args.currentZoom >= args.maxZoom ||
     args.expansionZoom > args.maxZoom ||
@@ -54,67 +38,31 @@ export function resolveClusterActivation(args: {
   ) {
     return { action: 'focus-first' };
   }
-  // Step 2: any other cluster zooms to the level where it splits.
+  // Move just close enough for the group to split up.
   return { action: 'zoom', zoom: args.expansionZoom };
 }
 
-/**
- * Picks the cluster member that the list shows first.
- *
- * @param memberIds - Takes any order. A repeated id counts once. The
- *   array stays unchanged.
- * @param orderedIds - The ids in the order the list shows them. The
- *   array stays unchanged.
- * @returns The first id of `orderedIds` that is also in `memberIds`.
- *   `null` when no id matches, including when either array is empty.
- *
- * @example
- * firstMemberInListOrder([5, 3], [1, 3, 5]); // 3
- * firstMemberInListOrder([9], [1, 3, 5]); // null
- */
+/** Finds which place in a group comes first in the list, or nothing when none of them is listed. */
 export function firstMemberInListOrder(
   memberIds: LocationId[],
   orderedIds: LocationId[],
 ): LocationId | null {
-  // Step 1: index the members for constant-time lookup.
+  // Looking something up in a set is quick, even in a big group.
   const members = new Set(memberIds);
-  // Step 2: walk the list order, so the first hit is the entry the list
-  // shows first.
+  // Go through the list from the top. The first match is the one we want.
   for (const id of orderedIds) {
     if (members.has(id)) return id;
   }
-  // Step 3: no listed id is a member.
+  // None of them is in the list.
   return null;
 }
 
-/**
- * Writes the count that a cluster button shows as text.
- *
- * @param count - The number of providers in the cluster.
- * @returns `1 provider` for 1. `<count> providers` for any other number,
- *   including 0.
- *
- * @example
- * clusterCountText(1); // '1 provider'
- * clusterCountText(12); // '12 providers'
- * clusterCountText(0); // '0 providers'
- */
+/** Writes the number on the button, with the right ending: "1 provider", "12 providers". */
 export function clusterCountText(count: number): string {
   return count === 1 ? '1 provider' : `${count} providers`;
 }
 
-/**
- * Writes the announcement of a cluster button: the count and the action.
- *
- * @param count - The number of providers in the cluster.
- * @returns One sentence, `<clusterCountText(count)> in this area — press
- *   Enter to zoom in`. One function builds the whole sentence, so a later
- *   translation replaces one string.
- *
- * @example
- * clusterAriaLabel(12); // '12 providers in this area — press Enter to zoom in'
- * clusterAriaLabel(1); // '1 provider in this area — press Enter to zoom in'
- */
+/** Writes what a screen reader says for the button, including what pressing it does. */
 export function clusterAriaLabel(count: number): string {
   return `${clusterCountText(count)} in this area — press Enter to zoom in`;
 }

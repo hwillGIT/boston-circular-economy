@@ -1,21 +1,29 @@
 /**
- * Holds the words for each stage of a repair request.
+ * @fileoverview stageText.ts
  *
- * The server owns the order of the stages. It sends the next ones a clinic can choose, so nothing
- * here repeats that order.
+ * A repair request moves through stages, a bit like a package on its way to you. This file has
+ * the words for each stage.
+ *
+ * The server decides which stage may follow which. It sends the possible next ones along, so
+ * this file never has to know the order.
  */
 
 import type { RepairStage } from '../lib/api';
 
+/** What we say about one stage. */
 interface StageText {
-  /** Names the stage on the tracking page and the clinic board. */
+  /** What the stage is called. */
   name: string;
-  /** Tells the visitor what happens now. */
+  /** What is happening right now, for the visitor who is waiting. */
   now: string;
-  /** Labels the button that moves a request to this stage. */
+  /** The words on the button that a clinic volunteer presses to get here. */
   action: string;
 }
 
+/**
+ * The words for every stage. TypeScript complains here as soon as the server gets a stage we
+ * have no words for.
+ */
 export const STAGE_TEXT: Record<RepairStage, StageText> = {
   submitted: {
     name: 'Sent to the clinic',
@@ -50,7 +58,10 @@ export const STAGE_TEXT: Record<RepairStage, StageText> = {
   },
 };
 
-/** Writes a time as people say it in Boston, such as `Thu, Jan 7, 6:30 PM`. */
+/**
+ * Writes a time the way people in Boston say it, such as "Thu, Jan 7, 6:30 PM". A clinic
+ * happens in Boston, so its times stay in Boston time wherever the visitor is.
+ */
 export function formatWhen(iso: string): string {
   return new Date(iso).toLocaleString('en-US', {
     weekday: 'short',
@@ -62,7 +73,7 @@ export function formatWhen(iso: string): string {
   });
 }
 
-/** Splits an eight-letter tracking code in two, so people can read it aloud. */
+/** Splits a tracking code in two halves. `ABCD-EFGH` is much easier to read over the phone. */
 export function formatCode(code: string): string {
   return `${code.slice(0, 4)}-${code.slice(4)}`;
 }

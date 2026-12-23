@@ -1,9 +1,11 @@
 /**
- * Owns the Explore page state: the provider load, the filters, the selection, and the map-move state.
+ * @fileoverview useExploreLocations.ts
  *
- * One hook owns the state, so the map, the legend, the sidebar list, and the detail panel read the
- * same filtered set.
+ * Think of this file as the brain of the Explore page. The map, the legend, and the list all
+ * show the same places, so one spot has to decide which places those are. When a visitor picks
+ * a filter in the legend, the list hears about it from here.
  */
+
 import type { LocationId } from '../lib/types';
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { getAllLocations, isServiceMissing, NO_PROVIDER_LIST } from '../lib/api';
@@ -11,96 +13,38 @@ import { requestIdOf } from '../lib/api/client';
 import type { Location } from '../lib/types';
 import { findNearestStation, getNearbyLines } from '../lib/mbta';
 
-/**
- * Tells the visitor that the provider load failed, in the sidebar list and the map area.
- * It names the action that a visitor can take: check the connection and try again.
- */
+/** What we say when the places could not be loaded, with something the visitor can try. */
 export const EXPLORE_PROVIDERS_ERROR =
   'We could not load the providers. Check your connection and try again.';
 
 /**
- * Loads the providers and owns the Explore filters, the selection, and the map-move state.
+ * Loads the places once, then narrows them down as the visitor searches and filters.
  *
- * @remarks
- * The hook runs in this order:
- *
- * 1. State. Each `useState` call below starts at the default that `@returns` lists.
- * 2. Load. `loadLocations` sets `loading`, clears `error` and `errorRequestId`, and awaits
- *    `getAllLocations()`. The first render runs it from an effect, and `retry` runs it again.
- * 3. Enrich. A provider with a station within 800 m gains `mbta_line`, `mbta_station`, and
- *    `walk_minutes` from `findNearestStation`. Any other provider passes through unchanged.
- * 4. Failure. A rejection sets `error` to `NO_PROVIDER_LIST` when `isServiceMissing`
- *    accepts it, else to `EXPLORE_PROVIDERS_ERROR`. It sets `errorRequestId` to the
- *    request id of an `ApiError`, else `null`. The rows of an earlier load stay in `locations`.
- * 5. Filter. `filteredLocations` applies the map bounds, the search text, the activity, the
- *    Massachusetts Bay Transportation Authority (MBTA) line, and the cost kind, in that order.
- * 6. Count. `costKindCounts` counts the set before the cost-kind filter, so each legend entry
- *    counts the providers that its pick would show.
- * 7. Map. `handleMapMove` stores the bounds, and `handleSearchArea` turns the stored bounds into the
- *    bounds filter.
- *
- * Two loads at once each set their state when their own promise settles, so the load that settles
- * last supplies `locations`.
- *
- * @returns An object with these fields:
- * - Load: `locations`, the loaded rows, starting `[]`. `loading`, starting `true`. `error` and
- *   `errorRequestId`, starting `null`. `retry`, the `loadLocations` callback.
- * - Filters, each with its setter: `searchQuery` (`''`), `activeActivity` (`null`), `activeMBTA`
- *   (`'all'`), and `activeCostKind` (`null`).
- * - Derived: `activityFilters` and `costKindCounts` are lists of `{ key, count }`, largest count
- *   first. Equal counts keep the order of first appearance. `filteredLocations` is the set of step 5.
- * - Selection, each with its setter: `selectedId` (`null`), `hoveredId` (`null`), and
- *   `showActivityForm` (`false`). `selectedLocation` is the row of `locations` with `selectedId`,
- *   or `null`. A filter that hides the row leaves it selected.
- * - Handlers: `handleMarkerClick(id)` and `handleCardClick(location)` select a row.
- *   `handleCloseDetail()` clears the selection.
- * - Map: `mapMoved` (`false`), `handleMapMove(bounds)`, and `handleSearchArea()`.
- * - Reset: `clearFilters()` sets each filter to its default, drops the bounds filter, and sets
- *   `mapMoved` to `false`.
- *
- * @example
- * // getAllLocations resolves three rows: id 1 at the Park Street coordinates (42.3564, -71.0624),
- * // id 2 at the Oak Grove coordinates, and id 3 at Worcester. Row 1 is `Park Tailor`, a
- * // `community` row with the activities `repair` and `resale_buy`.
- * const hook = useExploreLocations();
- * // After the load: hook.loading is false, and hook.locations[0] has mbta_line 'red',
- * // mbta_station 'Park Street' and walk_minutes 0. hook.locations[2] has no mbta fields.
- * hook.setSearchQuery('tailor'); // hook.filteredLocations ids: [1]
- * hook.setSearchQuery('tailor '); // ids: [] because the text is lowercased and not trimmed
- * hook.setSearchQuery('r');
- * hook.setActiveCostKind('professional');
- * // hook.costKindCounts: [{ key: 'community', count: 2 }, { key: 'professional', count: 1 }]
- * // hook.filteredLocations ids: [2]
- * // A rejection with ApiError(500, 'X', 'boom', 'req-9') gives hook.error equal to
- * // EXPLORE_PROVIDERS_ERROR and hook.errorRequestId equal to 'req-9'.
+ * It hands the page everything it needs: the places to show, the choices made so far, and the
+ * actions behind each button.
  */
 export function useExploreLocations() {
   const [locations, setLocations] = useState<Location[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  // The request id of the failed load. The error view shows it as a reference that a visitor can
-  // quote in feedback.
+  // The number that goes with a problem. A visitor can mention it in feedback.
   const [errorRequestId, setErrorRequestId] = useState<string | null>(null);
 
-  // The search text, the activity, and the MBTA line feed step 5. Each pick narrows the set, and
-  // the bounds filter resets with them.
+  // What the visitor is looking for. Changing any of these three also lets go of the chosen
+  // area.
   const [searchQuery, setSearchQuery] = useState('');
   const [activeActivity, setActiveActivity] = useState<string | null>(null);
   const [activeMBTA, setActiveMBTA] = useState('all');
 
-  // The legend pick: the marker kind that the map and the list show, or null for all kinds.
-  // The pick stays across the other filters, and the legend counts describe the current set. A
-  // count of 0 therefore explains an empty list.
+  // The color picked in the legend, or `null` for all of them.
   const [activeCostKind, setActiveCostKind] = useState<string | null>(null);
 
-  // The selected row feeds the detail panel, the hovered row feeds the marker highlight, and the
-  // flag opens the activity log form.
+  // The place that is open, the one under the mouse, and whether the activity form is showing.
   const [selectedId, setSelectedId] = useState<LocationId | null>(null);
   const [hoveredId, setHoveredId] = useState<LocationId | null>(null);
   const [showActivityForm, setShowActivityForm] = useState(false);
 
-  // The map reports its bounds on each move. `mapBounds` holds the latest report, `mapMoved` shows
-  // the search-this-area button, and `boundsFilter` holds the bounds that step 5 applies.
+  // Where the map is now, whether to offer "Search this area", and the area that was searched.
   const [mapMoved, setMapMoved] = useState(false);
   const [mapBounds, setMapBounds] = useState<{
     north: number;
@@ -115,15 +59,18 @@ export function useExploreLocations() {
     west: number;
   } | null>(null);
 
-  // Step 2: the load is a callback, so `retry` can run it again from the failure view in the
-  // sidebar or in the map area.
+  /**
+   * Gets all places from the server and adds the nearest subway stop to each.
+   *
+   * The "try again" button calls this too, which is why it stands on its own.
+   */
   const loadLocations = useCallback(() => {
     setLoading(true);
     setError(null);
     setErrorRequestId(null);
     getAllLocations()
       .then((locs) => {
-        // Step 3: the nearest station of each row, when one lies within the radius.
+        // Add the nearest subway stop, for places that have one within walking distance.
         const enriched = locs.map((loc) => {
           const nearest = findNearestStation(loc.lat, loc.lng);
           if (nearest) {
@@ -139,7 +86,7 @@ export function useExploreLocations() {
         setLocations(enriched);
         setLoading(false);
       })
-      // Step 4: the failure view shows the fixed message, and the request id when the error has one.
+      // Say what happened in plain words, and keep the reference number if there is one.
       .catch((err: unknown) => {
         setError(isServiceMissing(err) ? NO_PROVIDER_LIST : EXPLORE_PROVIDERS_ERROR);
         setErrorRequestId(requestIdOf(err));
@@ -147,13 +94,15 @@ export function useExploreLocations() {
       });
   }, []);
 
-  // The first render starts the load.
+  /** Loads the places as soon as the page opens. */
   useEffect(() => {
     loadLocations();
   }, [loadLocations]);
 
-  // The activity filters: each distinct activity of the loaded rows with its row count, largest
-  // count first.
+  /**
+   * The services a visitor can filter by, with the most common one first. We build the list
+   * from the loaded places, so nobody can pick a filter that finds nothing.
+   */
   const activityFilters = useMemo(() => {
     const activities = new Map<string, number>();
     for (const loc of locations) {
@@ -168,10 +117,10 @@ export function useExploreLocations() {
       .map(([key, count]) => ({ key, count }));
   }, [locations]);
 
-  // Step 5: the bounds, search, activity, and MBTA filters. The bounds keep a row on an edge.
-  // The search text is lowercased and not trimmed, and it matches the name, the address, or any
-  // activity as a substring. The MBTA filter keeps a row whose `getNearbyLines` result holds the
-  // line.
+  /**
+   * The places that are left after the area, the search text, the service, and the subway line
+   * have been applied.
+   */
   const baseFilteredLocations = useMemo(() => {
     let result = locations;
 
@@ -209,8 +158,12 @@ export function useExploreLocations() {
     return result;
   }, [locations, searchQuery, activeActivity, activeMBTA, boundsFilter]);
 
-  // Step 6: the providers of each cost kind in the set from step 5, before the legend pick. Only
-  // kinds present in the set are listed.
+  /**
+   * How many of those are free, paid, or a mix. The legend shows these numbers.
+   *
+   * They are counted before the legend's own filter, so the visitor can see what the other
+   * choices would bring.
+   */
   const costKindCounts = useMemo(() => {
     const counts = new Map<string, number>();
     for (const loc of baseFilteredLocations) {
@@ -221,31 +174,40 @@ export function useExploreLocations() {
       .map(([key, count]) => ({ key, count }));
   }, [baseFilteredLocations]);
 
-  // Step 5, last filter: the legend pick narrows the set to one cost kind.
+  /** The places on the screen, after the legend's filter as well. */
   const filteredLocations = useMemo(() => {
     if (!activeCostKind) return baseFilteredLocations;
     return baseFilteredLocations.filter((l) => l.type === activeCostKind);
   }, [baseFilteredLocations, activeCostKind]);
 
-  // The selection reads from all loaded rows, so a row that a filter hides stays selected.
+  /**
+   * The place whose details are open. It is looked up among all places, so its details stay
+   * open even when a new filter hides it from the list.
+   */
   const selectedLocation = useMemo(
     () => locations.find((l) => l.id === selectedId) || null,
     [locations, selectedId],
   );
 
+  /** Opens a place that was picked on the map. */
   const handleMarkerClick = useCallback((id: LocationId) => {
     setSelectedId(id);
   }, []);
 
+  /** Opens a place that was picked in the list. */
   const handleCardClick = useCallback((loc: Location) => {
     setSelectedId(loc.id);
   }, []);
 
+  /** Closes the details. */
   const handleCloseDetail = useCallback(() => {
     setSelectedId(null);
   }, []);
 
-  // Step 7: each map move stores the new bounds and shows the search-this-area button.
+  /**
+   * Notes where the map is now, and brings up the "Search this area" button. The list waits for
+   * that button, because places that vanish while someone drags the map are confusing.
+   */
   const handleMapMove = useCallback(
     (bounds: { north: number; south: number; east: number; west: number }) => {
       setMapBounds(bounds);
@@ -254,8 +216,7 @@ export function useExploreLocations() {
     [],
   );
 
-  // Step 7: the button turns the stored bounds into the bounds filter and hides itself. Without
-  // stored bounds the call changes nothing.
+  /** Narrows the places to the part of the map in view. */
   const handleSearchArea = useCallback(() => {
     if (mapBounds) {
       setBoundsFilter(mapBounds);
@@ -263,8 +224,7 @@ export function useExploreLocations() {
     }
   }, [mapBounds]);
 
-  // Resets each filter at once. After an empty area search, the search text, activity, and MBTA line
-  // can already hold their defaults, so the effect below would leave the bounds filter in place.
+  /** Undoes every filter at once. */
   const clearFilters = useCallback(() => {
     setSearchQuery('');
     setActiveActivity(null);
@@ -274,8 +234,10 @@ export function useExploreLocations() {
     setMapMoved(false);
   }, []);
 
-  // A change of search text, activity, or MBTA line starts a new search, so the bounds filter and
-  // the button clear. The legend pick leaves the bounds filter in place.
+  /**
+   * Forgets the chosen area when the visitor searches for something else. They would otherwise
+   * search in a corner of the map they had long left.
+   */
   useEffect(() => {
     setBoundsFilter(null);
     setMapMoved(false);

@@ -1,40 +1,26 @@
 /**
- * Exports the TanStack Query `QueryClient` with the default options for the queries of `api/`.
+ * @fileoverview queryClient.ts
  *
- * Both defaults apply to a query that sets no value of its own. `searchQueryOptions` sets its own
- * `staleTime`, and the resolved value for that query is 600 000 ms.
+ * Think of this file as the shared notebook for server answers. When two pages need the same
+ * list, the second one reads the notebook instead of asking the server again.
  */
 
 import { QueryClient } from '@tanstack/react-query'
 import { ApiError } from './client'
 
 /**
- * Sets the defaults below for every query of the client.
+ * The notebook itself, with two house rules for every page:
  *
- * - `staleTime`: 60 000 ms. Fetched data stays fresh for 60 seconds.
- * - `retry`: a function. `retry(failureCount, error)` is true when `failureCount` is below 1 and
- *   `error` is not an `ApiError` with a `status` below 500.
- *
- * The first failure has `failureCount` 0, so a query runs at most twice. A second failure
- * rejects at once. An `ApiError` with status 500 or more retries, and so does an error that is
- * not an `ApiError`, such as a rejection of `fetch`.
- *
- * @example
- * // Run with a stub `fetch` and a `QueryObserver` on `searchQueryOptions`:
- * // 404 with {"detail":"x"}: 1 request, status 'error', ApiError 404.
- * // 503 with {"detail":"Location data is not available yet."}: 2 requests, about 1 s apart, then
- * //   status 'error', ApiError 503.
- * // retry(0, new ApiError(404, {})); // false
- * // retry(0, new ApiError(500, {})); // true
- * // retry(0, new TypeError('Failed to fetch')); // true
- * // retry(1, new ApiError(500, {})); // false
+ * - An answer counts as fresh for one minute, so moving between pages does not reload it.
+ * - A failed request gets one more try, but only when trying again could help. A server that is
+ *   down may recover. A request that the server calls wrong will be wrong the second time too.
  */
 export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       staleTime: 60_000,
-      // Only the first failure retries. A status below 500 is a client error, which the same
-      // request repeats, so that error rejects at once.
+      // Try once more, but only when the server had a problem. A mistake in the question (a
+      // status below 500) would get the same answer again.
       retry: (failureCount, error) =>
         failureCount < 1 && !(error instanceof ApiError && error.status < 500),
     },

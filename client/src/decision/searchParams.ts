@@ -1,10 +1,11 @@
 /**
- * Defines the search URL contract of `/search`: four parameters, a parse step, and a strict check.
+ * @fileoverview searchParams.ts
  *
- * The parameters are `zipcode`, `radius`, `category`, and `service-type`. `parseSearchParams` keeps
- * the raw values, so a bad value reaches the page, and the route still renders. The page reports the
- * value in plain words. `checkSearchParams` turns the raw values into typed values or a list of
- * problem sentences.
+ * Reads and checks the address of the search page, such as
+ * `/search?zipcode=02118&radius=5&service-type=repair`.
+ *
+ * People share these links, shorten them, and type them by hand. A mistake gets a clear
+ * sentence about what is wrong instead of an empty page.
  */
 
 import type { ServiceType } from '../lib/activities';
@@ -12,7 +13,7 @@ import type { ServiceType } from '../lib/activities';
 /** Names the three service types that `/search` accepts. */
 export type { ServiceType };
 
-/** Names the six item categories that `/search` accepts. */
+/** The groups of items the search knows. */
 export type ItemCategory =
   | 'shoes'
   | 'electronics'
@@ -21,7 +22,7 @@ export type ItemCategory =
   | 'furniture'
   | 'tools';
 
-/** Lists the item categories, in the order the error sentence lists them. */
+/** The same groups as a list, for checking and for filling the menu. */
 export const ITEM_CATEGORIES: ItemCategory[] = [
   'shoes',
   'electronics',
@@ -31,70 +32,43 @@ export const ITEM_CATEGORIES: ItemCategory[] = [
   'tools',
 ];
 
-/** Lists the service types, in the order the error sentence lists them. */
+/** The three things a visitor can search for. */
 export const SERVICE_TYPES: ServiceType[] = ['repair', 'reuse', 'donate'];
 
-/** Caps the search radius in miles. A radius above it is a problem in `checkSearchParams`. */
+/** The largest circle someone can search in. Beyond this it is no longer a search near Boston. */
 export const MAX_RADIUS_MILES = 50;
 
-/**
- * Tells whether text is one of the six item categories.
- *
- * @param value - The text to test. The test is case-sensitive.
- * @returns `true` for `shoes`, `electronics`, `clothing`, `books`, `furniture`, and `tools`, and
- *   `false` for any other text, including `''`, `Tools`, and `toString`.
- *
- * @example
- * isItemCategory('tools'); // true
- * isItemCategory('Tools'); // false
- */
+/** Checks that a word is one of our groups. */
 export function isItemCategory(value: string): value is ItemCategory {
   return (ITEM_CATEGORIES as string[]).includes(value);
 }
 
+/** Checks that a word is one of the three things to search for. */
 function isServiceType(value: string): value is ServiceType {
   return (SERVICE_TYPES as string[]).includes(value);
 }
 
-/**
- * Holds the raw search params as the router carries them.
- *
- * @remarks
- * The router coerces a numeric-looking value to a number, so `zipcode` is a `number` for `90210` and
- * a `string` for `02131`. The type keeps the form the router gave, so the URL that the router writes
- * back stays clean: a string `'90210'` would serialize as `%2290210%22`. `checkSearchParams` turns
- * the ZIP into a five-digit string.
- */
+/** What the address says, before anyone has checked it. */
 export interface SearchParams {
-  /** Holds the ZIP code, as a string or the number that the router coerced it to. */
+  /**
+   * The ZIP code. The router turns anything that looks like a number into one, so `02118` can
+   * arrive as `2118`.
+   */
   zipcode?: string | number;
-  /** Sets the radius in miles. The value can be `NaN` when the URL text is not a number. */
+  /** How many miles around it to search. */
   radius?: number;
-  /** Holds the item category text. `checkSearchParams` tests it against the six categories. */
+  /** The group of items, if the visitor chose one. */
   category?: string;
-  /** Holds the service type text. `checkSearchParams` tests it against the three service types. */
+  /** Repair, reuse, or donate. */
   'service-type'?: string;
 }
 
 /**
- * Reads the four search parameters from the router search object.
- *
- * @param raw - The search object from the router. The object stays unchanged.
- * @returns A new `SearchParams` with four keys. By key:
- *   - `zipcode`: a string, or an integer number. Any other value gives `undefined`.
- *   - `radius`: `Number(value)` for a string or a number. Any other type gives `undefined`. The text
- *     `''` gives 0, the text `abc` gives `NaN`, and `Infinity` stays `Infinity`.
- *   - `category` and `service-type`: a string is kept, and any other type gives `undefined`.
- *
- * @example
- * parseSearchParams({ zipcode: '02131', radius: '5', category: 'tools', 'service-type': 'repair' });
- * // { zipcode: '02131', radius: 5, category: 'tools', 'service-type': 'repair' }
- * parseSearchParams({ zipcode: 90210, radius: '', category: 1 });
- * // { zipcode: 90210, radius: 0, category: undefined, 'service-type': undefined }
- * parseSearchParams({ zipcode: 2.5, radius: 'abc' });
- * // { zipcode: undefined, radius: NaN, category: undefined, 'service-type': undefined }
+ * Picks the four answers out of the address without judging them. `checkSearchParams` does the
+ * judging, so the page can explain what is wrong.
  */
 export function parseSearchParams(raw: Record<string, unknown>): SearchParams {
+  /** Keeps a value only when it is text. */
   const asString = (value: unknown): string | undefined =>
     typeof value === 'string' ? value : undefined;
   const zipcodeRaw = raw.zipcode;
@@ -116,69 +90,50 @@ export function parseSearchParams(raw: Record<string, unknown>): SearchParams {
   };
 }
 
-/** Holds the search parameters after `checkSearchParams` accepts them. */
+/**
+ * The same four answers after they passed the check. A page that has these can search right
+ * away.
+ */
 export interface ValidSearchParams {
-  /** Holds five digits, as a string. */
+  /** Five digits, including a zero at the front. */
   zipcode: string;
-  /** Holds a finite number of miles from above 0 up to `MAX_RADIUS_MILES`. */
+  /** Miles, more than zero and no more than the limit. */
   radius: number;
-  /** Holds the item category, or `undefined` for all categories. */
+  /** The group of items. Nothing here means every group. */
   category?: ItemCategory;
+  /** What to search for. */
   serviceType: ServiceType;
 }
 
-/** Holds the result of `checkSearchParams`: typed parameters, or one sentence for each problem. */
+/** The verdict: either good answers, or a list of sentences about what is wrong. */
 export type SearchCheck =
   | { valid: true; params: ValidSearchParams }
   | { valid: false; problems: string[] };
 
 /**
- * Checks the four search parameters and returns typed values or the list of problems.
+ * Checks the four answers and collects every problem at once, so nobody has to fix a link one
+ * mistake at a time.
  *
- * @param search - The raw parameters from `parseSearchParams`. The object stays unchanged.
- * @returns `{ valid: true, params }` when no problem exists. `params.zipcode` is five digits,
- *   `params.radius` is the number, `params.category` is `undefined` when absent, and
- *   `params.serviceType` is the typed service type. Otherwise `{ valid: false, problems }`, with one
- *   sentence for each failed rule in the order ZIP, radius, category, service type.
- * @remarks The rules, by parameter:
- *   - `zipcode`: a number is written as a string and padded with `0` on the left to 5 characters. The
- *     text must then be exactly five digits. A missing or `''` ZIP is its own problem.
- *   - `radius`: `undefined` and `NaN` read as missing. `Infinity` and any value of 0 or less must be
- *     more than zero miles. A value above 50 is a problem.
- *   - `category`: `undefined` means all categories. Any defined value, including `''`, must be one
- *     of the six categories.
- *   - `service-type`: a missing or `''` value is its own problem. Any other value must be one of the
- *     three service types.
- *
- * @example
- * checkSearchParams({ zipcode: 2131, radius: 5, 'service-type': 'reuse' });
- * // { valid: true, params: { zipcode: '02131', radius: 5, category: undefined, serviceType: 'reuse' } }
- * checkSearchParams({ zipcode: '0213', radius: 50.5, category: 'toys', 'service-type': 'x' });
- * // { valid: false, problems: [
- * //   'The ZIP code must be exactly five digits.',
- * //   'The search radius must be 50 miles or less.',
- * //   'The item category must be shoes, electronics, clothing, books, furniture, or tools.',
- * //   'The service type must be repair, reuse, or donate.' ] }
+ * A ZIP code that lost its first zero gets it back here.
  */
 export function checkSearchParams(search: SearchParams): SearchCheck {
-  // Step 1: collect one sentence for each failed rule. Step 6 returns the list or the typed values.
+  // Collect every problem before giving the verdict.
   const problems: string[] = [];
 
-  // Step 2: write a numeric ZIP as a string. The router drops a leading zero, so the padding restores
-  // it for any number shorter than five digits.
+  // The router turned `02118` into the number 2118. This puts the zero back.
   const zipcode =
     typeof search.zipcode === 'number'
       ? String(search.zipcode).padStart(5, '0')
       : search.zipcode;
 
-  // Step 3: the ZIP rules.
+  // The ZIP code.
   if (!zipcode) {
     problems.push('The ZIP code is missing from the link.');
   } else if (!/^\d{5}$/.test(zipcode)) {
     problems.push('The ZIP code must be exactly five digits.');
   }
 
-  // Step 4: the radius rules, from missing to too large.
+  // The distance.
   if (search.radius === undefined || Number.isNaN(search.radius)) {
     problems.push('The search radius is missing from the link.');
   } else if (!Number.isFinite(search.radius) || search.radius <= 0) {
@@ -187,7 +142,7 @@ export function checkSearchParams(search: SearchParams): SearchCheck {
     problems.push(`The search radius must be ${MAX_RADIUS_MILES} miles or less.`);
   }
 
-  // Step 5: the category and service-type rules. An absent category passes and means all categories.
+  // The group of items and the kind of help. Leaving out the group means "everything".
   if (search.category !== undefined && !isItemCategory(search.category)) {
     problems.push(
       'The item category must be shoes, electronics, clothing, books, furniture, or tools.',
@@ -200,8 +155,7 @@ export function checkSearchParams(search: SearchParams): SearchCheck {
     problems.push('The service type must be repair, reuse, or donate.');
   }
 
-  // Step 6: any problem returns the list. Otherwise the casts are safe, because steps 3 to 5 checked
-  // each value.
+  // Any problem means the address does not work. Otherwise every value has been checked by now.
   if (problems.length > 0) return { valid: false, problems };
 
   return {
@@ -215,14 +169,7 @@ export function checkSearchParams(search: SearchParams): SearchCheck {
   };
 }
 
-/**
- * Names a service type for use inside a sentence.
- *
- * @returns `repair` for `repair`, `reuse` for `reuse`, and `donation` for `donate`.
- *
- * @example
- * serviceTypeLabel('donate'); // 'donation'
- */
+/** Names what is being searched for, in the middle of a sentence. */
 export function serviceTypeLabel(serviceType: ServiceType): string {
   switch (serviceType) {
     case 'repair':
@@ -234,14 +181,7 @@ export function serviceTypeLabel(serviceType: ServiceType): string {
   }
 }
 
-/**
- * Gives the page title for a service type.
- *
- * @returns `Your repair options`, `Your reuse options`, or `Your donation options`.
- *
- * @example
- * serviceTypeTitle('reuse'); // 'Your reuse options'
- */
+/** Names it as the title of the page. */
 export function serviceTypeTitle(serviceType: ServiceType): string {
   switch (serviceType) {
     case 'repair':
@@ -254,15 +194,8 @@ export function serviceTypeTitle(serviceType: ServiceType): string {
 }
 
 /**
- * Keeps the search params that lead back to a `/search` list.
- *
- * @param search - The search params of a page URL. The object stays unchanged.
- * @returns A new object: the four params as given when `checkSearchParams` accepts them, else `{}`.
- *
- * @example
- * searchContext({ zipcode: '02124', radius: 5, 'service-type': 'repair' });
- * // { zipcode: '02124', radius: 5, category: undefined, 'service-type': 'repair' }
- * searchContext({ zipcode: '02124' }); // {}
+ * Keeps the search with a link to a place, so "back" returns to the same list. A broken search
+ * is dropped, since going back to it would help nobody.
  */
 export function searchContext(search: SearchParams): SearchParams {
   if (!checkSearchParams(search).valid) return {};

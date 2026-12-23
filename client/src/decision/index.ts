@@ -1,15 +1,8 @@
 /**
- * Re-exports the public surface of the decision journey.
+ * @fileoverview index.ts
  *
- * @remarks
- * Each re-export group forwards one part of the journey, in this order:
- *
- * 1. Shared layout: `ChoiceCards`, `DecisionLayout`, and `StickyActionBar` with their prop types.
- * 2. Journey steps: `GoalStep`, `ItemsStep`, and `PreferencesStep` with their route and field types.
- * 3. Result and detail views: `DecisionEmptyState`, `OptionDetail`, `RegistrationForm` with
- *    `RegistrationErrors`, `ResultCards`, `RecycleCoverage`, and `ReuseCoverage`.
- * 4. Journey data and rules, each forwarded whole from its module: `journeyState`,
- *    `journeySearchParams`, `optionAdapter`, `resultRequestPlan`, `resultSummary`, and `searchParams`.
+ * The front door to the guided questions. Other folders take what they need from here, and do
+ * not have to know which file it lives in.
  */
 
 export { ChoiceCards } from './ChoiceCards';

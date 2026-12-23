@@ -1,10 +1,23 @@
-/** Turns a visitor's answers into a persona, and a persona into words. */
+/**
+ * @fileoverview persona.ts
+ *
+ * A persona is what a visitor told us, put together: what they want to do, with what, and how
+ * far they would go. It never says who they are.
+ *
+ * This file makes a persona out of the answers, and turns one back into a sentence people can
+ * read.
+ */
 
 import { itemCategory, type JourneyState } from '../decision/journeyState';
 import type { ValidSearchParams } from '../decision/searchParams';
 import type { Persona } from '../lib/api';
 
-/** Leaves out brand, model, and any item we do not know, because a visitor can type those freely. */
+/**
+ * Builds a persona from the answers on the notepad.
+ *
+ * Visitors can type anything into the brand and model fields, even a name or a phone number.
+ * Those fields are left out here, so nothing personal slips into our counts.
+ */
 export function personaFromJourney(journey: JourneyState): Persona {
   const categories = journey.items.map((item) => itemCategory(item.type));
   return {
@@ -21,7 +34,10 @@ export function personaFromJourney(journey: JourneyState): Persona {
   };
 }
 
-/** Adds the choices of a `/search` address to the answers given on the way there. */
+/**
+ * Builds a persona for someone who used the search page. What they searched for counts more
+ * than older answers on the notepad.
+ */
 export function personaFromSearch(search: ValidSearchParams, journey: JourneyState): Persona {
   return {
     ...personaFromJourney(journey),
@@ -31,6 +47,7 @@ export function personaFromSearch(search: ValidSearchParams, journey: JourneySta
   };
 }
 
+/** Everyday words for every answer we know. */
 const WORDS: Record<string, string> = {
   repair: 'repair it',
   reuse: 'give it to someone else',
@@ -50,7 +67,10 @@ const WORDS: Record<string, string> = {
   drive: 'by car',
 };
 
-/** Gives, for example, "Repair it, clothing, saving money, public transit, within 3 miles". */
+/**
+ * Puts a persona into words, such as "Repair it, clothing, saving money, public transit, within
+ * 3 miles".
+ */
 export function describePersona(persona: Persona): string {
   const answers = [
     persona.goal,

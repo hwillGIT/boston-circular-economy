@@ -1,152 +1,100 @@
 /**
- * Defines the contract between the map facade and a map engine.
+ * @fileoverview MapProviderInterface.ts
  *
- * `MapProvider` lists the calls that an engine implements. `MarkerLocation`
- * and `MapOptions` are the data that those calls take. Each call below
- * states its contract once.
+ * Think of this file as the job description for map software. Anything that can do everything
+ * on this list can be our map. The remote control in `MapFacade.ts` relies on the list, and
+ * `MapLibreProvider.ts` does the work.
  */
+
 import type { LocationId } from '../types';
 import type { TileStatus } from './tileStatus';
 
-/** Describes one provider on the map. */
+/** What the map needs to know about one place to draw it and to describe it out loud. */
 export interface MarkerLocation {
-  /** Identifies the marker. Click callbacks report it. */
+  /** The place's name tag, handed back when the visitor picks it. */
   id: LocationId;
-  /** Gives the latitude in degrees. */
+  /** How far north it is, in degrees. */
   lat: number;
-  /** Gives the longitude in degrees. */
+  /** How far east it is, in degrees. Boston's are negative, since it lies west of London. */
   lng: number;
-  /** Selects the colour of the marker in the `colorMap` of `addMarkers`, as the cost type. */
+  /** Its cost group, which picks the color. */
   type: string;
-  /** Opens the marker announcement with the provider name. */
+  /** Its name, shown on the marker and read out first by a screen reader. */
   name: string;
-  /** Adds plain-words service text to the marker announcement. */
+  /** What it does, in plain words, for a screen reader. */
   service?: string;
-  /** Ends the marker's aria-label with the street address in plain words
-   * (name, service in plain words, address). */
+  /** Its street address, for a screen reader. */
   address?: string;
 }
 
-/** Configures `MapProvider.init`. The provider supplies the default of an absent field. */
+/**
+ * How the map should look when it opens. Leave something out and the map picks a sensible
+ * start.
+ */
 export interface MapOptions {
-  /** Centres the start view, as `[lat, lng]`. */
+  /** The middle of the first view, north first and then east. */
   center?: [number, number];
-  /** Sets the start zoom. */
+  /** How close the first view is. A bigger number is closer. */
   zoom?: number;
-  /** Sets the lowest zoom that the map allows. */
+  /** The farthest out a visitor can go. */
   minZoom?: number;
-  /** Sets the highest zoom that the map allows. */
+  /** The closest in a visitor can go. */
   maxZoom?: number;
-  /** Names the map region for assistive technology, announced once when
-   * the map receives focus. */
+  /** What a screen reader calls the map. */
   ariaLabel?: string;
 }
 
 /**
- * Lists the calls of a map engine.
+ * Everything a map has to be able to do.
  *
- * @remarks
- * Each registration call (`onMarkerClick`, `onClusterFocusFirst`,
- * `onMapMove`, `onTileStatus`) keeps one callback. A new registration
- * replaces the previous callback.
+ * Each "tell me when" request remembers one listener. Asking again replaces the earlier one.
  */
 export interface MapProvider {
   /**
-   * Creates the map in the element that has the `id`.
-   *
-   * @param containerId - The `id` of an element in the document.
-   * @param options - The start settings. The provider supplies each default.
-   * @throws Error when no element has the `id`, and when the engine cannot
-   *   start, for example when the browser has no WebGL2 context.
-   * @remarks
-   * A call on a provider that has a map returns.
+   * Draws the map in the part of the page with this name. It fails when that part is missing,
+   * or when the browser cannot draw maps.
    */
   init(containerId: string, options?: MapOptions): void;
-  /** Removes the map and every marker, and resets the render state. */
+  /** Takes the map down and forgets everything on it. */
   destroy(): void;
   /**
-   * Shows the locations as markers.
-   *
-   * @param locations - The providers in list order. A location without
-   *   usable coordinates is left off the map.
-   * @param colorMap - A colour for each `type`, with a `default` key for
-   *   any other type.
-   * @remarks
-   * Each call sets the whole marker set, so a new set replaces the
-   * previous one. Before the map exists, the call returns.
+   * Shows these places, in the colors given for each cost group. A place without a known spot
+   * is left off.
    */
   addMarkers(locations: MarkerLocation[], colorMap: Record<string, string>): void;
-  /** Removes every marker and cluster from the map. */
+  /** Takes every place off the map. */
   clearMarkers(): void;
-  /**
-   * Moves the camera to a point.
-   *
-   * @param lat - Latitude in degrees.
-   * @param lng - Longitude in degrees.
-   * @param zoom - The target zoom. The provider supplies the default.
-   */
+  /** Moves the view to one spot. */
   flyTo(lat: number, lng: number, zoom?: number): void;
   /**
-   * Fits the camera to the bounding box of the points.
-   *
-   * @param locations - The points. An empty array leaves the camera in place.
-   * @param padding - Pixels around the box. The provider supplies the default.
+   * Zooms so that all of these places fit, with some room around the edge. No places means no
+   * movement.
    */
   fitBounds(locations: Array<{ lat: number; lng: number }>, padding?: number): void;
-  /**
-   * Draws a walking route between two points and fits the view to it.
-   *
-   * @param fromLat - Start latitude in degrees.
-   * @param fromLng - Start longitude in degrees.
-   * @param toLat - End latitude in degrees.
-   * @param toLng - End longitude in degrees.
-   * @returns A promise that resolves when the route is drawn, and also when
-   *   the route request fails. A failure goes to `console.error`.
-   * @remarks
-   * A new call removes the previous route first.
-   */
+  /** Draws a walking route between two spots and zooms to it. */
   showRoute(fromLat: number, fromLng: number, toLat: number, toLng: number): Promise<void>;
-  /** Removes the route line. */
+  /** Removes the walking route. */
   clearRoute(): void;
-  /**
-   * Marks one location as selected. A new call replaces the previous mark.
-   *
-   * @param locationId - The `id` of a location.
-   */
+  /** Makes one place stand out, and lets go of the one before it. */
   highlightMarker(locationId: LocationId): void;
-  /** Removes the selected mark. */
+  /** Lets go of the chosen place. */
   clearHighlight(): void;
-  /**
-   * Registers the marker click callback.
-   *
-   * @param callback - Receives the `id` of the clicked location.
-   */
+  /** Calls back when the visitor picks a place. */
   onMarkerClick(callback: (locationId: LocationId) => void): void;
   /**
-   * Registers the callback for a cluster that cannot expand further.
-   *
-   * @param callback - Receives the member ids in list order. Activation of
-   *   such a cluster moves focus to the first list entry of the cluster.
-   *   The page owns the list, so the page owns the focus.
+   * Calls back when a group of places cannot be spread out any further, with the places in list
+   * order. The page owns the list, so the page decides where to move the visitor.
    */
   onClusterFocusFirst(callback: (locationIds: LocationId[]) => void): void;
-  /**
-   * Registers the callback for the end of each camera move.
-   *
-   * @param callback - Receives the view bounds in degrees and the zoom.
-   */
+  /** Calls back when the visitor finishes moving the map, with the area in view. */
   onMapMove(
     callback: (bounds: { north: number; south: number; east: number; west: number; zoom: number }) => void,
   ): void;
   /**
-   * Registers the tile-load outcome callback.
-   *
-   * @param callback - Receives `ready` when a tile has arrived and the map
-   *   is idle. Receives `failed` when the map is idle with errors and no
-   *   tile, when the style fails, or when tiles stall. A status that is
-   *   already decided runs the callback at once.
+   * Calls back when the background has arrived, or when it clearly never will. If that is
+   * already known, the answer comes right away.
    */
   onTileStatus(callback: (status: TileStatus) => void): void;
-  /** Returns the name of the engine. */
+  /** Says what this map software is called. */
   getProviderName(): string;
 }

@@ -1,16 +1,13 @@
 /**
- * DISPLAY-ONLY impact estimates, mirroring the server's impact policy
- * (server/src/services/impactPolicy.ts). The server is the single source of
- * truth: these values are never sent to the API and are used only to preview
- * expected impact in the UI.
- * @module co2
+ * @fileoverview co2.ts
+ *
+ * Turns "I repaired a toaster" into numbers people can picture.
+ *
+ * These are rough estimates for encouragement. No source is written down for them, so nothing
+ * official should rely on them, and they are never sent to the server.
  */
 
-/**
- * Estimated CO2 emissions prevented (in kg) for each type of action.
- * Mirrors the server policy for preview purposes only.
- * @category Client
- */
+/** Roughly how many kilograms of CO2 each kind of action keeps out of the air. */
 export const CO2_PER_ACTION: Record<string, number> = {
   repair: 5.8,
   donate: 3.2,
@@ -22,9 +19,8 @@ export const CO2_PER_ACTION: Record<string, number> = {
 };
 
 /**
- * Credits awarded for each type of action.
- * Mirrors the server policy for preview purposes only.
- * @category Client
+ * How many credits the activity log shows for each kind of action. The neighborhood totals on
+ * the impact page follow different rules, which live on the server.
  */
 export const CREDITS_PER_ACTION: Record<string, number> = {
   repair: 2,
@@ -37,12 +33,10 @@ export const CREDITS_PER_ACTION: Record<string, number> = {
 };
 
 /**
- * Converts a given amount of prevented CO2 into a relatable real-world metric.
- * @category Client
- * @param co2Kg - The amount of CO2 prevented in kg.
- * @returns A string describing the equivalency (e.g., phone charges).
- * @example
- * const desc = getEquivalency(5.2);
+ * Puts a weight of CO2 into terms anyone can picture: phone charges.
+ *
+ * A tiny amount gets "Every bit helps!", because "charging your phone 0 times" would discourage
+ * people.
  */
 export function getEquivalency(co2Kg: number): string {
   const phoneCharges = Math.round(co2Kg * 16.5);
@@ -50,30 +44,14 @@ export function getEquivalency(co2Kg: number): string {
   return `Every bit helps!`;
 }
 
-/**
- * Estimates (display-only) the environmental impact and credits for a single action type.
- * @category Client
- * @param actionType - The type of action performed (e.g., 'repair', 'donate').
- * @returns An object containing the estimated CO2 saved (kg), credits earned, and a text equivalency.
- * @see getEquivalency
- * @example
- * const impact = estimateImpact('repair');
- */
+/** Works out the numbers for one action. An action we do not know counts as zero. */
 export function estimateImpact(actionType: string) {
   const co2 = CO2_PER_ACTION[actionType] || 0;
   const credits = CREDITS_PER_ACTION[actionType] || 0;
   return { co2, credits, equivalency: getEquivalency(co2) };
 }
 
-/**
- * Estimates (display-only) the combined environmental impact and credits for multiple actions.
- * @category Client
- * @param actionTypes - An array of action types performed.
- * @returns An object containing the aggregated CO2 saved (kg), total credits, text equivalency, and count.
- * @see estimateImpact
- * @example
- * const totalImpact = estimateMultiImpact(['repair', 'donate']);
- */
+/** Works out the numbers for several actions together, and says how many there were. */
 export function estimateMultiImpact(actionTypes: string[]) {
   const co2 = actionTypes.reduce((sum, a) => sum + (CO2_PER_ACTION[a] || 0), 0);
   const credits = actionTypes.reduce((sum, a) => sum + (CREDITS_PER_ACTION[a] || 0), 0);

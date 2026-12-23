@@ -1,27 +1,31 @@
 /**
- * Defines shared location types for the client, and the pure functions
- * that derive cost, display text, and the UI `Location` from an API record.
+ * @fileoverview types.ts
  *
- * Data flows in one direction: an API record (`MergedLocation`) goes
- * through `normalizeLocation` and becomes a `Location`. The cost
- * functions below read a service list. The label and colour tables
- * turn a location type or an activity into display words.
+ * Think of this file as the shared dictionary for places. The server has its way of describing
+ * a place, and the screens have theirs. Both are written down here, along with the translator
+ * that turns one into the other and the words and colors we use for cost.
  */
 
-/** Identifies a provider. The merge job gives each provider a UUID. */
+/** The name tag of a place. It never changes, so a saved link keeps working. */
 export type LocationId = string;
 
-/** Tells whether a value from a link can be a provider id. */
+/**
+ * Checks that a value from a web address could be a place's name tag, before anyone goes
+ * looking for it.
+ */
 export function isLocationId(value: unknown): value is LocationId {
   return typeof value === 'string' && /^[\w-]+$/.test(value);
 }
 
 /**
- * Describes a place record as the locations API returns it, in the flat wire shape.
+ * A place as the server sends it.
  *
- * One record stands for one place, built from one or more source
- * records. Coordinates arrive as `lat` and `lon`; `normalizeLocation`
- * renames `lon` to `lng`. Timestamps are strings.
+ * Several sources can describe the same place, and the data job merges them into this one
+ * record. Only the name tag, the name, and the spot on the map are certain. Everything else may
+ * be missing.
+ *
+ * - `opening_hours`: written in OpenStreetMap's own shorthand, such as `Mo-Fr 09:00-17:00`.
+ * - `last_verified`: the day someone last checked the details.
  */
 export interface MergedLocation {
   id: LocationId;
@@ -48,10 +52,10 @@ export interface MergedLocation {
   distance_miles?: number;
 }
 
-/** Aliases `MergedLocation`, the type of the API record. */
+/** Another name for `MergedLocation`, kept because older code uses it. */
 export type LocationRaw = MergedLocation;
 
-/** Describes one service of a place: an activity on an item category. */
+/** One thing a place does for one kind of item, such as "paid repair of clothing". */
 export interface Service {
   id: number;
   location_id: LocationId;
@@ -63,22 +67,17 @@ export interface Service {
   description?: string;
 }
 
-/** Names what a provider costs, from all of its services at once.
- * `'mixed'` means some services are free and some are paid. */
+/**
+ * What a place costs when you look at everything it does: all free, all paid, some of each, or
+ * not known.
+ */
 export type CostKind = 'free' | 'paid' | 'mixed' | 'unknown';
 
 /**
- * Returns the cost of one activity, from the activity name alone.
+ * Guesses the cost from the kind of service, for places that never told us.
  *
- * @param activity - A stored activity value such as `repair_free`.
- * @returns `'free'` for `repair_free` and any value that starts with
- *   `donation_`. `'paid'` for `repair_paid`, `resale_buy`, and `renting`.
- *   `undefined` for every other value, which reads as "cost to confirm".
- *
- * @example
- * tierForActivity('donation_drop'); // 'free'
- * tierForActivity('renting'); // 'paid'
- * tierForActivity('resale_sell'); // undefined
+ * Gifts are free and shops charge. Anything less certain gets no guess, and the visitor reads
+ * "cost to confirm" instead of a promise we cannot keep.
  */
 export function tierForActivity(activity: string): 'free' | 'paid' | undefined {
   if (activity === 'repair_free' || activity.startsWith('donation_')) return 'free';
@@ -88,25 +87,10 @@ export function tierForActivity(activity: string): 'free' | 'paid' | undefined {
 }
 
 /**
- * @param services - The services of one place. An absent list counts as empty.
- * @returns The kind, decided in this order:
- *   1. `'unknown'` for an empty list, or when any service has no cost.
- *   2. `'mixed'` when both `'free'` and `'paid'` appear.
- *   3. `'free'` or `'paid'` when every service has that cost.
- * @remarks
- * A service's cost is its `cost_tier`, or `tierForActivity` of its
- * activity when `cost_tier` is `null` or absent. A `cost_tier` of
- * `''` or any value other than `'free'` and `'paid'` is an unknown cost.
- * One service with an unknown cost makes the whole set unknown, so a
- * partly priced set reads as unknown.
+ * Sums up the cost of a whole place in one word.
  *
- * @example
- * const svc = (activity: string, cost_tier?: string | null) =>
- *   ({ id: 1, location_id: 1, activity, item_category: 'x', cost_tier });
- * costKindForServices([svc('repair_free'), svc('repair_paid')]); // 'mixed'
- * costKindForServices([svc('repair_free'), svc('mystery')]); // 'unknown'
- * costKindForServices([svc('repair_free', 'paid')]); // 'paid'
- * costKindForServices(undefined); // 'unknown'
+ * One service with no known cost makes the whole answer "unknown". Calling a place free because
+ * most of it is free could send someone there without the money they need.
  */
 export function costKindForServices(services: Service[] | undefined): CostKind {
   const tiers = (services ?? []).map(
@@ -121,27 +105,10 @@ export function costKindForServices(services: Service[] | undefined): CostKind {
 }
 
 /**
- * Returns the display line for the verification date of a provider.
+ * Writes the line that says when a place was last checked, such as "Last checked: March 3,
+ * 2026".
  *
- * @param lastVerified - A date as `YYYY-MM-DD`, or an empty value.
- * @returns A line that starts with `Last checked: `. The rest, by case:
- *   1. `not recorded` for `undefined`, `null`, and `''`.
- *   2. The calendar date in `en-US` long form for a `Date` that parses
- *      from `${lastVerified}T00:00:00` in local time.
- *   3. The stored text for a value that does not parse.
- * @remarks
- * The plain date states the verification day and stays valid between
- * visits. In Node 24 (V8) a day that is missing from its month rolls into
- * the next month. Other engines may report an invalid date for it. A
- * value with a time part, such as a full timestamp, fails to parse and
- * shows as stored.
- *
- * @example
- * formatLastVerified('2020-10-14'); // 'Last checked: October 14, 2020'
- * formatLastVerified(undefined); // 'Last checked: not recorded'
- * formatLastVerified('2020-02-30'); // 'Last checked: March 1, 2020'
- * formatLastVerified('2020-13-01'); // 'Last checked: 2020-13-01'
- * formatLastVerified('2020-10-14T09:30:00Z'); // 'Last checked: 2020-10-14T09:30:00Z'
+ * It says "not recorded" when nobody knows, because a visitor deserves to know that too.
  */
 export function formatLastVerified(lastVerified: string | null | undefined): string {
   if (!lastVerified) return 'Last checked: not recorded';
@@ -154,7 +121,15 @@ export function formatLastVerified(lastVerified: string | null | undefined): str
   })}`;
 }
 
-/** Describes a place as the UI reads it, built from a `MergedLocation` by `normalizeLocation`. */
+/**
+ * A place as the screens use it, with everything worked out and ready to show.
+ *
+ * - `address`: the parts of the address joined into one line.
+ * - `material_categories`: the kinds of items it accepts.
+ * - `rating`, `review_count`, `helped_count`: numbers about how people like it, when a source
+ *   gives them.
+ * - `co2_saved`, `credits`: estimates used by older screens.
+ */
 export interface Location {
   id: LocationId;
   name: string;
@@ -194,42 +169,22 @@ export interface Location {
 }
 
 /**
- * Builds the UI `Location` from an API record.
+ * The translator: takes a place from the server and gives back one that the screens can show.
  *
- * @param raw - The API record. The object stays unchanged.
- * @returns A new `Location`. Fields derive in this way:
- *   - `name` is `raw.name`, or `Unknown Location` when it is empty.
- *   - `address` joins the non-empty `street`, `city`, `state`, and
- *     `postcode` with `, `, or is `Address not available` when all are empty.
- *   - `lng` is `raw.lon`.
- *   - `type` comes from the rule of `inferType`.
- *   - `activities` follows its field rule, and is `[]` without services.
- *   - `cost_tier` follows its field rule.
- *   - `hours`, `source`, and `distanceMiles` come from `opening_hours`,
- *     `data_source`, and `distance_miles`.
- *   - `phone`, `website`, `rating`, `review_count`, `services`,
- *     `last_verified`, and `sources` copy the record field of the same name.
- *
- * @example
- * normalizeLocation({
- *   id: 'a1', data_source: 'osm', name: 'Goodwill', lat: 42.3, lon: -71.1,
- * });
- * // { id: 'a1', name: 'Goodwill', address: 'Address not available',
- * //   lat: 42.3, lng: -71.1, type: 'unknown', activities: [], source: 'osm' }
+ * It fills small gaps on the way, such as "Address not available", and looks up the nearest
+ * MBTA station.
  */
 export function normalizeLocation(raw: MergedLocation): Location {
-  // Step 1: join the address parts that have text.
+  // Put the parts of the address together, and skip the ones we do not have.
   const addressParts = [raw.street, raw.city, raw.state, raw.postcode].filter(Boolean);
-  // Step 2: collect the distinct activities, which step 4 stores.
+  // List everything the place does, each thing once.
   const activities = raw.services ? [...new Set(raw.services.map((s) => s.activity))] : [];
-  // Step 3: set a tier only when every service agrees, because the tier
-  // of one service would misstate the others. Mixed and unknown places
-  // get none.
+  // Name a cost only when every service agrees. Otherwise one cheap service would speak for all
+  // of them.
   const kind = costKindForServices(raw.services);
   const costTier = kind === 'free' || kind === 'paid' ? kind : undefined;
 
-  // Step 4: build the result from the values of steps 1 to 3 and the
-  // record fields.
+  // Now everything is known, so put it together.
   return {
     id: raw.id,
     name: raw.name || 'Unknown Location',
@@ -252,11 +207,12 @@ export function normalizeLocation(raw: MergedLocation): Location {
   };
 }
 
-/** Returns `'bcyf'` for a Boston Centers for Youth & Families (BCYF)
- * source or a name that contains `bcyf` in any case. Otherwise the type
- * follows the cost kind of all services:
- * free is `'community'`, paid is `'professional'`, mixed is `'mixed'`,
- * unknown is `'unknown'`. */
+/**
+ * Decides which group a place belongs to, which sets the color of its marker.
+ *
+ * City youth centers (BCYF) get their own group because families look for them by name. Every
+ * other place is grouped by cost.
+ */
 function inferType(raw: LocationRaw): string {
   if (raw.data_source === 'bcyf' || raw.name?.toLowerCase().includes('bcyf')) {
     return 'bcyf';
@@ -268,7 +224,12 @@ function inferType(raw: LocationRaw): string {
   return 'unknown';
 }
 
-/** Records one logged action of the user, optionally tied to a location. */
+/**
+ * One thing a visitor did and wrote down, such as repairing a toaster.
+ *
+ * - `savings`: money saved, in dollars.
+ * - `credits`: the credits it earned.
+ */
 export interface Activity {
   id: number;
   date: string;
@@ -283,8 +244,10 @@ export interface Activity {
   notes?: string;
 }
 
-/** Totals the impact over a set of activities: the count of entries, and the
- * sums of `co2_saved` (kg), `savings`, and `credits`. */
+/**
+ * A visitor's activities added up: how many, how much CO2 (in kilograms), how much money, how
+ * many credits.
+ */
 export interface ImpactStats {
   items_diverted: number;
   co2_prevented: number;
@@ -292,14 +255,14 @@ export interface ImpactStats {
   credits_earned: number;
 }
 
-/** Describes one option of the transit line filter: a `key`, its `label`, and its CSS `color`. */
+/** One choice in the subway line filter: its short name, its full name, and its color. */
 export interface MBTALine {
   key: string;
   label: string;
   color: string;
 }
 
-/** Lists the transit line filter options, each with a `key`, a `label`, and a CSS `color`. */
+/** The choices in the subway line filter, in the colors that riders know from the map. */
 export const MBTA_LINES: MBTALine[] = [
   { key: 'all', label: 'All MBTA Lines', color: '#64748B' },
   { key: 'orange', label: 'Orange Line', color: '#ED8B00' },
@@ -309,10 +272,10 @@ export const MBTA_LINES: MBTALine[] = [
   { key: 'mattapan', label: 'Mattapan Trolley', color: '#DA291C' },
 ];
 
-/** Maps location `type` to marker colour. Green is free, blue is paid, and
- * grey is cost to confirm. `mixed` is a CSS gradient of half green and
- * half blue, so each value is a CSS `background` value. The `default`
- * key colours any other type. */
+/**
+ * The color of each group of places on the map. Green is free, blue is paid, and gray means the
+ * cost still has to be confirmed. A place that is some of each is half green, half blue.
+ */
 export const MARKER_COLORS: Record<string, string> = {
   community: '#059669',
   professional: '#3B82F6',
@@ -322,8 +285,7 @@ export const MARKER_COLORS: Record<string, string> = {
   default: '#64748B',
 };
 
-/** Maps location `type` to legend words. The words are cost words, because
- * the type derives from cost. */
+/** The words beside each color in the map's legend. */
 export const MARKER_LABELS: Record<string, string> = {
   community: 'Free',
   professional: 'Paid',
@@ -332,9 +294,10 @@ export const MARKER_LABELS: Record<string, string> = {
   bcyf: 'BCYF Center',
 };
 
-/** Maps stored activity values to plain-words names, for spoken
- * announcements. A stored value such as `repair_paid` would be read
- * as written by a screen reader. */
+/**
+ * Everyday words for each service. A screen reader would otherwise read `repair_paid` out loud
+ * exactly like that.
+ */
 export const ACTIVITY_LABELS: Record<string, string> = {
   donation_drop: 'donation drop-off',
   donation_pick: 'donation pick-up',
@@ -343,8 +306,10 @@ export const ACTIVITY_LABELS: Record<string, string> = {
   renting: 'renting',
 };
 
-/** Maps marker type to cost words, for announcements. `mixed` states both
- * costs. The `unknown` type has no entry, so it adds no cost word. */
+/**
+ * The cost of a place in words, for people who hear the map instead of seeing its colors. A
+ * place with an unknown cost says nothing extra.
+ */
 const MARKER_TYPE_WORDS: Record<string, string> = {
   community: 'free',
   professional: 'paid',
@@ -352,8 +317,7 @@ const MARKER_TYPE_WORDS: Record<string, string> = {
   bcyf: 'BCYF center',
 };
 
-/** Maps results cost group (`free`, `paid`, `unknown`) to cost words, for
- * marker announcements. */
+/** The same idea for the groups on the results page. */
 export const COST_GROUP_WORDS: Record<string, string> = {
   free: 'free',
   paid: 'paid',
@@ -361,25 +325,10 @@ export const COST_GROUP_WORDS: Record<string, string> = {
 };
 
 /**
- * Returns the service text of one provider for a marker announcement.
+ * Builds the short description that a screen reader says for a place, such as "paid repair,
+ * donation drop-off, some free, some paid".
  *
- * @param activities - Stored activity values. The array stays unchanged.
- * @param type - A location type. The cost word comes from the type.
- * @returns The activity words joined with `, `, then the cost word of
- *   `type` when one exists.
- * @remarks
- * An activity word is its `ACTIVITY_LABELS` entry, or the stored value
- * with each `_` replaced by a space. The cost word is skipped when any
- * activity word already contains it as a substring, so `paid repair`
- * with type `professional` gains no `paid`. An empty list with a
- * `community` type gives only the cost word.
- *
- * @example
- * serviceText(['donation_drop', 'repair_paid'], 'community'); // 'donation drop-off, paid repair, free'
- * serviceText(['repair_paid'], 'professional'); // 'paid repair'
- * serviceText(['renting'], 'mixed'); // 'renting, some free, some paid'
- * serviceText(['foo_bar'], 'unknown'); // 'foo bar'
- * serviceText([], 'community'); // 'free'
+ * It leaves out the cost when the services already said it, so nobody hears "free" twice.
  */
 export function serviceText(activities: string[], type: string): string {
   const parts = activities.map((activity) => ACTIVITY_LABELS[activity] ?? activity.replace(/_/g, ' '));

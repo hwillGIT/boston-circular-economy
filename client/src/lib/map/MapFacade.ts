@@ -1,35 +1,27 @@
 /**
- * Puts one module-level map provider behind a fixed set of calls.
+ * @fileoverview MapFacade.ts
  *
- * The module holds three pieces of state: the provider name (`maplibre`
- * at load), the provider instance (created on demand), and one error
- * handler. The state persists until `destroy` or `setProvider` replaces
- * the instance.
+ * Think of this file as the remote control for the map. The pages press buttons such as "show
+ * these places" or "fly over there", and never need to know which map software is behind the
+ * screen. If we switch to another one, the buttons stay the same.
  *
- * @remarks
- * Error paths come in two kinds:
- * - A wrapped call (`addMarkers`, `clearMarkers`, `flyTo`, `fitBounds`,
- *   `showRoute`, `clearRoute`, `highlightMarker`, `clearHighlight`,
- *   `onMarkerClick`, `onClusterFocusFirst`, `onMapMove`) catches each
- *   error. It writes the error to `console.warn`, then to the handler.
- * - An unwrapped call (`setProvider`, `init`, `destroy`, `onTileStatus`)
- *   lets the error reach its caller.
+ * A map can fail for reasons nobody can fix, such as an old browser. The remote control reports
+ * that and carries on, because the list of places still works without a map.
  */
+
 import type { LocationId } from '../types';
 import type { MapProvider, MapOptions, MarkerLocation } from './MapProviderInterface';
 import { createProvider, getAvailableProviders } from './MapProviderFactory';
 import type { TileStatus } from './tileStatus';
 
+/** Which map software is in use right now. */
 let currentProviderName = 'maplibre';
+/** The map itself, once there is one. */
 let providerInstance: MapProvider | null = null;
+/** Who wants to hear about map problems. The page sets this so it can tell the visitor. */
 let errorHandler: ((err: unknown) => void) | undefined;
 
-/**
- * Returns the provider instance that wrapped calls act on.
- *
- * @throws Error when no instance exists. The check tests the instance, so
- *   an instance whose `init` failed or has not run passes.
- */
+/** Hands over the map, or complains when someone presses a button before the map is there. */
 function ensureProvider(): MapProvider {
   if (!providerInstance) {
     throw new Error('MapFacade not initialized. Call init() first.');
@@ -37,40 +29,22 @@ function ensureProvider(): MapProvider {
   return providerInstance;
 }
 
-/** Writes the error to `console.warn`, then passes it to the handler if one is set. */
+/** Notes a map problem for developers, then tells the page. */
 function reportError(e: unknown): void {
   console.warn(e);
   errorHandler?.(e);
 }
 
 /**
- * Forwards each map call to the current provider.
+ * The buttons of the remote control.
  *
- * @example
- * MapFacade.getProviderInfo(); // { current: 'maplibre', available: ['maplibre'] }
- * MapFacade.addMarkers([], {}); // before any provider exists:
- * // console.warn gets one Error, and the handler set by onError gets the same Error.
+ * Most of them catch their own problems, so a broken map can never take the rest of the page
+ * down with it.
  */
 export const MapFacade = {
   /**
-   * Selects the provider by name and creates its instance.
-   *
-   * @param name - A key of the provider table, matched in lower case.
-   * @param options - Forwarded to `createProvider`.
-   * @remarks
-   * Steps:
-   * 1. A call with the current name and an existing instance returns.
-   * 2. The existing instance is destroyed.
-   * 3. The stored name becomes `name`, then `createProvider` runs.
-   *
-   * An unknown name makes step 3 throw. The destroyed instance stays
-   * stored and the stored name stays `name`. After a `destroy`, the next
-   * `init` throws the same error until `setProvider('maplibre')` runs.
-   * @throws Error from `createProvider` for an unknown name.
-   *
-   * @example
-   * MapFacade.setProvider('google'); // throws
-   * MapFacade.getProviderInfo(); // { current: 'google', available: ['maplibre'] }
+   * Switches to another kind of map software. The old map is taken down first, so two never run
+   * at once.
    */
   setProvider(name: string, options?: Record<string, unknown>): void {
     if (name === currentProviderName && providerInstance) return;
@@ -84,18 +58,10 @@ export const MapFacade = {
   },
 
   /**
-   * Creates the provider if none exists, then starts the map in a container.
+   * Puts the map into a spot on the page.
    *
-   * @param containerId - Matches the `id` attribute of an element in the document.
-   * @param options - Map options, passed to the provider.
-   * @remarks
-   * The provider name is the stored one. Provider errors reach the caller:
-   * a missing container throws and leaves the created instance stored.
-   * A second call on a started map returns without effect.
-   *
-   * @example
-   * MapFacade.init('nope'); // throws; the instance stays stored
-   * MapFacade.addMarkers([], {}); // no report: the instance exists and has no map
+   * This is the one button that passes problems on to the page, because the page has to show
+   * something else in that spot.
    */
   init(containerId: string, options?: MapOptions): void {
     if (!providerInstance) {
@@ -104,14 +70,7 @@ export const MapFacade = {
     providerInstance.init(containerId, options);
   },
 
-  /**
-   * Destroys the provider instance and clears the stored reference.
-   * Without an instance the call returns. The stored name stays.
-   *
-   * @example
-   * MapFacade.destroy();
-   * MapFacade.addMarkers([], {}); // console.warn and the handler each receive one Error
-   */
+  /** Takes the map down when the visitor leaves the page, which frees up memory. */
   destroy(): void {
     if (providerInstance) {
       providerInstance.destroy();
@@ -119,29 +78,14 @@ export const MapFacade = {
     }
   },
 
-  /**
-   * Sets the handler that wrapped calls report errors to.
-   *
-   * @param handler - Receives each error a wrapped call catches, after
-   *   the `console.warn` write. `undefined` clears the handler.
-   */
+  /** Names who should hear about problems with the other buttons. */
   onError(handler: ((err: unknown) => void) | undefined): void {
     errorHandler = handler;
   },
 
   /**
-   * Registers the tile-load outcome callback on the provider.
-   *
-   * @param callback - Receives `ready` or `failed`. The provider replays
-   *   an outcome that was already decided.
-   * @remarks
-   * Creates the provider if none exists, as `init` does, so a callback
-   * registered before `init` receives every outcome. Provider creation
-   * errors reach the caller.
-   *
-   * @example
-   * // Stub run: callback registered, style loaded, one `error` event, then `idle`.
-   * // callback receives 'failed'. A `data` content event before `idle` gives 'ready'.
+   * Asks to be told whether the background of the map arrived. The page uses this to say "the
+   * map could not load" instead of leaving an empty gray square.
    */
   onTileStatus(callback: (status: TileStatus) => void): void {
     if (!providerInstance) {
@@ -150,7 +94,7 @@ export const MapFacade = {
     providerInstance.onTileStatus(callback);
   },
 
-  /** Shows the locations as markers, coloured by `type` through `colorMap`. */
+  /** Puts the places on the map, colored by cost. */
   addMarkers(locations: MarkerLocation[], colorMap: Record<string, string>): void {
     try {
       ensureProvider().addMarkers(locations, colorMap);
@@ -159,7 +103,7 @@ export const MapFacade = {
     }
   },
 
-  /** Removes every marker and cluster from the map. */
+  /** Takes every place off the map. */
   clearMarkers(): void {
     try {
       ensureProvider().clearMarkers();
@@ -168,7 +112,7 @@ export const MapFacade = {
     }
   },
 
-  /** Moves the camera to a point. `zoom` is the provider default when omitted. */
+  /** Moves the view to one spot. */
   flyTo(lat: number, lng: number, zoom?: number): void {
     try {
       ensureProvider().flyTo(lat, lng, zoom);
@@ -177,7 +121,7 @@ export const MapFacade = {
     }
   },
 
-  /** Fits the camera to the bounding box of the points. `padding` is the provider default when omitted. */
+  /** Zooms so that all the given places fit on the screen. */
   fitBounds(locations: Array<{ lat: number; lng: number }>, padding?: number): void {
     try {
       ensureProvider().fitBounds(locations, padding);
@@ -186,14 +130,7 @@ export const MapFacade = {
     }
   },
 
-  /**
-   * Draws a walking route between two points.
-   *
-   * @remarks
-   * The provider catches its own route failures and writes them to
-   * `console.error`, so the handler receives only the missing-instance
-   * error.
-   */
+  /** Draws a walking route between two spots. */
   async showRoute(fromLat: number, fromLng: number, toLat: number, toLng: number): Promise<void> {
     try {
       await ensureProvider().showRoute(fromLat, fromLng, toLat, toLng);
@@ -202,7 +139,7 @@ export const MapFacade = {
     }
   },
 
-  /** Removes the route line. */
+  /** Removes the walking route. */
   clearRoute(): void {
     try {
       ensureProvider().clearRoute();
@@ -211,7 +148,7 @@ export const MapFacade = {
     }
   },
 
-  /** Marks one location as selected. A new call replaces the previous mark. */
+  /** Makes one place stand out as the chosen one. Only one can be chosen at a time. */
   highlightMarker(locationId: LocationId): void {
     try {
       ensureProvider().highlightMarker(locationId);
@@ -220,7 +157,7 @@ export const MapFacade = {
     }
   },
 
-  /** Removes the selected mark. */
+  /** Lets go of the chosen place. */
   clearHighlight(): void {
     try {
       ensureProvider().clearHighlight();
@@ -229,12 +166,7 @@ export const MapFacade = {
     }
   },
 
-  /**
-   * Registers the marker click callback on the current instance.
-   *
-   * @param callback - Receives the `id` of the clicked location. A new
-   *   registration replaces the previous callback of the instance.
-   */
+  /** Asks to be told when the visitor picks a place on the map. */
   onMarkerClick(callback: (locationId: LocationId) => void): void {
     try {
       ensureProvider().onMarkerClick(callback);
@@ -244,9 +176,8 @@ export const MapFacade = {
   },
 
   /**
-   * Registers the callback for a cluster that cannot expand further.
-   *
-   * @param callback - Receives the member `id` values in list order.
+   * Asks to be told when a group of places cannot be spread out any further. The page then
+   * moves to the first of them in the list.
    */
   onClusterFocusFirst(callback: (locationIds: LocationId[]) => void): void {
     try {
@@ -256,11 +187,7 @@ export const MapFacade = {
     }
   },
 
-  /**
-   * Registers the callback for the end of each camera move.
-   *
-   * @param callback - Receives the view bounds in degrees and the zoom.
-   */
+  /** Asks to be told whenever the visitor finishes moving the map, with the area now in view. */
   onMapMove(
     callback: (bounds: { north: number; south: number; east: number; west: number; zoom: number }) => void,
   ): void {
@@ -271,7 +198,7 @@ export const MapFacade = {
     }
   },
 
-  /** Returns the stored provider name and the names the factory offers. */
+  /** Says which map software is in use, and which others could be. */
   getProviderInfo(): { current: string; available: string[] } {
     return {
       current: currentProviderName,

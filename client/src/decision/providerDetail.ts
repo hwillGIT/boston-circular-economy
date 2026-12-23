@@ -1,6 +1,11 @@
 /**
- * Chooses how the provider page reads one listing: by the search link, by the journey, or alone.
- * Records that choice with a registration.
+ * @fileoverview providerDetail.ts
+ *
+ * Decides what a place's own page should talk about.
+ *
+ * A shop may repair shoes and sell clothes. Someone who searched for shoe repair should read
+ * about that first. Someone who came straight from a link should read about the shop in
+ * general.
  */
 
 import type { RegistrationContext } from '../lib/registrationStore';
@@ -15,23 +20,16 @@ import {
   type ValidSearchParams,
 } from './searchParams';
 
-/** Names what filters the services of a provider page. */
+/**
+ * How the visitor got here: from a search, through the guided questions, or straight to the
+ * listing.
+ */
 export type ProviderContext =
   | { kind: 'search'; params: ValidSearchParams }
   | { kind: 'journey' }
   | { kind: 'listing' };
 
-/**
- * Picks the context of a provider page.
- *
- * @param search - The search params of the page URL. The object stays unchanged.
- * @param journey - The stored journey. The object stays unchanged.
- * @returns `search` with typed params when `search` passes `checkSearchParams`. Otherwise `journey`
- *   when `firstIncompleteRoute` finds no missing answer. Otherwise `listing`.
- *
- * @example
- * providerContext({}, { items: [], locationInput: '' }); // { kind: 'listing' }
- */
+/** Works that out. A search in the address comes first, then finished answers on the notepad. */
 export function providerContext(search: SearchParams, journey: JourneyState): ProviderContext {
   const check = checkSearchParams(search);
   if (check.valid) return { kind: 'search', params: check.params };
@@ -39,16 +37,8 @@ export function providerContext(search: SearchParams, journey: JourneyState): Pr
 }
 
 /**
- * Records what filtered the provider page, for the follow-up pages of one registration.
- *
- * @param search - The search params of the page URL. The object stays unchanged.
- * @param journey - The stored journey. The object stays unchanged.
- * @returns A new object with the kind that `providerContext` picks. `search` adds the four link
- *   params. `journey` adds the `/results` params of the journey, and the type, brand, and model of
- *   its first item.
- *
- * @example
- * registrationContext({}, { items: [], locationInput: '' }); // { kind: 'listing' }
+ * Writes it down with a sign-up, so the pages afterwards can lead back to the same list and
+ * remember the same item.
  */
 export function registrationContext(
   search: SearchParams,
@@ -62,18 +52,10 @@ export function registrationContext(
 }
 
 /**
- * Turns one location into the option that the provider page shows.
+ * Prepares a place for its page.
  *
- * @param location - The provider row. It stays unchanged.
- * @param context - The result of {@link providerContext}.
- * @param journey - The stored journey, which the `journey` context reads.
- * @returns The option, or `undefined` when no service matches. `search` matches the service type
- *   and category of the link. `journey` matches the goal and items. `listing` takes the first of
- *   the `repair`, `reuse`, and `recycle` goals that has a service, with no item filter.
- *
- * @example
- * // A location with one `recycle` service.
- * adaptProvider(location, { kind: 'listing' }, journey)?.optionType; // 'Recycling option'
+ * It may come back with nothing, when the place does not do what the visitor asked for. The
+ * page then says so instead of showing the wrong service.
  */
 export function adaptProvider(
   location: Location,

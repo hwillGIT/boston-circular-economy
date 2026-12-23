@@ -1,52 +1,38 @@
 /**
- * Derives the tile-load outcome of the map.
+ * @fileoverview tileStatus.ts
  *
- * MapLibre reports the background in events. `load` fires when the style is ready. `data` with
- * `sourceDataType` `content` fires when a vector tile arrives. `error`
- * fires when a tile, glyph, or sprite fails. `idle` fires once the tiles
- * in view have settled, either way, so `idle` alone leaves success and
- * failure open.
+ * Works out whether the background of the map really arrived.
  *
- * The counts decide: one arrived tile gives the map a background, even
- * when other tiles failed. Zero arrived tiles with at least one error
- * means the background is missing.
- *
- * A style that fails outright settles in the same way. The provider
- * reports `settled` once the style-error grace period has passed with no
- * style, because no tile arrives without a style.
+ * The background comes in square pieces called tiles. Map software tells us about each one, but
+ * never says "that is all" or "I give up". This file reads those signs.
  */
 
-/** Names the outcome of the tile load: a tile arrived, only errors arrived, or neither. */
+/**
+ * What we can say about the background: it arrived (`ready`), it is not coming (`failed`), or
+ * we cannot tell yet (`pending`).
+ */
 export type TileStatus = 'ready' | 'failed' | 'pending';
 
 /**
- * Derives the tile status from the tile counts and the settled flag.
+ * Gives the verdict.
  *
- * @param args - `loaded`, `errored`, and `settled`.
- * @returns `pending` while `settled` is `false`, whatever the counts.
- *   When settled: `ready` when `loaded > 0`, then `failed` when
- *   `errored > 0`, then `pending` when both counts are 0.
- *
- * @example
- * decideTileStatus({ loaded: 3, errored: 0, settled: false }); // 'pending'
- * decideTileStatus({ loaded: 1, errored: 2, settled: true }); // 'ready'
- * decideTileStatus({ loaded: 0, errored: 1, settled: true }); // 'failed'
- * decideTileStatus({ loaded: 0, errored: 0, settled: true }); // 'pending'
+ * One tile is enough to call it ready, even if others failed, because the visitor can see a
+ * map. Nothing is decided until the map has gone quiet.
  */
 export function decideTileStatus(args: {
-  /** Tiles that arrived. */
+  /** How many tiles arrived. */
   loaded: number;
-  /** Tiles that errored. */
+  /** How many failed. */
   errored: number;
-  /** True once the map has settled for the tiles in view. */
+  /** Whether the map has stopped loading. */
   settled: boolean;
 }): TileStatus {
-  // Step 1: the counts count only after the map settles.
+  // The map is still busy, so wait.
   if (!args.settled) return 'pending';
-  // Step 2: one arrived tile wins over any errors.
+  // There is something to see, so all is well.
   if (args.loaded > 0) return 'ready';
-  // Step 3: errors with no arrived tile mean a missing background.
+  // Only failures. The background is not coming.
   if (args.errored > 0) return 'failed';
-  // Step 4: a settled map with no tile and no error has no outcome yet.
+  // Nothing arrived and nothing failed. We cannot tell yet.
   return 'pending';
 }
