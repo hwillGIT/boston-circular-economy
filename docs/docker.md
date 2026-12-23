@@ -60,14 +60,27 @@ The image holds the local prototype. The repository does not.
 
 1. Make a separate copy of this repository.
 2. In that copy, delete the client/ and server/ folders.
-3. Copy these from the prototype into that copy:
+3. Stop the prototype that you copy from.
+4. Copy these from the prototype into that copy:
    - client/ and server/
    - package.json and package-lock.json
-   - dev.db
-4. Do not commit these files.
+   - dev.db and dev.db-wal (copy dev.db-wal when it exists)
+5. Do not commit these files.
 
-Until they are there, ./prototype start and docker compose up
-stop and name what is missing.
+dev.db-wal is the write-ahead log. It can hold every listing row.
+The two files belong together.
+
+## What the build checks
+
+| Fault | What happens | Fix |
+| --- | --- | --- |
+| Source or dev.db is absent | ./prototype start and the image build stop | Copy the parts it names |
+| The server imports a package the image lacks | The build stops and names it | Add it to "dependencies" in server/package.json, then update package-lock.json |
+| The seed is damaged or holds no listings | The build stops | Copy dev.db and dev.db-wal again |
+| The seed holds accounts or sessions | The build prints a warning | Keep that image on your computer |
+
+The package supplies the server bundler. The image runs Node 24.
+Files named .env and .npmrc stay out of the build.
 
 ## Run it
 
@@ -79,10 +92,15 @@ It builds, starts, waits until ready, and prints the address.
 Open the address in your browser. The port is 8080.
 It opens to your computer only, not to your network.
 
+The commands need curl. macOS and Git Bash include it.
+
+The prototype starts again after a failure or a computer restart.
+./prototype stop ends that.
+
 Other commands:
 
     ./prototype status       what runs, and from what code
-    ./prototype check        test that it works
+    ./prototype check        test the pages, the ping address and the listings
     ./prototype logs         what the prototype says
     ./prototype stop         stop it, keep your data
     ./prototype reset-data   back up your data, then start fresh
@@ -106,6 +124,20 @@ It removes the data only after that file reads back.
 If the backup fails, reset stops and your data stays.
 The file holds account data. Do not share or commit it.
 
+The built client answers any page address with status 200.
+For this reason ./prototype check also counts the listings in the data.
+
+### Restore a backup
+
+Name your backup file in the second command.
+The command replaces the saved data with the file.
+
+    ./prototype stop
+    docker compose run --rm --no-deps -T --entrypoint sh prototype \
+      -c 'rm -f /app/data/dev.db* && tar -C /app/data -xf -' \
+      < prototype-data-backup-<date>-<time>.tar
+    ./prototype start
+
 ## Edit, rebuild, refresh
 
 Edit the code. Run ./prototype start again.
@@ -128,15 +160,21 @@ The plain command runs these under the surface:
 
 - "Docker is not installed": do the install steps above.
 - "Docker is installed but not running": open Docker Desktop.
+- "curl is not installed": install curl.
 - "port is already in use": pick a free port, shown above.
 - Build cannot download: check your internet connection.
 - Page loads, map background blank: no internet, or OpenFreeMap
   is down. The list and search still work.
-- "Saved data has the wrong layout": back up, then reset-data.
+- "Saved data has the wrong layout": run ./prototype reset-data.
+- "The saved data cannot be read" or "cannot be written":
+  run ./prototype reset-data. It backs up the data first.
+- "The seed data could not be copied": free disk space.
 
 ## Staging
 
 The same image runs in staging.
+Start it with an init process, so that stop is quick:
+docker run --init. Compose sets this for you.
 Local builds tag circular-economy:local.
 CI builds main once and tags sha-<commit> and staging.
 There is no latest tag. Why: latest hides what runs.
