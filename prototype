@@ -35,6 +35,14 @@ need_docker() {
   fi
 }
 
+need_curl() {
+  if ! command -v curl >/dev/null 2>&1; then
+    echo "curl is not installed on this computer. These commands use it."
+    echo "Install curl, then run this command again."
+    exit 1
+  fi
+}
+
 wait_ready() {
   for _ in $(seq 1 60); do
     if curl -fs "$URL/api/v1/ping" >/dev/null 2>&1; then return 0; fi
@@ -56,15 +64,24 @@ abort_reset() {
   exit 1
 }
 
+# Runs in the container. Prints the count of listings, and fails on zero.
+# The folder is named here: Git Bash rewrites a path given as its own argument.
+COUNT_LISTINGS="const load = require('module').createRequire('/app/server/');
+const db = load('better-sqlite3')(process.env.SQLITE_PATH, { readonly: true });
+const { n } = db.prepare('select count(*) as n from locations').get();
+console.log(n);
+process.exit(n > 0 ? 0 : 1);"
+
 case "${1:-}" in
   start)
     need_docker
+    need_curl
     sh ./prototype-preflight.sh . || exit 1
     echo "Building the prototype from your latest code in this folder..."
     if ! PROTOTYPE_PORT="$PORT" docker compose up --build -d; then
       echo ""
-      echo "The prototype did not start."
-      echo "If the message above says the port is already in use,"
+      echo "The prototype did not start. The message above names the cause."
+      echo "If it says the port is already in use,"
       echo "another program is using port $PORT. Pick a free port:"
       echo "  PROTOTYPE_PORT=8081 ./prototype start"
       echo "If the build could not download, check your internet"
@@ -77,6 +94,8 @@ case "${1:-}" in
       echo ""
       echo "Your prototype is running:  $URL"
       echo "Stop it with:               ./prototype stop"
+      # Present when the seed holds accounts. The build log can hide it.
+      docker compose exec -T prototype sh -c 'cat /app/seed/dev.db.warning 2>/dev/null' || true
     else
       echo "The prototype started but did not answer on port $PORT."
       echo "See what it says with: ./prototype logs"
@@ -85,18 +104,27 @@ case "${1:-}" in
     ;;
   stop)
     need_docker
-    docker compose down
+    if ! docker compose down; then
+      echo "The prototype did not stop. See ./prototype status."
+      exit 1
+    fi
     echo "Stopped. Your data is kept."
     ;;
   status)
     need_docker
+    need_curl
     docker compose ps
     echo "Code in this folder:"
-    git rev-parse --short HEAD 2>/dev/null | sed 's/^/  commit: /' || echo "  commit: unknown (no git)"
-    if [ -n "$(git status --porcelain 2>/dev/null)" ]; then
-      echo "  changed files: yes (a rebuild picks them up)"
+    if commit="$(git rev-parse --short HEAD 2>/dev/null)" \
+      && changes="$(git status --porcelain 2>/dev/null)"; then
+      echo "  commit: $commit"
+      if [ -n "$changes" ]; then
+        echo "  changed files: yes (a rebuild picks them up)"
+      else
+        echo "  changed files: no"
+      fi
     else
-      echo "  changed files: no"
+      echo "  commit: unknown (this folder is not a git copy)"
     fi
     if curl -fs "$URL/api/v1/ping" >/dev/null 2>&1; then
       echo "Answering at $URL"
@@ -110,6 +138,7 @@ case "${1:-}" in
     ;;
   check)
     need_docker
+    need_curl
     fail=0
     check_url() {
       if curl -fs "$2" >/dev/null 2>&1; then echo "ok    $1"; else echo "FAIL  $1  ($2)"; fail=1; fi
@@ -117,6 +146,13 @@ case "${1:-}" in
     check_url "landing page" "$URL/"
     check_url "search page" "$URL/search?zipcode=02131&radius=5&category=electronics&service-type=repair"
     check_url "API" "$URL/api/v1/ping"
+    # A page answers on any address, so the listings are counted in the data.
+    if listings="$(docker compose exec -T prototype node -e "$COUNT_LISTINGS" 2>/dev/null)"; then
+      echo "ok    listing data${listings:+ ($listings listings)}"
+    else
+      echo "FAIL  listing data  (see ./prototype logs)"
+      fail=1
+    fi
     exit $fail
     ;;
   reset-data)
