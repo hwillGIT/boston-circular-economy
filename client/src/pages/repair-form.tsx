@@ -18,7 +18,7 @@ import {
   type SearchParams,
 } from '../decision';
 import { providerContext } from '../decision/providerDetail';
-import { getLocation } from '../lib/api';
+import { findClinic, getLocation, refusalReason, submitRepairRequest, type Clinic } from '../lib/api';
 import { readRegistration } from '../lib/registrationStore';
 
 /**
@@ -70,6 +70,9 @@ export function parseRepairFormSearchParams(
     location: asId(raw.location),
   };
 }
+
+/** Matches a Massachusetts ZIP code, the only kind the server accepts. */
+const ZIP_CODE = /^0(1\d|2[0-7])\d{2}$/;
 
 /** Holds the result of {@link checkRepairFormParams}: the numeric ids, or the list of problems. */
 export type RepairFormCheck =
@@ -269,11 +272,12 @@ function yearOptions(): string[] {
  * 6. Step 1 needs a non-blank item and problem. Step 2 needs a first name, a last name, and an
  *    email. Each `Next` button stays disabled until its step is ready.
  * 7. Step 3 needs the waiver box ticked. Submit with the box clear sets the error and moves focus
- *    to the box. Submit with the box ticked moves to the `note` step.
+ *    to the box. Submit with the box ticked sends the request when the place is a clinic that
+ *    receives them, and opens its tracking page. For any other place it moves to the `note` step.
  * 8. The `note` step shows the text from {@link buildRepairNote}, with Copy, Edit, and Print.
  *
- * The page keeps every answer in component state. The note leaves the page through the clipboard
- * or the print dialog.
+ * The page keeps every answer in component state. The answers leave the page in a clinic request, or
+ * in the note through the clipboard or the print dialog.
  */
 function RepairFormPage() {
   const navigate = useNavigate();
@@ -311,11 +315,22 @@ function RepairFormPage() {
   const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
+  // A clinic request credits the repair to this ZIP code.
+  const [zipcode, setZipcode] = useState(() => {
+    const known = String(search.zipcode ?? journey.locationInput).trim();
+    return ZIP_CODE.test(known) ? known : '';
+  });
 
   // Step 3, Agreement.
   const [waiver, setWaiver] = useState(false);
   const [photos, setPhotos] = useState(false);
   const [waiverError, setWaiverError] = useState(false);
+
+  // `clinic` is set when the place receives requests here. The form then sends the request and opens
+  // its tracking page. For every other place it ends with the note.
+  const [clinic, setClinic] = useState<Clinic>();
+  const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState('');
 
   // The note step. `copied` is `true` for 3 seconds after a successful copy.
   const [copied, setCopied] = useState(false);
@@ -329,8 +344,12 @@ function RepairFormPage() {
     let cancelled = false;
     const load = async () => {
       try {
-        const location = await getLocation(locationId);
+        const [location, foundClinic] = await Promise.all([
+          getLocation(locationId),
+          findClinic(locationId),
+        ]);
         if (cancelled) return;
+        setClinic(foundClinic);
         const registration =
           registrationId === undefined ? undefined : readRegistration(registrationId, locationId);
         if (registration) {
@@ -379,8 +398,15 @@ function RepairFormPage() {
       ? 'Describe what is wrong with it first.'
       : '';
   const step2Ready =
-    firstName.trim().length > 0 && lastName.trim().length > 0 && email.trim().length > 0;
-  const step2Reason = !step2Ready ? 'Add your name and email first.' : '';
+    firstName.trim().length > 0 &&
+    lastName.trim().length > 0 &&
+    email.trim().length > 0 &&
+    (!clinic || ZIP_CODE.test(zipcode));
+  const step2Reason = step2Ready
+    ? ''
+    : clinic
+      ? 'Add your name, email, and ZIP code first.'
+      : 'Add your name and email first.';
 
   // The note input: trimmed item and problem, empty choices as `undefined`, and `your provider`
   // before the provider loads.
@@ -422,6 +448,35 @@ function RepairFormPage() {
       document.body.removeChild(area);
     }
     window.setTimeout(() => setCopied(false), 3000);
+  }
+
+  async function sendRequest(to: Clinic) {
+    setSending(true);
+    setSendError('');
+    try {
+      const sent = await submitRepairRequest({
+        clinic_id: to.location_id,
+        zipcode,
+        item: item.trim(),
+        problem: problem.trim(),
+        already_tried: tried === 'yes' ? triedDetail.trim() || 'Yes' : null,
+        brand: brand.trim() || null,
+        model: model.trim() || null,
+        year_bought: year === '' ? null : Number(year),
+        photos_allowed: photos,
+        waiver_accepted: true,
+        name: `${firstName.trim()} ${lastName.trim()}`,
+        email: email.trim(),
+        phone: phone.trim() || null,
+      });
+      void navigate({ to: '/track/$code', params: { code: sent.tracking_code } });
+    } catch (error) {
+      setSendError(
+        refusalReason(error) ??
+          'Your request was not sent. Check your email address and your connection, then try again.',
+      );
+      setSending(false);
+    }
   }
 
   // View 1: invalid ids list each problem and offer links out of the page.
@@ -764,8 +819,27 @@ function RepairFormPage() {
                     onChange={(event) => setPhone(event.target.value)}
                   />
                 </label>
+                {clinic && (
+                  <label htmlFor="repair-zip">
+                    ZIP code *
+                    <input
+                      id="repair-zip"
+                      name="zipcode"
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="postal-code"
+                      maxLength={5}
+                      value={zipcode}
+                      onChange={(event) => setZipcode(event.target.value.trim())}
+                    />
+                  </label>
+                )}
               </div>
-              <p>We use this only for your repair. We do not share it.</p>
+              <p>
+                {clinic
+                  ? `Only ${clinic.name} sees your name, email, and phone number. We delete them when your request is finished, or after 180 days.`
+                  : 'We use this only for your repair. We do not share it.'}
+              </p>
               {/* `Next` sits in the sticky action bar, inside the form, so it submits the form. The
                   disabled reason shows in the bar strip above the button. */}
               <StickyActionBar ariaLabel="Next" disabledReason={step2Ready ? undefined : step2Reason}>
@@ -790,7 +864,8 @@ function RepairFormPage() {
                   return;
                 }
                 setWaiverError(false);
-                setStep('note');
+                if (clinic) void sendRequest(clinic);
+                else setStep('note');
               }}
               noValidate
             >
@@ -836,9 +911,14 @@ function RepairFormPage() {
               </label>
               {/* `Submit repair form` sits in the sticky action bar, inside the form. The button
                   stays enabled, so a tap with the waiver clear shows the waiver error. */}
+              {sendError && (
+                <p className="registration-field-error" role="alert">
+                  {sendError}
+                </p>
+              )}
               <StickyActionBar ariaLabel="Submit repair form">
-                <button className="decision-button" type="submit">
-                  Submit repair form
+                <button className="decision-button" type="submit" disabled={sending}>
+                  {clinic ? (sending ? 'Sending…' : 'Send repair request') : 'Submit repair form'}
                 </button>
               </StickyActionBar>
               <div className="decision-actions">

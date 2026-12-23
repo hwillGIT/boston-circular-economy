@@ -1,9 +1,10 @@
 /**
  * Renders the provider detail page at `/options/$optionId`.
  *
- * The route param names one provider as `location-<number>`. A `/search` link adds the four search
+ * The route param names one provider as `location-<id>`. A `/search` link adds the four search
  * params. The page loads that provider and shows its cost, distance, timing, source, and contact
- * actions. A sticky bar carries the one primary contact action.
+ * actions. A sticky bar carries the one primary contact action. A clinic that receives requests here
+ * gets a link to the repair form. Any other place gets the question "Did it work out?" after contact.
  */
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
@@ -21,7 +22,9 @@ import {
   type RepairOption,
 } from '../../decision';
 import { adaptProvider, providerContext } from '../../decision/providerDetail';
-import { getLocation, isServiceMissing } from '../../lib/api';
+import { findClinic, getLocation, isServiceMissing, type Clinic } from '../../lib/api';
+import { VisitOutcome } from '../../repairs/VisitOutcome';
+import { readVisit, rememberVisit } from '../../repairs/visitMemory';
 
 /** Registers the route for `/options/$optionId`. Its component is {@link OptionPage}. */
 export const Route = createFileRoute('/options/$optionId')({
@@ -33,7 +36,7 @@ export const Route = createFileRoute('/options/$optionId')({
  * Renders the provider detail, or the notice for an invalid link, loading, or a missing option.
  *
  * @remarks
- * 1. The page reads `optionId` from the route params. The pattern `^location-(\d+)$` gives the
+ * 1. The page reads `optionId` from the route params. The pattern `^location-([\w-]+)$` gives the
  *    `locationId`. Any other text gives `null`.
  * 2. `providerContext` picks the context: the search params, the complete journey, or the listing
  *    alone.
@@ -55,6 +58,8 @@ function OptionPage() {
   const [option, setOption] = useState<RepairOption | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [clinic, setClinic] = useState<Clinic>();
+  const [askOutcome, setAskOutcome] = useState(false);
   const context = providerContext(search, journey);
   const optionMatch = /^location-([\w-]+)$/.exec(optionId);
   const locationId = optionMatch ? optionMatch[1] : null;
@@ -63,9 +68,11 @@ function OptionPage() {
     if (locationId === null) return;
 
     let cancelled = false;
-    getLocation(locationId)
-      .then((location) => {
+    Promise.all([getLocation(locationId), findClinic(locationId)])
+      .then(([location, foundClinic]) => {
         if (cancelled) return;
+        setClinic(foundClinic);
+        setAskOutcome(readVisit(locationId) === 'contacted');
         const linkSearch = { zipcode, radius, category, 'service-type': serviceType };
         const linkContext = providerContext(linkSearch, journey);
         const adapted = adaptProvider(location, linkContext, journey);
@@ -137,6 +144,13 @@ function OptionPage() {
     );
   }
 
+  // The first contact makes the page ask how the visit went, now and when the visitor comes back.
+  const onContact = () => {
+    if (readVisit(locationId) === 'reported') return;
+    rememberVisit(locationId, 'contacted');
+    setAskOutcome(true);
+  };
+
   // The detail view. The cost label follows the cost group of the option.
   const costLabel =
     option.costGroup === 'free'
@@ -195,6 +209,7 @@ function OptionPage() {
               <a
                 className="decision-button decision-button--secondary"
                 href={option.website}
+                onClick={onContact}
                 target="_blank"
                 rel="noreferrer"
               >
@@ -205,6 +220,7 @@ function OptionPage() {
               <a
                 className="decision-button decision-button--secondary"
                 href={directionsHref}
+                onClick={onContact}
                 target="_blank"
                 rel="noreferrer"
               >
@@ -219,7 +235,31 @@ function OptionPage() {
             </p>
           )}
         </section>
-        <RegistrationForm locationId={locationId} providerName={option.name} />
+        {clinic ? (
+          <section aria-labelledby="request-heading">
+            <h2 id="request-heading">Ask this clinic for a repair</h2>
+            <p>Tell {clinic.name} about your item. You get a code to follow your request.</p>
+            <button
+              className="decision-button"
+              type="button"
+              onClick={() =>
+                void navigate({ to: '/repair-form', search: { location: locationId, ...search } })
+              }
+            >
+              Start a repair request
+            </button>
+          </section>
+        ) : (
+          <>
+            <RegistrationForm locationId={locationId} providerName={option.name} />
+            {askOutcome && (
+              <VisitOutcome
+                zipcode={String(zipcode ?? journey.locationInput).trim()}
+                onAnswered={() => rememberVisit(locationId, 'reported')}
+              />
+            )}
+          </>
+        )}
         <section aria-labelledby="services-heading">
           <h2 id="services-heading">Services and accepted items</h2>
           <p>{option.acceptedItems}</p>
@@ -250,6 +290,7 @@ function OptionPage() {
         <a
           className="decision-button"
           href={barAction.href}
+          onClick={onContact}
           {...(barAction.external ? { target: '_blank', rel: 'noreferrer' } : {})}
         >
           {barAction.label}

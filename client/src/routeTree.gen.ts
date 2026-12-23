@@ -12,13 +12,17 @@ import { Route as rootRouteImport } from './pages/__root'
 import { Route as SearchRouteImport } from './pages/search'
 import { Route as ResultsRouteImport } from './pages/results'
 import { Route as RepairFormRouteImport } from './pages/repair-form'
+import { Route as ImpactRouteImport } from './pages/impact'
 import { Route as FeedbackRouteImport } from './pages/feedback'
 import { Route as FaqRouteImport } from './pages/faq'
 import { Route as ExploreRouteImport } from './pages/explore'
 import { Route as ConfirmationRouteImport } from './pages/confirmation'
+import { Route as ClinicRouteImport } from './pages/clinic'
 import { Route as IndexRouteImport } from './pages/index'
+import { Route as TrackIndexRouteImport } from './pages/track/index'
 import { Route as DevIndexRouteImport } from './pages/dev/index'
 import { Route as DecideIndexRouteImport } from './pages/decide/index'
+import { Route as TrackCodeRouteImport } from './pages/track/$code'
 import { Route as OptionsOptionIdRouteImport } from './pages/options/$optionId'
 import { Route as DecisionTravelRouteImport } from './pages/decision/travel'
 import { Route as DecisionRecommendationRouteImport } from './pages/decision/recommendation'
@@ -48,6 +52,11 @@ const RepairFormRoute = RepairFormRouteImport.update({
   path: '/repair-form',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ImpactRoute = ImpactRouteImport.update({
+  id: '/impact',
+  path: '/impact',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const FeedbackRoute = FeedbackRouteImport.update({
   id: '/feedback',
   path: '/feedback',
@@ -68,9 +77,19 @@ const ConfirmationRoute = ConfirmationRouteImport.update({
   path: '/confirmation',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ClinicRoute = ClinicRouteImport.update({
+  id: '/clinic',
+  path: '/clinic',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TrackIndexRoute = TrackIndexRouteImport.update({
+  id: '/track/',
+  path: '/track/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DevIndexRoute = DevIndexRouteImport.update({
@@ -81,6 +100,11 @@ const DevIndexRoute = DevIndexRouteImport.update({
 const DecideIndexRoute = DecideIndexRouteImport.update({
   id: '/decide/',
   path: '/decide/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TrackCodeRoute = TrackCodeRouteImport.update({
+  id: '/track/$code',
+  path: '/track/$code',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OptionsOptionIdRoute = OptionsOptionIdRouteImport.update({
@@ -152,10 +176,12 @@ const DecideServiceTypeIndexRoute = DecideServiceTypeIndexRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/clinic': typeof ClinicRoute
   '/confirmation': typeof ConfirmationRoute
   '/explore': typeof ExploreRoute
   '/faq': typeof FaqRoute
   '/feedback': typeof FeedbackRoute
+  '/impact': typeof ImpactRoute
   '/repair-form': typeof RepairFormRoute
   '/results': typeof ResultsRoute
   '/search': typeof SearchRoute
@@ -169,18 +195,22 @@ export interface FileRoutesByFullPath {
   '/decision/recommendation': typeof DecisionRecommendationRoute
   '/decision/travel': typeof DecisionTravelRoute
   '/options/$optionId': typeof OptionsOptionIdRoute
+  '/track/$code': typeof TrackCodeRoute
   '/decide/': typeof DecideIndexRoute
   '/dev/': typeof DevIndexRoute
+  '/track/': typeof TrackIndexRoute
   '/decide/service-type/': typeof DecideServiceTypeIndexRoute
   '/dev/fuzzy-search/': typeof DevFuzzySearchIndexRoute
   '/dev/prototype-folder-example/': typeof DevPrototypeFolderExampleIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/clinic': typeof ClinicRoute
   '/confirmation': typeof ConfirmationRoute
   '/explore': typeof ExploreRoute
   '/faq': typeof FaqRoute
   '/feedback': typeof FeedbackRoute
+  '/impact': typeof ImpactRoute
   '/repair-form': typeof RepairFormRoute
   '/results': typeof ResultsRoute
   '/search': typeof SearchRoute
@@ -194,8 +224,10 @@ export interface FileRoutesByTo {
   '/decision/recommendation': typeof DecisionRecommendationRoute
   '/decision/travel': typeof DecisionTravelRoute
   '/options/$optionId': typeof OptionsOptionIdRoute
+  '/track/$code': typeof TrackCodeRoute
   '/decide': typeof DecideIndexRoute
   '/dev': typeof DevIndexRoute
+  '/track': typeof TrackIndexRoute
   '/decide/service-type': typeof DecideServiceTypeIndexRoute
   '/dev/fuzzy-search': typeof DevFuzzySearchIndexRoute
   '/dev/prototype-folder-example': typeof DevPrototypeFolderExampleIndexRoute
@@ -203,10 +235,12 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/clinic': typeof ClinicRoute
   '/confirmation': typeof ConfirmationRoute
   '/explore': typeof ExploreRoute
   '/faq': typeof FaqRoute
   '/feedback': typeof FeedbackRoute
+  '/impact': typeof ImpactRoute
   '/repair-form': typeof RepairFormRoute
   '/results': typeof ResultsRoute
   '/search': typeof SearchRoute
@@ -220,8 +254,10 @@ export interface FileRoutesById {
   '/decision/recommendation': typeof DecisionRecommendationRoute
   '/decision/travel': typeof DecisionTravelRoute
   '/options/$optionId': typeof OptionsOptionIdRoute
+  '/track/$code': typeof TrackCodeRoute
   '/decide/': typeof DecideIndexRoute
   '/dev/': typeof DevIndexRoute
+  '/track/': typeof TrackIndexRoute
   '/decide/service-type/': typeof DecideServiceTypeIndexRoute
   '/dev/fuzzy-search/': typeof DevFuzzySearchIndexRoute
   '/dev/prototype-folder-example/': typeof DevPrototypeFolderExampleIndexRoute
@@ -230,10 +266,12 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/clinic'
     | '/confirmation'
     | '/explore'
     | '/faq'
     | '/feedback'
+    | '/impact'
     | '/repair-form'
     | '/results'
     | '/search'
@@ -247,18 +285,22 @@ export interface FileRouteTypes {
     | '/decision/recommendation'
     | '/decision/travel'
     | '/options/$optionId'
+    | '/track/$code'
     | '/decide/'
     | '/dev/'
+    | '/track/'
     | '/decide/service-type/'
     | '/dev/fuzzy-search/'
     | '/dev/prototype-folder-example/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/clinic'
     | '/confirmation'
     | '/explore'
     | '/faq'
     | '/feedback'
+    | '/impact'
     | '/repair-form'
     | '/results'
     | '/search'
@@ -272,18 +314,22 @@ export interface FileRouteTypes {
     | '/decision/recommendation'
     | '/decision/travel'
     | '/options/$optionId'
+    | '/track/$code'
     | '/decide'
     | '/dev'
+    | '/track'
     | '/decide/service-type'
     | '/dev/fuzzy-search'
     | '/dev/prototype-folder-example'
   id:
     | '__root__'
     | '/'
+    | '/clinic'
     | '/confirmation'
     | '/explore'
     | '/faq'
     | '/feedback'
+    | '/impact'
     | '/repair-form'
     | '/results'
     | '/search'
@@ -297,8 +343,10 @@ export interface FileRouteTypes {
     | '/decision/recommendation'
     | '/decision/travel'
     | '/options/$optionId'
+    | '/track/$code'
     | '/decide/'
     | '/dev/'
+    | '/track/'
     | '/decide/service-type/'
     | '/dev/fuzzy-search/'
     | '/dev/prototype-folder-example/'
@@ -306,10 +354,12 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  ClinicRoute: typeof ClinicRoute
   ConfirmationRoute: typeof ConfirmationRoute
   ExploreRoute: typeof ExploreRoute
   FaqRoute: typeof FaqRoute
   FeedbackRoute: typeof FeedbackRoute
+  ImpactRoute: typeof ImpactRoute
   RepairFormRoute: typeof RepairFormRoute
   ResultsRoute: typeof ResultsRoute
   SearchRoute: typeof SearchRoute
@@ -323,8 +373,10 @@ export interface RootRouteChildren {
   DecisionRecommendationRoute: typeof DecisionRecommendationRoute
   DecisionTravelRoute: typeof DecisionTravelRoute
   OptionsOptionIdRoute: typeof OptionsOptionIdRoute
+  TrackCodeRoute: typeof TrackCodeRoute
   DecideIndexRoute: typeof DecideIndexRoute
   DevIndexRoute: typeof DevIndexRoute
+  TrackIndexRoute: typeof TrackIndexRoute
   DecideServiceTypeIndexRoute: typeof DecideServiceTypeIndexRoute
   DevFuzzySearchIndexRoute: typeof DevFuzzySearchIndexRoute
   DevPrototypeFolderExampleIndexRoute: typeof DevPrototypeFolderExampleIndexRoute
@@ -351,6 +403,13 @@ declare module '@tanstack/react-router' {
       path: '/repair-form'
       fullPath: '/repair-form'
       preLoaderRoute: typeof RepairFormRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/impact': {
+      id: '/impact'
+      path: '/impact'
+      fullPath: '/impact'
+      preLoaderRoute: typeof ImpactRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/feedback': {
@@ -381,11 +440,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ConfirmationRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/clinic': {
+      id: '/clinic'
+      path: '/clinic'
+      fullPath: '/clinic'
+      preLoaderRoute: typeof ClinicRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/': {
       id: '/'
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/track/': {
+      id: '/track/'
+      path: '/track'
+      fullPath: '/track/'
+      preLoaderRoute: typeof TrackIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/dev/': {
@@ -400,6 +473,13 @@ declare module '@tanstack/react-router' {
       path: '/decide'
       fullPath: '/decide/'
       preLoaderRoute: typeof DecideIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/track/$code': {
+      id: '/track/$code'
+      path: '/track/$code'
+      fullPath: '/track/$code'
+      preLoaderRoute: typeof TrackCodeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/options/$optionId': {
@@ -498,10 +578,12 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  ClinicRoute: ClinicRoute,
   ConfirmationRoute: ConfirmationRoute,
   ExploreRoute: ExploreRoute,
   FaqRoute: FaqRoute,
   FeedbackRoute: FeedbackRoute,
+  ImpactRoute: ImpactRoute,
   RepairFormRoute: RepairFormRoute,
   ResultsRoute: ResultsRoute,
   SearchRoute: SearchRoute,
@@ -515,8 +597,10 @@ const rootRouteChildren: RootRouteChildren = {
   DecisionRecommendationRoute: DecisionRecommendationRoute,
   DecisionTravelRoute: DecisionTravelRoute,
   OptionsOptionIdRoute: OptionsOptionIdRoute,
+  TrackCodeRoute: TrackCodeRoute,
   DecideIndexRoute: DecideIndexRoute,
   DevIndexRoute: DevIndexRoute,
+  TrackIndexRoute: TrackIndexRoute,
   DecideServiceTypeIndexRoute: DecideServiceTypeIndexRoute,
   DevFuzzySearchIndexRoute: DevFuzzySearchIndexRoute,
   DevPrototypeFolderExampleIndexRoute: DevPrototypeFolderExampleIndexRoute,

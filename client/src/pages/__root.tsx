@@ -53,7 +53,7 @@ function NotFoundPage() {
  * @remarks
  * 1. The component reads the current `location.pathname` from the router state.
  * 2. The shell renders `AppHeader`, then `Outlet` for the matched page, then the footer.
- * 3. The footer link opens `/feedback` with the search `{ kind: 'tool', page: pathname }`.
+ * 3. The footer links open `/track` and `/impact`. The feedback link opens `/feedback` with the search `{ kind: 'tool', page: pathname }`.
  *    The tool report form then receives the page the visitor came from.
  */
 function RootLayout() {
@@ -70,9 +70,13 @@ function RootLayout() {
           <span>
             Prototype listings are for planning. Contact a provider before making a trip.
           </span>
-          <Link to="/feedback" search={{ kind: 'tool', page: pathname }}>
-            Give feedback
-          </Link>
+          <nav className="app-footer__links" aria-label="More">
+            <Link to="/track">Check a repair request</Link>
+            <Link to="/impact">Our impact</Link>
+            <Link to="/feedback" search={{ kind: 'tool', page: pathname }}>
+              Give feedback
+            </Link>
+          </nav>
         </footer>
       </div>
   );

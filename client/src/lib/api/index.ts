@@ -12,11 +12,15 @@
  * 4. `activities`: `NewActivityInput`, `getActivities`, `logActivity`, `deleteActivity`,
  *    `getImpactStats` and `computeImpactStats`.
  * 5. `registrations`: `Registration`, `CreateRegistrationInput` and `createRegistration`.
+ * 6. `repairRequests`: repair requests to clinics, for the visitor and for the clinic.
+ * 7. `areaImpact`: visit outcomes and the totals of each ZIP code.
  *
- * Each exported name is unique across the five modules, so the barrel is one flat namespace.
+ * Each exported name is unique across the seven modules, so the barrel is one flat namespace.
  */
 export * from './client';
 export * from './locations';
 export * from './feedback';
 export * from './activities';
 export * from './registrations';
+export * from './repairRequests';
+export * from './areaImpact';
