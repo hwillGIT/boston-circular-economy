@@ -130,11 +130,12 @@ For this reason ./prototype check also counts the listings in the data.
 ### Restore a backup
 
 Name your backup file in the second command.
-The command replaces the saved data with the file.
+The command unpacks the file first.
+It replaces the saved data only when the file holds dev.db.
 
     ./prototype stop
     docker compose run --rm --no-deps -T --entrypoint sh prototype \
-      -c 'rm -f /app/data/dev.db* && tar -C /app/data -xf -' \
+      -c 'd=$(mktemp -d) && tar -C "$d" -xf - && test -s "$d/dev.db" && rm -f /app/data/dev.db* && cp -R "$d/." /app/data/' \
       < prototype-data-backup-<date>-<time>.tar
     ./prototype start
 
