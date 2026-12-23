@@ -1,3 +1,7 @@
+"""Checks how records from OpenStreetMap become places. Volunteers write those records, so
+half of these tests are about what is missing.
+"""
+
 from contracts.domain import (
     Address,
     Availability,
@@ -10,6 +14,7 @@ from etl.sources.openstreetmap.normalizer import OpenStreetMapNormalizer
 
 
 def test_complete_node_is_normalized(make_raw_osm_location):
+    """A record with everything in it."""
     # Setup
     raw = make_raw_osm_location(
         data_source_id="node/1",
@@ -56,6 +61,7 @@ def test_complete_node_is_normalized(make_raw_osm_location):
 
 
 def test_way_uses_center_coordinates(make_raw_osm_location):
+    """A building is an outline on the map. We use its middle."""
     # Setup
     raw = make_raw_osm_location(
         payload={
@@ -84,6 +90,7 @@ def test_way_uses_center_coordinates(make_raw_osm_location):
 
 
 def test_contact_prefix_fallback(make_raw_osm_location):
+    """There are two labels for a phone number. We read both, and the plain one wins."""
     # Setup
     both = make_raw_osm_location(
         tags={
@@ -116,6 +123,7 @@ def test_contact_prefix_fallback(make_raw_osm_location):
 
 
 def test_street_without_housenumber(make_raw_osm_location):
+    """Half an address is better than none."""
     # Setup
     raw = make_raw_osm_location(
         tags={"name": "Street Only", "addr:street": "Main Street"}
@@ -129,6 +137,7 @@ def test_street_without_housenumber(make_raw_osm_location):
 
 
 def test_unit_without_street_is_dropped(make_raw_osm_location):
+    """"Suite 4" of an unknown street helps nobody."""
     # Setup
     raw = make_raw_osm_location(tags={"name": "Unit Only", "addr:unit": "4"})
 
@@ -140,6 +149,7 @@ def test_unit_without_street_is_dropped(make_raw_osm_location):
 
 
 def test_missing_optional_fields_become_none(make_raw_osm_location):
+    """A name and a spot on the map are enough."""
     # Setup
     raw = make_raw_osm_location(tags={"name": "Name Only"})
 
@@ -161,6 +171,7 @@ def test_missing_optional_fields_become_none(make_raw_osm_location):
 
 
 def test_missing_name_is_skipped(make_raw_osm_location):
+    """Nobody can look for a place without a name."""
     # Setup
     no_name = make_raw_osm_location(tags={})
     blank_name = make_raw_osm_location(tags={"name": "  "})
@@ -174,6 +185,7 @@ def test_missing_name_is_skipped(make_raw_osm_location):
 
 
 def test_missing_coordinates_are_skipped(make_raw_osm_location):
+    """Nobody can go to a place without a spot on the map."""
     # Setup
     way = make_raw_osm_location(
         payload={"type": "way", "id": 3, "tags": {"name": "No Center"}},

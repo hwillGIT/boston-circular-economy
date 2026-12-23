@@ -1,3 +1,7 @@
+"""Sets the stage for the tests: an empty database, a pretend browser, and a clinic that
+already has a key.
+"""
+
 import os
 import secrets
 import sys
@@ -18,7 +22,11 @@ from repairs.actions import register_clinic
 
 @pytest.fixture
 def database_url():
-    """Gives each test its own empty tables, in a schema that is dropped afterwards."""
+    """Gives each test empty tables of its own, and throws them away afterwards. Tests can
+    then never trip over each other's data.
+
+    Set TEST_DATABASE_URL to run these tests. Without it they are skipped.
+    """
     url = os.environ.get("TEST_DATABASE_URL")
     if not url:
         pytest.skip("Set TEST_DATABASE_URL to a PostgreSQL database to run this test.")
@@ -35,20 +43,24 @@ def database_url():
 
 @pytest.fixture
 def connection(database_url):
-    """Plain SQL, for setting up or checking what the repositories do not offer."""
+    """A direct line to the database, for looking at things the server itself never shows."""
     with connect(database_url) as connection:
         yield connection
 
 
 @pytest.fixture
 def database(database_url):
+    """The same filing cabinet that the server uses."""
     with open_database(database_url) as database:
         yield database
 
 
 @pytest.fixture
 def client(database_url):
+    """A pretend browser. It talks to the real server code, which uses the test database."""
+
     def override():
+        """Hands the test database to every route."""
         with open_database(database_url) as database:
             yield database
 
@@ -59,5 +71,5 @@ def client(database_url):
 
 @pytest.fixture
 def clinic(database):
-    """Headers that sign in as the clinic with location id `roslindale`."""
+    """Signs in as the Roslindale clinic."""
     return {"Authorization": f"Bearer {register_clinic(database, 'roslindale', 'Roslindale Fix-It Clinic')}"}

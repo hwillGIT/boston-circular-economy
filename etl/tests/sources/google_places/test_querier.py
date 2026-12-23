@@ -1,3 +1,7 @@
+"""Checks how we ask Google for places. Nothing here talks to the real Google, because
+every real question costs money.
+"""
+
 import httpx
 import pytest
 from contracts.domain import DataSource
@@ -7,6 +11,7 @@ from etl.sources.google_places import querier as querier_module
 
 
 def test_fetch_returns_raw_place(monkeypatch):
+    """A simple question with one place in the answer."""
     place = {
         "id": "fake-place-123",
         "displayName": {"text": "Example Repair Shop"},
@@ -14,6 +19,7 @@ def test_fetch_returns_raw_place(monkeypatch):
     monkeypatch.setenv("GOOGLE_API_KEY", "test-key")
 
     def fake_post(self, url, *, json, headers):
+        """Pretends to be Google."""
         assert url == "https://places.googleapis.com/v1/places:searchText"
         assert json["textQuery"] == "appliance repair"
         assert json["locationBias"]["circle"]["radius"] == 10000
@@ -42,7 +48,7 @@ def test_fetch_returns_raw_place(monkeypatch):
     assert results[0].payload == place
 
 def test_fetch_follows_next_page_token(monkeypatch):
-    """Check that the querier sends the next page token and returns both pages."""
+    """A long answer comes in pages, and we have to ask for each one."""
     monkeypatch.setenv("GOOGLE_API_KEY", "test-key")
 
     pages = [
@@ -57,6 +63,7 @@ def test_fetch_follows_next_page_token(monkeypatch):
     sent_bodies = []
 
     def fake_post(self, url, *, json, headers):
+        """Pretends to be Google, one page at a time."""
         sent_bodies.append(json.copy())
         return httpx.Response(
             200,
@@ -84,6 +91,7 @@ def test_fetch_follows_next_page_token(monkeypatch):
     ]
 
 def test_fetch_removes_duplicate_place_ids(monkeypatch):
+    """The same place can be on two pages."""
     monkeypatch.setenv("GOOGLE_API_KEY", "test-key")
 
     pages = [
@@ -98,6 +106,7 @@ def test_fetch_removes_duplicate_place_ids(monkeypatch):
     sent_bodies = []
 
     def fake_post(self, url, *, json, headers):
+        """Pretends to be Google, one page at a time."""
         sent_bodies.append(json.copy())
         return httpx.Response(
             200,
@@ -126,6 +135,7 @@ def test_fetch_removes_duplicate_place_ids(monkeypatch):
 
 @pytest.mark.parametrize("status_code", [429, 503])
 def test_fetch_retries_temporary_error(monkeypatch, status_code):
+    """Google is busy for a moment, so we wait and ask again."""
     monkeypatch.setenv("GOOGLE_API_KEY", "test-key")
     sent_bodies = []
     delays = []
@@ -134,6 +144,7 @@ def test_fetch_retries_temporary_error(monkeypatch, status_code):
     monkeypatch.setattr(querier_module, "sleep", delays.append, raising=False)
 
     def fake_post(self, url, *, json, headers):
+        """Pretends to be Google on a busy day."""
         sent_bodies.append(json.copy())
         request = httpx.Request("POST", url)
 
@@ -172,12 +183,14 @@ def test_fetch_retries_temporary_error(monkeypatch, status_code):
 def test_fetch_raises_when_request_cannot_succeed(
     monkeypatch, status_code, expected_attempts, expected_delays
 ):
+    """A wrong question fails right away. A Google that stays busy fails after three tries."""
     monkeypatch.setenv("GOOGLE_API_KEY", "test-key")
     sent_bodies = []
     delays = []
     monkeypatch.setattr(querier_module, "sleep", delays.append)
 
     def fake_post(self, url, *, json, headers):
+        """Pretends to be a Google that keeps saying no."""
         sent_bodies.append(json.copy())
         return httpx.Response(
             status_code,
@@ -201,9 +214,11 @@ def test_fetch_raises_when_request_cannot_succeed(
     assert delays == expected_delays
 
 def test_fetch_requires_api_key(monkeypatch):
+    """Without a key, not a single question may be sent."""
     monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
 
     def unexpected_post(*args, **kwargs):
+        """Fails the test when a question is sent anyway."""
         pytest.fail("No HTTP request should be sent without an API key")
 
     monkeypatch.setattr(httpx.Client, "post", unexpected_post)
@@ -220,13 +235,14 @@ def test_fetch_requires_api_key(monkeypatch):
 
 @pytest.mark.parametrize("connection_error", [httpx.ConnectError, httpx.ConnectTimeout])
 def test_fetch_retries_connection_failure(monkeypatch, connection_error):
-    """Retry the same request when the first connection attempt fails."""
+    """The line drops, and the same question is asked again."""
     monkeypatch.setenv("GOOGLE_API_KEY", "test-key")
     sent_bodies = []
     delays = []
     monkeypatch.setattr(querier_module, "sleep", delays.append)
 
     def fake_post(self, url, *, json, headers):
+        """Pretends that the first call does not get through."""
         sent_bodies.append(json.copy())
         request = httpx.Request("POST", url)
 

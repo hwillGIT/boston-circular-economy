@@ -1,3 +1,5 @@
+"""Makes places for the tests to work with."""
+
 from datetime import datetime, timezone
 
 import pytest
@@ -17,15 +19,13 @@ from etl.dtos import RawLocation
 
 @pytest.fixture
 def make_location():
-    """Factory for a valid NormalizedLocation, with overridable fields.
-
-    Each call generates unique values for matching-critical fields (name, lat, lon, phone)
-    to prevent accidental matches in tests. Tests that want locations to match should
-    explicitly provide matching values.
+    """Gives a test a machine that makes places. Every place is different: its name, spot,
+    and phone number. That way two of them only match when a test wants them to.
     """
     counter = {"count": 0}
 
     def _make(**overrides) -> NormalizedLocation:
+        """Makes one place. Say what should be different, and the rest is filled in."""
         counter["count"] += 1
         n = counter["count"]
 
@@ -57,15 +57,14 @@ def make_location():
 
 @pytest.fixture
 def make_raw_osm_location():
-    """Factory for an OpenStreetMap RawLocation, with overridable fields.
+    """Gives a test a machine that makes records the way OpenStreetMap sends them.
 
-    `tags` replaces the default node's tags (no merge); `payload` replaces the
-    whole payload. The default data_source_id is built from the payload as
-    "{type}/{id}", the same way the querier builds it.
+    Pass `tags` to choose the labels, or `payload` to write the whole record yourself.
     """
     counter = {"count": 0}
 
     def _make(tags: dict | None = None, **overrides) -> RawLocation:
+        """Makes one record."""
         counter["count"] += 1
         n = counter["count"]
 

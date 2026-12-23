@@ -1,7 +1,6 @@
-"""Unit tests for the organisation-specific OpenStreetMap filters.
-
-Run offline and check the Overpass selectors built for each organisation.
-Live Overpass checks are in test_organisation_queries_smoke.py.
+"""Checks the questions that look for places by who runs them. These tests need no
+internet. The ones that ask the real OpenStreetMap are in
+test_organisation_queries_smoke.py.
 
     uv run pytest tests/sources/openstreetmap/test_organisation_queries.py -v
 """
@@ -20,14 +19,19 @@ from etl.sources.openstreetmap.org_queries import (
     organization_filters,
 )
 
+# Every organization we look for.
 ORGANIZATIONS = THRIFT_CHAINS + HABITAT_RESTORE + DONATION_BIN_OPERATORS
+# All the searches that come out of them.
 ORGANIZATION_FILTERS = organization_filters(ORGANIZATIONS)
+# The searches about clothes, which go out next to these.
 CLOTHING_FILTERS = [f for query in CLOTHING_QUERY_ARGS for f in query["querier"]["tag_filters"]]
 
+# The organizations, found by their short name.
 BY_KEY = {org.key: org for org in ORGANIZATIONS}
 
 
 def test_filters_exact_output():
+    """One search for each label, and one for the Wikidata number."""
     org = Organization("acme", "Acme", '["shop"]', wikidata="Q1")
     assert org.filters() == [
         '["name"~"Acme",i]["shop"]',
@@ -38,13 +42,16 @@ def test_filters_exact_output():
 
 
 def test_filters_without_wikidata_skip_wikidata_selector():
+    """An organization without that number does not get an empty search."""
     org = Organization("acme", "Acme", '["shop"]')
     assert not any("wikidata" in f for f in org.filters())
 
 
 @pytest.mark.parametrize("org", ORGANIZATIONS, ids=lambda o: o.key)
 def test_each_field_gets_its_own_selector(org):
-    # name, brand and operator are often out of sync in OSM, so each is queried separately.
+    """Mappers fill in the name, the brand, or the operator, and rarely all three. So we
+    look in each.
+    """
     filters = org.filters()
     for field in org.fields:
         assert sum(f.startswith(f'["{field}"~') for f in filters) == 1
@@ -52,12 +59,15 @@ def test_each_field_gets_its_own_selector(org):
 
 @pytest.mark.parametrize("org", ORGANIZATIONS, ids=lambda o: o.key)
 def test_every_selector_carries_the_category_scope(org):
-    # Without the scope, name matches pull in churches, parks, blood drives, etc.
+    """Without it, "Salvation Army" would also find churches, and "Red Cross" would find
+    blood drives.
+    """
     for f in org.filters():
         assert f.endswith(org.scope), f
 
 
 def test_selectors_are_case_insensitive():
+    """"goodwill" and "Goodwill" are the same store."""
     for f in ORGANIZATION_FILTERS:
         if "~" in f:
             assert ",i]" in f, f
@@ -67,10 +77,8 @@ def test_selectors_are_case_insensitive():
 # Per-organization tests: every organization is checked the same way.
 # --------------------------------------------------------------------------
 
-# Exact selectors for each organization, so its pattern, scope, fields and
-# Wikidata ID are all pinned. Changing an organization's query should mean
-# updating its row here. The goodwill row also keeps the example comment above
-# organization_filters in org_queries.py accurate.
+# The exact searches for each organization. Whoever changes one has to change it here as
+# well, on purpose.
 EXPECTED_FILTERS = {
     "goodwill": [
         '["name"~"Goodwill",i]["shop"]',
@@ -115,9 +123,8 @@ EXPECTED_FILTERS = {
     ],
 }
 
-# Real-world tag values each pattern must accept (True) or reject (False).
-# Every organization has at least one accepted value; rejected values are
-# known false positives.
+# Real names from the map, with whether we want to find them. The ones marked False were
+# found by mistake before.
 PATTERN_CASES = [
     ("goodwill", "Goodwill", True),
     ("goodwill", "Morgan Memorial Goodwill Industries", True),
@@ -134,15 +141,18 @@ PATTERN_CASES = [
 
 
 def test_every_organization_has_expected_filters():
+    """A new organization needs a line in the list above."""
     assert set(EXPECTED_FILTERS) == set(BY_KEY)
 
 
 @pytest.mark.parametrize("key", EXPECTED_FILTERS)
 def test_organization_filters(key):
+    """The searches are exactly the ones we wrote down."""
     assert BY_KEY[key].filters() == EXPECTED_FILTERS[key]
 
 
 def test_every_organization_has_a_pattern_case():
+    """Each organization has at least one real name to be tested with."""
     assert {key for key, _, matches in PATTERN_CASES if matches} == set(BY_KEY)
 
 
@@ -151,6 +161,7 @@ def test_every_organization_has_a_pattern_case():
     ids=[f"{k}-{t}" for k, t, _ in PATTERN_CASES],
 )
 def test_organization_pattern(key, text, should_match):
+    """Finds the real ones, and leaves "Lifesavers Pharmacy" alone when we look for Savers."""
     assert bool(re.search(BY_KEY[key].pattern, text, re.I)) is should_match
 
 
@@ -159,10 +170,12 @@ def test_organization_pattern(key, text, should_match):
 # --------------------------------------------------------------------------
 
 def test_organization_filters_are_unique():
+    """The same search twice would waste the time of a free service."""
     assert len(ORGANIZATION_FILTERS) == len(set(ORGANIZATION_FILTERS))
 
 
 def test_organization_filters_build_a_valid_query_with_clothing_filters():
+    """All searches fit into one question."""
     q = OpenStreetMapQuerier(tag_filters=CLOTHING_FILTERS + ORGANIZATION_FILTERS)
     query = q._build_query()
     assert query.count("nwr") == len(CLOTHING_FILTERS) + len(ORGANIZATION_FILTERS)

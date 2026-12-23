@@ -1,3 +1,5 @@
+"""What the tests about OpenStreetMap have in common."""
+
 import httpx
 import pytest
 
@@ -8,6 +10,7 @@ from etl.sources.openstreetmap.querier import RETRYABLE, OverpassError
 
 @pytest.fixture
 def clothing_filters():
+    """A few real questions about clothes."""
     return [
         '["shop"="tailor"]',
         '["craft"="tailor"]',
@@ -20,18 +23,20 @@ def clothing_filters():
 
 @pytest.fixture
 def querier(clothing_filters):
+    """A messenger that carries those questions."""
     return OpenStreetMapQuerier(tag_filters=clothing_filters)
 
 
 @pytest.fixture(scope="session")
 def fetch_or_skip():
-    """Run `querier.fetch()` against live Overpass, skipping the test if Overpass is flaky.
+    """Asks the real OpenStreetMap, and skips the test when it is too busy to answer.
 
-    Overpass is often overloaded or slow, which says nothing about our code, so
-    those failures skip (inconclusive) instead of failing. Any other error,
-    e.g. a 400 from a malformed query, still fails the test.
+    A busy service says nothing about our code. A mistake in our question is another matter,
+    and still fails the test.
     """
+
     def _fetch(querier):
+        """Asks the question, or skips the test."""
         try:
             return querier.fetch()
         except OverpassError as e:

@@ -1,13 +1,17 @@
+"""Checks that a place keeps its number from one run to the next."""
+
 from contracts.domain import DataSource, LocationProvenance
 from etl.field_merge import merge_group
 from etl.resolve_id import resolve_location_ids
 
+# Short for Google, to keep the tests readable.
 GOOGLE = DataSource.GOOGLE_PLACES
+# Short for OpenStreetMap.
 OSM = DataSource.OPENSTREETMAP
 
 
 def _merged(make_location, source_to_id):
-    """Build one merged location and its provenance from source IDs."""
+    """Makes one place out of records with these numbers."""
     group = {
         source: make_location(data_source=source, data_source_id=source_id)
         for source, source_id in source_to_id.items()
@@ -17,6 +21,7 @@ def _merged(make_location, source_to_id):
 
 
 def test_exact_source_match_reuses_previous_id(make_location):
+    """Made from the same records as last time, so it is the same place."""
     locations, provenance = _merged(make_location, {GOOGLE: "g1", OSM: "o1"})
     previous = [
         LocationProvenance(
@@ -34,6 +39,7 @@ def test_exact_source_match_reuses_previous_id(make_location):
 
 
 def test_changed_sources_keep_new_id(make_location):
+    """Made from other records, so it counts as new."""
     locations, provenance = _merged(make_location, {GOOGLE: "g1", OSM: "o1"})
     new_id = locations[0].id
     previous = [
@@ -49,6 +55,7 @@ def test_changed_sources_keep_new_id(make_location):
 
 
 def test_no_previous_provenance_keeps_new_id(make_location):
+    """On the very first run, every place is new."""
     locations, provenance = _merged(make_location, {GOOGLE: "g1"})
     new_id = locations[0].id
 

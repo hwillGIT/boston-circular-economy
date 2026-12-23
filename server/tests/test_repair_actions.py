@@ -1,6 +1,7 @@
-"""Tests the repair actions with a stand-in for the storage. No database is needed.
+"""Checks the repair actions with a pretend database, which makes these tests fast and easy
+to run anywhere.
 
-Copy this approach to test the rules of a new action.
+Copy this approach when you write the rules of a new action.
 """
 
 from contextlib import nullcontext
@@ -13,6 +14,7 @@ from repairs.models import LockedRequest, RepairRequestInput, StageChangeInput
 from repairs.stages import ChangedBy, Stage
 from repairs.storage import ClinicStore, RepairRequestStore
 
+# A request for a coat with a broken zipper. The person is made up.
 REQUEST = RepairRequestInput(
     clinic_id="roslindale", zipcode="02124", item="Coat", problem="Zipper", waiver_accepted=True,
     name="Eleanor Test", email="eleanor@example.com",
@@ -21,12 +23,14 @@ REQUEST = RepairRequestInput(
 
 @pytest.fixture
 def storage():
+    """A pretend database. Each test tells it what to answer."""
     return SimpleNamespace(
         clinics=Mock(ClinicStore), repair_requests=Mock(RepairRequestStore), transaction=nullcontext
     )
 
 
 def test_a_request_to_an_unknown_clinic_is_not_saved(storage):
+    """Nobody would ever read it."""
     storage.clinics.exists.return_value = False
     with pytest.raises(UnknownClinic):
         submit_repair_request(storage, REQUEST)
@@ -35,12 +39,14 @@ def test_a_request_to_an_unknown_clinic_is_not_saved(storage):
 
 @pytest.mark.parametrize("stage", [Stage.RESOLVED_FIXED, Stage.RESOLVED_UNFIXABLE])
 def test_finishing_a_request_deletes_the_contact_details(storage, stage):
+    """Whether it was repaired or not, nobody needs the phone number anymore."""
     storage.repair_requests.lock.return_value = LockedRequest(id=7, stage=Stage.IN_REPAIR)
     change_repair_stage(storage, "ABCD2345", StageChangeInput(stage=stage), ChangedBy.CLINIC)
     storage.repair_requests.delete_contact.assert_called_once_with(7)
 
 
 def test_a_change_to_an_unknown_request_is_refused(storage):
+    """A mistyped code changes nothing."""
     storage.repair_requests.lock.return_value = None
     with pytest.raises(UnknownRequest):
         change_repair_stage(storage, "x", StageChangeInput(stage=Stage.TRIAGED), ChangedBy.CLINIC)

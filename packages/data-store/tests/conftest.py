@@ -1,3 +1,5 @@
+"""Makes places for the tests to work with."""
+
 import pytest
 from contracts.domain import (
     Activity,
@@ -13,15 +15,13 @@ from contracts.domain import (
 
 @pytest.fixture
 def make_location():
-    """Factory for a valid NormalizedLocation, with overridable fields.
-
-    Each call generates unique values for matching-critical fields (name, lat, lon, phone)
-    to prevent accidental matches in tests. Tests that want locations to match should
-    explicitly provide matching values.
+    """Gives a test a machine that makes places. Every place is different: its name, spot,
+    and phone number. That way two of them only match when a test wants them to.
     """
     counter = {"count": 0}
 
     def _make(**overrides) -> NormalizedLocation:
+        """Makes one place. Say what should be different, and the rest is filled in."""
         counter["count"] += 1
         n = counter["count"]
 

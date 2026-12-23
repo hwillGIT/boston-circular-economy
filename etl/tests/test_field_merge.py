@@ -1,3 +1,5 @@
+"""Checks how several records become one place, and which source we believe for each detail."""
+
 import uuid
 
 from contracts.domain import (
@@ -14,9 +16,10 @@ from etl.field_merge import merge_group
 
 
 class TestMergeGroup:
-    """Test field-level merging logic."""
+    """One test for each detail of a place."""
 
     def test_single_source_group_becomes_location(self, make_location):
+        """With only one record there is nothing to choose."""
         loc = make_location(data_source_id="g1", data_source=DataSource.GOOGLE_PLACES)
         group = {DataSource.GOOGLE_PLACES: loc}
 
@@ -31,6 +34,7 @@ class TestMergeGroup:
         )
 
     def test_name_takes_first_non_empty(self, make_location):
+        """Google's name wins."""
         group = {
             DataSource.GOOGLE_PLACES: make_location(
                 data_source=DataSource.GOOGLE_PLACES, name="Google Name"
@@ -46,6 +50,9 @@ class TestMergeGroup:
         assert result.name == "Google Name"
 
     def test_coordinates_taken_as_pair_from_google(self, make_location):
+        """Both numbers come from the same source. Mixing them would point to a spot where
+        nothing is.
+        """
         group = {
             DataSource.GOOGLE_PLACES: make_location(
                 data_source=DataSource.GOOGLE_PLACES, lat=42.3588, lon=-71.0707
@@ -62,6 +69,7 @@ class TestMergeGroup:
         assert result.lon == -71.0707
 
     def test_address_taken_from_most_complete(self, make_location):
+        """Whoever knows more of the address wins, even if it is not Google."""
         incomplete = Address(street="100 Main St", city=None, state=None, postcode=None)
         complete = Address(
             street="100 Main St", city="Boston", state="MA", postcode="02118"
@@ -82,6 +90,7 @@ class TestMergeGroup:
         assert result.address == complete
 
     def test_contact_merged_per_subfield(self, make_location):
+        """The phone number of one goes together with the email address of the other."""
         google_contact = Contact(
             phone="617-555-0100", email=None, website="https://example.com"
         )
@@ -104,6 +113,7 @@ class TestMergeGroup:
         assert result.contact.website == "https://example.com"
 
     def test_services_unioned_and_deduplicated(self, make_location):
+        """Everything either source knows, each thing once."""
         google_services = [
             Service(
                 activity=Activity.REPAIR_PAID, item_category=ItemCategory.ELECTRONICS
@@ -142,6 +152,7 @@ class TestMergeGroup:
         assert (Activity.DONATION_DROP, ItemCategory.CLOTHING) in service_keys
 
     def test_availability_prefers_one_with_opening_hours(self, make_location):
+        """Knowing the hours beats being first."""
         no_hours = Availability(opening_hours=None, is_persistent=True)
         with_hours = Availability(opening_hours="Mo-Fr 09:00-17:00", is_persistent=True)
 
@@ -160,6 +171,7 @@ class TestMergeGroup:
         assert result.availability.opening_hours == "Mo-Fr 09:00-17:00"
 
     def test_last_verified_takes_latest_date(self, make_location):
+        """The newest check counts."""
         group = {
             DataSource.GOOGLE_PLACES: make_location(
                 data_source=DataSource.GOOGLE_PLACES, last_verified="2024-01-15"
@@ -175,6 +187,7 @@ class TestMergeGroup:
         assert result.last_verified == "2024-03-20"
 
     def test_last_verified_handles_none(self, make_location):
+        """One source knows a date and the other does not."""
         group = {
             DataSource.GOOGLE_PLACES: make_location(
                 data_source=DataSource.GOOGLE_PLACES, last_verified=None
@@ -189,6 +202,7 @@ class TestMergeGroup:
         assert result.last_verified == "2024-03-20"
 
     def test_provenance_keeps_all_source_ids(self, make_location):
+        """We can always find our way back to the original records."""
         group = {
             DataSource.GOOGLE_PLACES: make_location(
                 data_source_id="google-123", data_source=DataSource.GOOGLE_PLACES
@@ -209,6 +223,7 @@ class TestMergeGroup:
         assert "data_source_id" not in result.model_dump()
 
     def test_osm_only_group_records_osm_provenance(self, make_location):
+        """That also works when only OpenStreetMap knows the place."""
         group = {
             DataSource.OPENSTREETMAP: make_location(
                 data_source_id="osm-456", data_source=DataSource.OPENSTREETMAP
@@ -222,6 +237,7 @@ class TestMergeGroup:
         assert provenance.source_to_id == {DataSource.OPENSTREETMAP: "osm-456"}
 
     def test_merge_is_independent_of_group_insertion_order(self, make_location):
+        """It does not matter which source was read first."""
         google = make_location(data_source_id="g1")
         osm = make_location(data_source=DataSource.OPENSTREETMAP, data_source_id="o1")
 
