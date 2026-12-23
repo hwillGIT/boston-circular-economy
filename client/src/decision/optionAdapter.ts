@@ -10,6 +10,7 @@
  * the per-activity counts, and the per-category rows.
  */
 
+import type { LocationId } from '../lib/types';
 import type { Location, Service } from '../lib/types';
 import { costKindForServices } from '../lib/types';
 import { itemCategory, type DecisionGoal, type JourneyState, type RepairItem } from './journeyState';
@@ -31,7 +32,7 @@ export interface RepairOption {
   /** `location-` and the location id. */
   id: string;
   /** Identifies the location the option came from. */
-  locationId: number;
+  locationId: LocationId;
   name: string;
   /** Labels the kind. The goal or the service type picks it, and the cost group splits `repair`. */
   optionType:

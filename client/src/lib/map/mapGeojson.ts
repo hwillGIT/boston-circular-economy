@@ -6,6 +6,7 @@
  * silently moves every provider to a wrong place. A location
  * without usable coordinates leaves the collection.
  */
+import type { LocationId } from '../types';
 import type { FeatureCollection, Point } from 'geojson';
 import type { MarkerLocation } from './MapProviderInterface';
 
@@ -47,7 +48,7 @@ export function hasUsableCoordinates(lat: number, lng: number): boolean {
 /** Carries the marker data of one provider feature. */
 export interface ProviderFeatureProperties {
   /** Identifies the marker. */
-  id: number;
+  id: LocationId;
   /** Opens the marker announcement in plain words. */
   name: string;
   /** Adds plain-words address text to the marker announcement. `undefined` when the location has none. */

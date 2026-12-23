@@ -6,6 +6,7 @@
  * `fetchJSON`.
  */
 
+import type { LocationId } from '../types';
 import { API_BASE, fetchJSON } from './client';
 
 /**
@@ -19,7 +20,7 @@ import { API_BASE, fetchJSON } from './client';
  */
 export interface Registration {
   id: number;
-  location_id: number;
+  location_id: LocationId;
   name: string;
   contact: string;
   created_at: string;
@@ -43,7 +44,7 @@ export interface Registration {
  * const input: CreateRegistrationInput = { location_id: 12, name: 'Visitor', contact: '617-555-0100' };
  */
 export interface CreateRegistrationInput {
-  location_id: number;
+  location_id: LocationId;
   name: string;
   contact: string;
 }

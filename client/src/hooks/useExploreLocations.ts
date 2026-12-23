@@ -4,6 +4,7 @@
  * One hook owns the state, so the map, the legend, the sidebar list, and the detail panel read the
  * same filtered set.
  */
+import type { LocationId } from '../lib/types';
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { getAllLocations, isServiceMissing, NO_PROVIDER_LIST } from '../lib/api';
 import { requestIdOf } from '../lib/api/client';
@@ -94,8 +95,8 @@ export function useExploreLocations() {
 
   // The selected row feeds the detail panel, the hovered row feeds the marker highlight, and the
   // flag opens the activity log form.
-  const [selectedId, setSelectedId] = useState<number | null>(null);
-  const [hoveredId, setHoveredId] = useState<number | null>(null);
+  const [selectedId, setSelectedId] = useState<LocationId | null>(null);
+  const [hoveredId, setHoveredId] = useState<LocationId | null>(null);
   const [showActivityForm, setShowActivityForm] = useState(false);
 
   // The map reports its bounds on each move. `mapBounds` holds the latest report, `mapMoved` shows
@@ -232,7 +233,7 @@ export function useExploreLocations() {
     [locations, selectedId],
   );
 
-  const handleMarkerClick = useCallback((id: number) => {
+  const handleMarkerClick = useCallback((id: LocationId) => {
     setSelectedId(id);
   }, []);
 

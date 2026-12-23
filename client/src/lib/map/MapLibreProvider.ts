@@ -17,6 +17,7 @@
  * gets its own button. The `load` event switches the map to clustered
  * buttons.
  */
+import type { LocationId } from '../types';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import * as maplibregl from 'maplibre-gl';
 import { setWorkerUrl } from 'maplibre-gl';
@@ -102,7 +103,7 @@ type RenderItem =
  */
 export class MapLibreProvider implements MapProvider {
   private map: maplibregl.Map | null = null;
-  private markers: Map<number, maplibregl.Marker> = new Map();
+  private markers: Map<LocationId, maplibregl.Marker> = new Map();
   // The cluster buttons on screen. A Set holds them because a cluster id
   // is unique only inside one zoom level, and two levels render at once
   // during a zoom. A map keyed by id lets the second button overwrite the
@@ -123,8 +124,8 @@ export class MapLibreProvider implements MapProvider {
   private styleLoaded = false;
   private styleFailed = false;
   private idleSettled = false;
-  private markerClickHandler?: (id: number) => void;
-  private clusterFocusHandler?: (locationIds: number[]) => void;
+  private markerClickHandler?: (id: LocationId) => void;
+  private clusterFocusHandler?: (locationIds: LocationId[]) => void;
   private mapMoveHandler?: (bounds: {
     north: number;
     south: number;
@@ -132,12 +133,12 @@ export class MapLibreProvider implements MapProvider {
     west: number;
     zoom: number;
   }) => void;
-  private highlightedMarkerId: number | null = null;
+  private highlightedMarkerId: LocationId | null = null;
   // The providers on the map in list order, and their colours. Source
   // data and buttons both derive from this array, so the map holds the
   // same set in the same order as the list.
   private locations: MarkerLocation[] = [];
-  private locationsById: Map<number, MarkerLocation> = new Map();
+  private locationsById: Map<LocationId, MarkerLocation> = new Map();
   private colorMap: Record<string, string> = {};
   // The last set given to `addMarkers`, as JSON. The same JSON with the
   // same `colorMap` object returns early, which avoids re-tiling the
@@ -591,7 +592,7 @@ export class MapLibreProvider implements MapProvider {
         items.push({ kind: 'cluster', clusterId, count, lngLat, sortKey: Number.POSITIVE_INFINITY });
       } else {
         const id = props.id;
-        if (typeof id !== 'number') continue;
+        if (typeof id !== 'string') continue;
         const location = this.locationsById.get(id);
         if (!location) continue;
         items.push({
@@ -607,7 +608,7 @@ export class MapLibreProvider implements MapProvider {
     // same cluster by member count and centre, which every tile copy
     // shares.
     const deduped: RenderItem[] = [];
-    const seenSingles = new Set<number>();
+    const seenSingles = new Set<LocationId>();
     const seenClusters = new Set<string>();
     for (const item of items) {
       if (item.kind === 'single') {
@@ -649,7 +650,7 @@ export class MapLibreProvider implements MapProvider {
               const leaves = await source.getClusterLeaves(item.clusterId, item.count, 0);
               const memberIds = leaves
                 .map((leaf) => (leaf.properties as Record<string, unknown> | null)?.id)
-                .filter((id): id is number => typeof id === 'number');
+                .filter((id): id is LocationId => typeof id === 'string');
               const orderedIds = this.locations.map((loc) => loc.id);
               const first = firstMemberInListOrder(memberIds, orderedIds);
               item.sortKey = first === null ? Number.POSITIVE_INFINITY : orderedIds.indexOf(first);
@@ -830,12 +831,12 @@ export class MapLibreProvider implements MapProvider {
   private async focusFirstClusterMember(clusterId: number, count: number): Promise<void> {
     const source = this.getProviderSource();
     if (!source) return;
-    let memberIds: number[] = [];
+    let memberIds: LocationId[] = [];
     try {
       const leaves = await source.getClusterLeaves(clusterId, count, 0);
       memberIds = leaves
         .map((leaf) => (leaf.properties as Record<string, unknown> | null)?.id)
-        .filter((id): id is number => typeof id === 'number');
+        .filter((id): id is LocationId => typeof id === 'string');
     } catch {
       memberIds = [];
     }
@@ -1070,7 +1071,7 @@ export class MapLibreProvider implements MapProvider {
    * provider.highlightMarker(3); // aria-label 'C, selected'
    * provider.highlightMarker(99); // provider 3 returns to 'C'
    */
-  highlightMarker(locationId: number): void {
+  highlightMarker(locationId: LocationId): void {
     // The stored id outlives the button: the class applies in
     // `createSingleButton` when the button renders.
     if (this.highlightedMarkerId === locationId) return;
@@ -1116,7 +1117,7 @@ export class MapLibreProvider implements MapProvider {
    * // Stub run: click on the button of provider 1.
    * provider.onMarkerClick((id) => clicked.push(id)); // clicked: [1]
    */
-  onMarkerClick(callback: (locationId: number) => void): void {
+  onMarkerClick(callback: (locationId: LocationId) => void): void {
     this.markerClickHandler = callback;
   }
 
@@ -1130,7 +1131,7 @@ export class MapLibreProvider implements MapProvider {
    * // Stub run: zoom 16, list order 1, 3, cluster leaves 3 and 1, click on the cluster.
    * // callback receives [1, 3]; the camera does not move.
    */
-  onClusterFocusFirst(callback: (locationIds: number[]) => void): void {
+  onClusterFocusFirst(callback: (locationIds: LocationId[]) => void): void {
     this.clusterFocusHandler = callback;
   }
 

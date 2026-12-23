@@ -6,6 +6,7 @@
  * contact check stays loose. A wrong rejection costs more than a loose acceptance.
  */
 
+import type { LocationId } from '../lib/types';
 import { useState, type FormEvent } from 'react';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { createRegistration, isServiceMissing } from '../lib/api';
@@ -109,7 +110,7 @@ export function validateRegistrationInput(name: string, contact: string): Regist
 export interface RegistrationFormProps {
   /** Identifies the provider. It is sent as `location_id` and put in the confirmation URL as
    * `location`. */
-  locationId: number;
+  locationId: LocationId;
   /** Names the provider in the intro sentence. */
   providerName: string;
 }

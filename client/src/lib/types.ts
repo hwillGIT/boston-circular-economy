@@ -8,6 +8,14 @@
  * turn a location type or an activity into display words.
  */
 
+/** Identifies a provider. The merge job gives each provider a UUID. */
+export type LocationId = string;
+
+/** Tells whether a value from a link can be a provider id. */
+export function isLocationId(value: unknown): value is LocationId {
+  return typeof value === 'string' && /^[\w-]+$/.test(value);
+}
+
 /**
  * Describes a place record as the locations API returns it, in the flat wire shape.
  *
@@ -16,11 +24,9 @@
  * renames `lon` to `lng`. Timestamps are strings.
  */
 export interface MergedLocation {
-  id: number;
-  /** Identifies the place inside its preferred source. */
-  data_source_id: string;
-  /** Names the source of the place, as its key. */
-  data_source: string;
+  id: LocationId;
+  /** Names the source of the place, as its key. Absent when the response carries no source. */
+  data_source?: string;
   /** Lists every source record of this place, as key pairs. Absent when the response carries no source list. */
   sources?: { data_source: string; data_source_id: string }[];
   name: string;
@@ -35,9 +41,6 @@ export interface MergedLocation {
   opening_hours?: string;
   rating?: number;
   review_count?: number;
-  is_active: number;
-  created_at: string;
-  updated_at: string;
   last_verified?: string;
   /** Lists the services of the place, present when the response joins them. */
   services?: Service[];
@@ -51,7 +54,7 @@ export type LocationRaw = MergedLocation;
 /** Describes one service of a place: an activity on an item category. */
 export interface Service {
   id: number;
-  location_id: number;
+  location_id: LocationId;
   activity: string;
   item_category: string;
   /** States the cost to the user: `'free'` or `'paid'`. `null` or absent means
@@ -153,7 +156,7 @@ export function formatLastVerified(lastVerified: string | null | undefined): str
 
 /** Describes a place as the UI reads it, built from a `MergedLocation` by `normalizeLocation`. */
 export interface Location {
-  id: number;
+  id: LocationId;
   name: string;
   address: string;
   lat: number;
@@ -209,10 +212,9 @@ export interface Location {
  *
  * @example
  * normalizeLocation({
- *   id: 1, data_source_id: 'a', data_source: 'osm', name: 'Goodwill',
- *   lat: 42.3, lon: -71.1, is_active: 1, created_at: '', updated_at: '',
+ *   id: 'a1', data_source: 'osm', name: 'Goodwill', lat: 42.3, lon: -71.1,
  * });
- * // { id: 1, name: 'Goodwill', address: 'Address not available',
+ * // { id: 'a1', name: 'Goodwill', address: 'Address not available',
  * //   lat: 42.3, lng: -71.1, type: 'unknown', activities: [], source: 'osm' }
  */
 export function normalizeLocation(raw: MergedLocation): Location {
@@ -272,7 +274,7 @@ export interface Activity {
   date: string;
   action: string;
   item: string;
-  location_id?: number;
+  location_id?: LocationId;
   location_name?: string;
   /** Measures the CO2 prevented, in kg. */
   co2_saved: number;

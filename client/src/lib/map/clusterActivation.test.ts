@@ -34,11 +34,11 @@ describe('resolveClusterActivation', () => {
 
 describe('firstMemberInListOrder', () => {
   it('returns the member earliest in the list, not in leaf order', () => {
-    expect(firstMemberInListOrder([9, 4, 7], [1, 4, 7, 9])).toBe(4);
+    expect(firstMemberInListOrder(['9', '4', '7'], ['1', '4', '7', '9'])).toBe('4');
   });
 
   it('returns null when no member is in the list', () => {
-    expect(firstMemberInListOrder([9, 4], [1, 2, 3])).toBe(null);
+    expect(firstMemberInListOrder(['9', '4'], ['1', '2', '3'])).toBe(null);
   });
 });
 

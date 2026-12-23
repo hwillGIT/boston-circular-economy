@@ -24,14 +24,14 @@ const completeJourney: JourneyState = {
 
 function location(overrides: Partial<Location> = {}): Location {
   return {
-    id: 1,
+    id: '1',
     name: 'Neighborhood Repair',
     address: '1 Boston Street, Boston, MA',
     lat: 42.36,
     lng: -71.06,
     type: 'professional',
     activities: ['repair_paid'],
-    services: [{ id: 1, location_id: 1, activity: 'repair_paid', item_category: 'electronics' }],
+    services: [{ id: 1, location_id: '1', activity: 'repair_paid', item_category: 'electronics' }],
     ...overrides,
   };
 }
@@ -143,10 +143,10 @@ describe('repair option adapter', () => {
       [
         location(),
         location({
-          id: 2,
+          id: '2',
           name: 'Donation Only',
           services: [
-            { id: 2, location_id: 2, activity: 'donation_drop', item_category: 'electronics' },
+            { id: 2, location_id: '2', activity: 'donation_drop', item_category: 'electronics' },
           ],
         }),
       ],
@@ -164,9 +164,9 @@ describe('repair option adapter', () => {
 
   it('orders confirmed free options before paid options for a money priority', () => {
     const free = location({
-      id: 3,
+      id: '3',
       name: 'Repair Café',
-      services: [{ id: 3, location_id: 3, activity: 'repair_free', item_category: 'electronics' }],
+      services: [{ id: 3, location_id: '3', activity: 'repair_free', item_category: 'electronics' }],
     });
     const options = adaptRepairOptions([location(), free], completeJourney);
 
@@ -175,7 +175,7 @@ describe('repair option adapter', () => {
 
   it('shows the straight-line distance when the server worked it out (S3.1)', () => {
     const options = adaptRepairOptions(
-      [location({ distanceMiles: 3.8 }), location({ id: 2, name: 'Farther Repair', distanceMiles: 12.4 })],
+      [location({ distanceMiles: 3.8 }), location({ id: '2', name: 'Farther Repair', distanceMiles: 12.4 })],
       completeJourney,
     );
 
@@ -184,17 +184,17 @@ describe('repair option adapter', () => {
 
   it('orders nearest first inside a cost group, within the willing distance first, without hiding farther providers (S3.1)', () => {
     const far = location({
-      id: 2,
+      id: '2',
       name: 'Far Repair',
       distanceMiles: 12.4,
     });
     const near = location({
-      id: 3,
+      id: '3',
       name: 'Near Repair',
       distanceMiles: 2.1,
     });
     const mid = location({
-      id: 4,
+      id: '4',
       name: 'Mid Repair',
       distanceMiles: 4.6,
     });
@@ -236,17 +236,17 @@ describe('repair option adapter', () => {
 
   it('uses the full reuse set for a reuse goal, and never repair services (S5.1)', () => {
     const donation = location({
-      id: 4,
+      id: '4',
       name: 'Donation Center',
       services: [
-        { id: 4, location_id: 4, activity: 'donation_drop', item_category: 'electronics' },
+        { id: 4, location_id: '4', activity: 'donation_drop', item_category: 'electronics' },
       ],
     });
     const resale = location({
-      id: 5,
+      id: '5',
       name: 'Thrift Shop',
       services: [
-        { id: 5, location_id: 5, activity: 'resale_buy', item_category: 'electronics' },
+        { id: 5, location_id: '5', activity: 'resale_buy', item_category: 'electronics' },
       ],
     });
     const journey = { ...completeJourney, goal: 'reuse' as const };
@@ -268,12 +268,12 @@ describe('repair option adapter', () => {
     const activities = resultQueriesForGoal('reuse').map((query) => query.activity);
     const locations = activities.map((activity, index) =>
       location({
-        id: index + 30,
+        id: String(index + 30),
         name: `Reuse ${index}`,
         services: [
           {
             id: index + 30,
-            location_id: index + 30,
+            location_id: String(index + 30),
             activity,
             item_category: 'electronics',
           },
@@ -303,11 +303,11 @@ describe('repair option adapter', () => {
     const options = adaptRepairOptions(
       [
         location({
-          id: 40,
+          id: '40',
           name: 'Thrift And Donation',
           services: [
-            { id: 40, location_id: 40, activity: 'donation_drop', item_category: 'electronics' },
-            { id: 41, location_id: 40, activity: 'resale_buy', item_category: 'electronics' },
+            { id: 40, location_id: '40', activity: 'donation_drop', item_category: 'electronics' },
+            { id: 41, location_id: '40', activity: 'resale_buy', item_category: 'electronics' },
           ],
         }),
       ],
@@ -332,17 +332,17 @@ describe('repair option adapter', () => {
     const options = adaptRepairOptions(
       [
         location({
-          id: 50,
+          id: '50',
           name: 'Clothing Donation',
           services: [
-            { id: 50, location_id: 50, activity: 'donation_drop', item_category: 'clothing' },
+            { id: 50, location_id: '50', activity: 'donation_drop', item_category: 'clothing' },
           ],
         }),
         location({
-          id: 51,
+          id: '51',
           name: 'Tool Resale',
           services: [
-            { id: 51, location_id: 51, activity: 'resale_buy', item_category: 'tools' },
+            { id: 51, location_id: '51', activity: 'resale_buy', item_category: 'tools' },
           ],
         }),
       ],
@@ -354,11 +354,11 @@ describe('repair option adapter', () => {
 
   it('groups a provider with both free and paid relevant services as cost to confirm (S4.7)', () => {
     const mixed = location({
-      id: 5,
+      id: '5',
       name: 'Thrift And Repair',
       services: [
-        { id: 5, location_id: 5, activity: 'donation_drop', item_category: 'electronics' },
-        { id: 6, location_id: 5, activity: 'resale_buy', item_category: 'electronics' },
+        { id: 5, location_id: '5', activity: 'donation_drop', item_category: 'electronics' },
+        { id: 6, location_id: '5', activity: 'resale_buy', item_category: 'electronics' },
       ],
     });
     const journey = { ...completeJourney, goal: 'circular' as const };
@@ -370,12 +370,12 @@ describe('repair option adapter', () => {
 
   it('reads cost_tier from the service when the activity carries no cost (S4.7)', () => {
     const lent = location({
-      id: 6,
+      id: '6',
       name: 'Lending Library',
       services: [
         {
           id: 7,
-          location_id: 6,
+          location_id: '6',
           activity: 'lending',
           item_category: 'electronics',
           cost_tier: 'free',
@@ -383,10 +383,10 @@ describe('repair option adapter', () => {
       ],
     });
     const untiered = location({
-      id: 7,
+      id: '7',
       name: 'Untiered Lending',
       services: [
-        { id: 8, location_id: 7, activity: 'lending', item_category: 'electronics' },
+        { id: 8, location_id: '7', activity: 'lending', item_category: 'electronics' },
       ],
     });
     const journey = { ...completeJourney, goal: 'circular' as const };
@@ -402,9 +402,9 @@ describe('repair option adapter', () => {
     const activities = ['repair_free', 'repair_paid', ...REUSE_ACTIVITY_NAMES, 'recycle'];
     const accepted = activities.filter((activity, index) => {
       const offer = location({
-        id: index + 70,
+        id: String(index + 70),
         name: `Offer ${index}`,
-        services: [{ id: index + 70, location_id: index + 70, activity, item_category: 'electronics' }],
+        services: [{ id: index + 70, location_id: String(index + 70), activity, item_category: 'electronics' }],
       });
       return adaptRepairOptions([offer], { ...completeJourney, goal: 'circular' }).length === 1;
     });
@@ -415,12 +415,12 @@ describe('repair option adapter', () => {
     const activities = resultQueriesForGoal('circular').map((query) => query.activity);
     const locations = activities.map((activity, index) =>
       location({
-        id: index + 10,
+        id: String(index + 10),
         name: `Circular ${index}`,
         services: [
           {
             id: index + 10,
-            location_id: index + 10,
+            location_id: String(index + 10),
             activity,
             item_category: 'electronics',
           },
@@ -439,9 +439,9 @@ describe('repair option adapter', () => {
 
   it('does not turn repair or donation listings into recycling matches', () => {
     const donation = location({
-      id: 20,
+      id: '20',
       services: [
-        { id: 20, location_id: 20, activity: 'donation_drop', item_category: 'electronics' },
+        { id: 20, location_id: '20', activity: 'donation_drop', item_category: 'electronics' },
       ],
     });
     const options = adaptRepairOptions([location(), donation], {
@@ -454,9 +454,9 @@ describe('repair option adapter', () => {
 
   it('adapts a canonical recycling service without falling back to repair', () => {
     const recycler = location({
-      id: 21,
+      id: '21',
       name: 'Electronics Recycler',
-      services: [{ id: 21, location_id: 21, activity: 'recycle', item_category: 'electronics' }],
+      services: [{ id: 21, location_id: '21', activity: 'recycle', item_category: 'electronics' }],
     });
     const options = adaptRepairOptions([location(), recycler], {
       ...completeJourney,
@@ -493,14 +493,14 @@ describe('recycle coverage (S5.2)', () => {
 
   it('counts only recycling providers, per category, never donation or repair', () => {
     const recycler = location({
-      id: 21,
+      id: '21',
       name: 'Electronics Recycler',
-      services: [{ id: 21, location_id: 21, activity: 'recycle', item_category: 'electronics' }],
+      services: [{ id: 21, location_id: '21', activity: 'recycle', item_category: 'electronics' }],
     });
     const donor = location({
-      id: 22,
+      id: '22',
       name: 'Clothing Donor',
-      services: [{ id: 22, location_id: 22, activity: 'donation_drop', item_category: 'clothing' }],
+      services: [{ id: 22, location_id: '22', activity: 'donation_drop', item_category: 'clothing' }],
     });
     const options = adaptRepairOptions([recycler, donor], {
       ...completeJourney,
@@ -551,15 +551,15 @@ describe('acceptance notes (S5.4)', () => {
 
   it('carries the per-category note on a card that serves only one of two chosen categories', () => {
     const clothingOnly = location({
-      id: 31,
+      id: '31',
       name: 'Clothing Repair',
-      services: [{ id: 31, location_id: 31, activity: 'repair_paid', item_category: 'clothing' }],
+      services: [{ id: 31, location_id: '31', activity: 'repair_paid', item_category: 'clothing' }],
     });
     const electronicsOnly = location({
-      id: 32,
+      id: '32',
       name: 'Electronics Repair',
       services: [
-        { id: 32, location_id: 32, activity: 'repair_paid', item_category: 'electronics' },
+        { id: 32, location_id: '32', activity: 'repair_paid', item_category: 'electronics' },
       ],
     });
     const options = adaptRepairOptions([clothingOnly, electronicsOnly], {
@@ -591,9 +591,9 @@ describe('acceptance notes (S5.4)', () => {
 
   it('states acceptance on a recycling card from the recycle service, never from repair', () => {
     const recycler = location({
-      id: 41,
+      id: '41',
       name: 'Electronics Recycler',
-      services: [{ id: 41, location_id: 41, activity: 'recycle', item_category: 'electronics' }],
+      services: [{ id: 41, location_id: '41', activity: 'recycle', item_category: 'electronics' }],
     });
     const options = adaptRepairOptions([recycler], {
       ...completeJourney,

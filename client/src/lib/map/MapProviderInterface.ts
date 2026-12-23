@@ -5,12 +5,13 @@
  * and `MapOptions` are the data that those calls take. Each call below
  * states its contract once.
  */
+import type { LocationId } from '../types';
 import type { TileStatus } from './tileStatus';
 
 /** Describes one provider on the map. */
 export interface MarkerLocation {
   /** Identifies the marker. Click callbacks report it. */
-  id: number;
+  id: LocationId;
   /** Gives the latitude in degrees. */
   lat: number;
   /** Gives the longitude in degrees. */
@@ -112,7 +113,7 @@ export interface MapProvider {
    *
    * @param locationId - The `id` of a location.
    */
-  highlightMarker(locationId: number): void;
+  highlightMarker(locationId: LocationId): void;
   /** Removes the selected mark. */
   clearHighlight(): void;
   /**
@@ -120,7 +121,7 @@ export interface MapProvider {
    *
    * @param callback - Receives the `id` of the clicked location.
    */
-  onMarkerClick(callback: (locationId: number) => void): void;
+  onMarkerClick(callback: (locationId: LocationId) => void): void;
   /**
    * Registers the callback for a cluster that cannot expand further.
    *
@@ -128,7 +129,7 @@ export interface MapProvider {
    *   such a cluster moves focus to the first list entry of the cluster.
    *   The page owns the list, so the page owns the focus.
    */
-  onClusterFocusFirst(callback: (locationIds: number[]) => void): void;
+  onClusterFocusFirst(callback: (locationIds: LocationId[]) => void): void;
   /**
    * Registers the callback for the end of each camera move.
    *

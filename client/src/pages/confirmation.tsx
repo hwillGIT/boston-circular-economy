@@ -5,6 +5,7 @@
  * reads that registration from the tab that sent it, loads its provider, and shows the recorded name
  * and contact. A reload keeps a stored record. A shared link shows no name and no contact.
  */
+import { isLocationId, type LocationId } from '../lib/types';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import {
@@ -70,7 +71,7 @@ export function parseConfirmationSearchParams(
 
 /** Holds the result of {@link checkConfirmationParams}: the numeric ids, or the list of problems. */
 export type ConfirmationCheck =
-  | { valid: true; params: { registrationId: number; locationId: number } }
+  | { valid: true; params: { registrationId: number; locationId: LocationId } }
   | { valid: false; problems: string[] };
 
 /**
@@ -94,7 +95,7 @@ export type ConfirmationCheck =
  * // { valid: true, params: { registrationId: 3, locationId: 10 } }
  * checkConfirmationParams({});
  * // { valid: false, problems: ['Registration is missing or not a valid number.',
- * //   'Provider is missing or not a valid number.'] }
+ * //   'Provider is missing or not valid.'] }
  */
 export function checkConfirmationParams(search: ConfirmationSearchParams): ConfirmationCheck {
   const problems: string[] = [];
@@ -107,8 +108,10 @@ export function checkConfirmationParams(search: ConfirmationSearchParams): Confi
     return id;
   };
   const registrationId = toId(search.registration, 'Registration');
-  const locationId = toId(search.location, 'Provider');
-  if (registrationId === null || locationId === null) {
+  // The router reads an id made only of digits as a number.
+  const locationId = search.location === undefined ? undefined : String(search.location);
+  if (!isLocationId(locationId)) problems.push('Provider is missing or not valid.');
+  if (registrationId === null || !isLocationId(locationId)) {
     return { valid: false, problems };
   }
   return { valid: true, params: { registrationId, locationId } };

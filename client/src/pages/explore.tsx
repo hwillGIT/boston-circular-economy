@@ -5,6 +5,7 @@
  * map-move state. The page connects that state to the map, the legend, the detail panel, the
  * sidebar list, and the activity log form.
  */
+import type { LocationId } from '../lib/types';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useCallback, useEffect } from 'react';
 import { MARKER_COLORS, MARKER_LABELS, serviceText } from '../lib/types';
@@ -54,7 +55,7 @@ function ExplorePage() {
   // A cluster at the maximum zoom is fully expanded, so activation selects the first location of
   // the cluster. The selection opens its detail, and the effect above focuses its card.
   const handleClusterFocusFirst = useCallback(
-    (locationIds: number[]) => {
+    (locationIds: LocationId[]) => {
       const firstId = locationIds[0];
       if (firstId !== undefined) hook.handleMarkerClick(firstId);
     },

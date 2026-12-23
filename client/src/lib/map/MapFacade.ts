@@ -15,6 +15,7 @@
  * - An unwrapped call (`setProvider`, `init`, `destroy`, `onTileStatus`)
  *   lets the error reach its caller.
  */
+import type { LocationId } from '../types';
 import type { MapProvider, MapOptions, MarkerLocation } from './MapProviderInterface';
 import { createProvider, getAvailableProviders } from './MapProviderFactory';
 import type { TileStatus } from './tileStatus';
@@ -211,7 +212,7 @@ export const MapFacade = {
   },
 
   /** Marks one location as selected. A new call replaces the previous mark. */
-  highlightMarker(locationId: number): void {
+  highlightMarker(locationId: LocationId): void {
     try {
       ensureProvider().highlightMarker(locationId);
     } catch (e) {
@@ -234,7 +235,7 @@ export const MapFacade = {
    * @param callback - Receives the `id` of the clicked location. A new
    *   registration replaces the previous callback of the instance.
    */
-  onMarkerClick(callback: (locationId: number) => void): void {
+  onMarkerClick(callback: (locationId: LocationId) => void): void {
     try {
       ensureProvider().onMarkerClick(callback);
     } catch (e) {
@@ -247,7 +248,7 @@ export const MapFacade = {
    *
    * @param callback - Receives the member `id` values in list order.
    */
-  onClusterFocusFirst(callback: (locationIds: number[]) => void): void {
+  onClusterFocusFirst(callback: (locationIds: LocationId[]) => void): void {
     try {
       ensureProvider().onClusterFocusFirst(callback);
     } catch (e) {

@@ -16,6 +16,7 @@
  * 422. A valid server body gets 501, and the message starts with `API 501: `.
  */
 
+import type { LocationId } from '../types';
 import { API_BASE, fetchJSON } from './client';
 
 /**
@@ -30,7 +31,7 @@ export type FeedbackKind = 'provider' | 'tool';
  * Required fields:
  *
  * Optional fields:
- * - `location_id`: the listing id, a number.
+ * - `location_id`: the listing id, as text.
  * - `source_page`: the page that the visitor came from, a string.
  * - `contact_email`: an address for a reply, a string.
  * - `request_id`: the reference code of a failed request, a string.
@@ -44,7 +45,7 @@ export type FeedbackKind = 'provider' | 'tool';
  */
 export interface CreateFeedbackInput {
   kind: FeedbackKind;
-  location_id?: number;
+  location_id?: LocationId;
   source_page?: string;
   category: string;
   message: string;

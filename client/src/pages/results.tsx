@@ -14,6 +14,7 @@
  * mount of the page reads the count back and removes it. The page passes
  * `results-scroll-y` to `DecisionLayout` as `restoreScrollKey`.
  */
+import type { LocationId } from '../lib/types';
 import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -146,7 +147,7 @@ function ResultsPage() {
   // The picked provider, shared by the list and the map. The list
   // and the map both read `filteredOptions` (one response, one order);
   // the pick is a location id, so the two sides match by id, not by row.
-  const [selectedLocationId, setSelectedLocationId] = useState<number | null>(null);
+  const [selectedLocationId, setSelectedLocationId] = useState<LocationId | null>(null);
   // True once a ZIP-centred fetch succeeded, so the page can say what
   // the distances are based on. A city name has no centroid, so it
   // keeps the plain list and the honest note for the city fallback.
@@ -448,7 +449,7 @@ function ResultsPage() {
     address: option.address,
   }));
 
-  const handleMarkerClick = (locationId: number) => {
+  const handleMarkerClick = (locationId: LocationId) => {
     const option = filteredOptions.find((candidate) => candidate.locationId === locationId);
     if (option) selectOption(option, 'map');
   };
@@ -457,7 +458,7 @@ function ResultsPage() {
   // cluster cannot expand further, so focus moves to the first list
   // entry in that cluster — selecting it from the map, which scrolls
   // to its row and focuses it.
-  const handleClusterFocusFirst = (locationIds: number[]) => {
+  const handleClusterFocusFirst = (locationIds: LocationId[]) => {
     const option = filteredOptions.find(
       (candidate) => candidate.locationId === locationIds[0],
     );

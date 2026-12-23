@@ -5,6 +5,7 @@
  * the tool. The form asks for a category, a message, an optional email address, and an optional
  * reference code. The page posts each report through `submitFeedback`.
  */
+import { isLocationId } from '../lib/types';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { StickyActionBar } from '../decision';
@@ -129,14 +130,9 @@ function FeedbackPage() {
   const navigate = useNavigate();
   const search = Route.useSearch();
   const kind: FeedbackKind = search.kind ?? 'tool';
-  const locationId =
-    typeof search.location === 'number'
-      ? search.location
-      : search.location !== undefined
-        ? Number(search.location)
-        : undefined;
-  const locationValid =
-    kind === 'tool' || (locationId !== undefined && Number.isInteger(locationId) && locationId > 0);
+  // The router reads an id made only of digits as a number.
+  const locationId = search.location === undefined ? undefined : String(search.location);
+  const locationValid = kind === 'tool' || isLocationId(locationId);
 
   const [load, setLoad] = useState<LoadState>(
     kind === 'provider' ? { status: 'loading' } : { status: 'ready', providerName: '' },

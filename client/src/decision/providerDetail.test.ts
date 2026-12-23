@@ -15,14 +15,14 @@ const complete: JourneyState = {
 const link = { zipcode: '02124', radius: 5, category: 'electronics', 'service-type': 'repair' };
 
 const provider = (activity: string): Location => ({
-  id: 1,
+  id: '1',
   name: 'Test Shop',
   lat: 42.3,
   lng: -71.06,
   address: '1 Test St',
   type: 'professional',
   activities: [activity],
-  services: [{ id: 9, location_id: 1, activity, item_category: 'electronics' }],
+  services: [{ id: 9, location_id: '1', activity, item_category: 'electronics' }],
 });
 
 describe('providerContext', () => {

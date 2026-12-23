@@ -1,137 +1,110 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { geocodeZip, getAllLocations, getLocation, getNearbyLocations } from './locations';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { geocodeZip, getAllLocations, getLocation, getLocations, getNearbyLocations } from './locations';
 
-// S4.3: /nearby now matches the list shape (services + total +
-// distance_miles) and /geocode turns a ZIP into lat/lon from the
-// server's centroid table. The fetch layer is stubbed here; the live
-// shape is checked against the real server in the Playwright gates.
-const LOCATION_ROW = {
-  id: 1,
-  name: 'Test Tailor',
-  lat: 42.27,
-  lon: -71.16,
-  street: '1 Test St',
-  city: 'Roslindale',
-  state: 'MA',
-  postcode: '02131',
-  phone: null,
-  email: null,
-  website: null,
-  opening_hours: null,
-  rating: null,
-  review_count: null,
-  data_source: 'test',
-  last_verified: null,
-  distance_miles: 0.4,
-  services: [{ id: 9, location_id: 1, activity: 'repair_paid', item_category: 'clothing' }],
-};
+type ServicePair = [activity: string, item_category: string];
 
-function stubFetch(body: unknown) {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn().mockResolvedValue({
-      ok: true,
-      status: 200,
-      statusText: 'OK',
-      json: () => Promise.resolve(body),
-      text: () => Promise.resolve(JSON.stringify(body)),
-    }),
-  );
+function place(id: string, lat: number, postcode: string | null, services: ServicePair[]) {
+  return {
+    id,
+    name: `Shop ${id}`,
+    lat,
+    lon: -71.1,
+    address: { street: '1 Test St', city: 'Boston', state: 'MA', postcode },
+    contact: { phone: '617-555-0100', email: null, website: null, social: null },
+    availability: { opening_hours: null, is_persistent: true },
+    last_verified: null,
+    services: services.map(([activity, item_category]) => ({ activity, item_category })),
+  };
 }
+
+// 0.01 degrees of latitude is about 0.69 miles.
+const TAILOR = place('tailor', 42.3, '02130', [['repair_paid', 'clothing']]);
+const THRIFT = place('thrift', 42.31, null, [['donation_drop', 'clothing'], ['resale_buy', 'shoes']]);
+const COBBLER = place('cobbler', 42.4, '02144', [['repair_paid', 'shoes'], ['resale_buy', 'clothing']]);
+
+function serve(results: unknown[], status = 200) {
+  const body = status === 200 ? { results } : { detail: 'Location data is not available yet.' };
+  vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => Response.json(body, { status })));
+}
+
+const ids = async (filters: Parameters<typeof getLocations>[0]) =>
+  (await getLocations(filters)).data.map((location) => location.id);
+
+beforeEach(() => {
+  vi.stubGlobal('localStorage', { getItem: () => null });
+  serve([COBBLER, THRIFT, TAILOR]);
+});
 
 afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('geocodeZip (S4.3)', () => {
-  it('returns the ZIP centre from /locations/geocode', async () => {
-    vi.stubGlobal('localStorage', { getItem: () => null });
-    stubFetch({ data: { zipcode: '02131', lat: 42.27, lon: -71.16, count: 12 } });
-    const centre = await geocodeZip('02131');
-    expect(centre).toEqual({ zipcode: '02131', lat: 42.27, lon: -71.16, count: 12 });
-    expect(fetch).toHaveBeenCalledWith(
-      expect.stringContaining('/locations/geocode?zipcode=02131'),
-      expect.anything(),
-    );
-  });
-});
-
-describe('getNearbyLocations (S4.3)', () => {
-  it('returns services, distanceMiles, and the total inside the radius', async () => {
-    vi.stubGlobal('localStorage', { getItem: () => null });
-    stubFetch({ data: [LOCATION_ROW], meta: { limit: 25, total: 3 } });
-    const { data, meta } = await getNearbyLocations(42.27, -71.16, 8000);
-    expect(meta).toEqual({ limit: 25, total: 3 });
-    expect(data).toHaveLength(1);
-    expect(data[0]?.name).toBe('Test Tailor');
-    expect(data[0]?.distanceMiles).toBe(0.4);
-    expect(data[0]?.services).toHaveLength(1);
-  });
-});
-
-describe('getLocation with a merged location (S8.7)', () => {
-  it('carries rating, review_count, and a recycle service through normalizeLocation', async () => {
-    vi.stubGlobal('localStorage', { getItem: () => null });
-    // A merged place as the API returns it: a Google rating as a pair
-    // with its review count, and a recycle service from OSM.
-    stubFetch({
-      data: {
-        ...LOCATION_ROW,
-        id: 2,
-        name: 'City Recycling Point',
-        rating: 4.5,
-        review_count: 120,
-        services: [
-          { id: 11, location_id: 2, activity: 'recycle', item_category: 'electronics' },
-        ],
-      },
-    });
-    const location = await getLocation(2);
-    expect(location.name).toBe('City Recycling Point');
-    expect(location.rating).toBe(4.5);
-    expect(location.review_count).toBe(120);
-    expect(location.activities).toContain('recycle');
-  });
-
-  it('leaves rating null when the merged place carries none', async () => {
-    vi.stubGlobal('localStorage', { getItem: () => null });
-    stubFetch({ data: LOCATION_ROW });
-    const location = await getLocation(1);
-    expect(location.rating).toBeNull();
-    expect(location.review_count).toBeNull();
-  });
-});
-
-describe('getAllLocations (S8.14)', () => {
-  it('reads the whole directory in one call with all=true, no paging', async () => {
-    vi.stubGlobal('localStorage', { getItem: () => null });
-    stubFetch({ data: [LOCATION_ROW], meta: { page: 1, limit: 1, total: 1 } });
-    const locations = await getAllLocations();
-    expect(locations).toHaveLength(1);
+describe('reading the directory', () => {
+  it('asks the one route the server has', async () => {
+    await getAllLocations();
     expect(fetch).toHaveBeenCalledTimes(1);
-    expect(fetch).toHaveBeenCalledWith(
-      expect.stringContaining('/locations?all=true'),
-      expect.anything(),
-    );
+    expect(fetch).toHaveBeenCalledWith('/api/v1/search', expect.anything());
+  });
+
+  it('turns a server result into the location the screens read', async () => {
+    expect(await getLocation('tailor')).toMatchObject({
+      id: 'tailor',
+      name: 'Shop tailor',
+      address: '1 Test St, Boston, MA, 02130',
+      lng: -71.1,
+      phone: '617-555-0100',
+      website: undefined,
+      type: 'professional',
+      activities: ['repair_paid'],
+    });
+  });
+
+  it('rejects with 404 for a provider that is no longer listed', async () => {
+    await expect(getLocation('gone')).rejects.toMatchObject({ status: 404, code: 'NOT_FOUND' });
+  });
+
+  it('passes on the 503 of a server with no data', async () => {
+    serve([], 503);
+    await expect(getAllLocations()).rejects.toMatchObject({ status: 503 });
   });
 });
 
-describe('sources carried through (S8.14)', () => {
-  it('keeps the S8.8 provenance list on the normalized location', async () => {
-    vi.stubGlobal('localStorage', { getItem: () => null });
-    const sources = [
-      { data_source: 'openstreetmap', data_source_id: 'node/123' },
-      { data_source: 'google_places', data_source_id: 'ChIJ123' },
-    ];
-    stubFetch({ data: { ...LOCATION_ROW, sources } });
-    const location = await getLocation(1);
-    expect(location.sources).toEqual(sources);
+describe('filters', () => {
+  it('needs one service to match the activity and the category together', async () => {
+    expect(await ids({ 'service-type': 'repair', category: 'clothing' })).toEqual(['tailor']);
+    expect(await ids({ activity: 'repair_free,repair_paid', category: 'shoes' })).toEqual(['cobbler']);
   });
 
-  it('leaves sources undefined when the response carries none', async () => {
-    vi.stubGlobal('localStorage', { getItem: () => null });
-    stubFetch({ data: LOCATION_ROW });
-    const location = await getLocation(1);
-    expect(location.sources).toBeUndefined();
+  it('measures from the ZIP code, nearest first, and includes a place with no ZIP code', async () => {
+    const { data } = await getLocations({ zipcode: '02130', radius: 2 });
+    expect(data.map((location) => location.id)).toEqual(['tailor', 'thrift']);
+    expect(data[1].distanceMiles).toBeCloseTo(0.69, 1);
+  });
+
+  it('keeps far places when the search has a ZIP code and no radius', async () => {
+    expect(await ids({ zipcode: '02130' })).toEqual(['tailor', 'thrift', 'cobbler']);
+  });
+
+  it('says when no provider is listed under a ZIP code', async () => {
+    // The search page matches these words.
+    await expect(getLocations({ zipcode: '99999' })).rejects.toThrow('not covered by the listings');
+  });
+
+  it('pages the matches and counts them all', async () => {
+    const { data, meta } = await getLocations({ page: 2, limit: 2 });
+    expect(data.map((location) => location.id)).toEqual(['tailor']);
+    expect(meta).toEqual({ page: 2, limit: 2, total: 3 });
+  });
+});
+
+describe('places near a point', () => {
+  it('uses a radius in meters', async () => {
+    const { data, meta } = await getNearbyLocations(42.3, -71.1, 2000);
+    expect(data.map((location) => location.id)).toEqual(['tailor', 'thrift']);
+    expect(meta.total).toBe(2);
+  });
+
+  it('gives the middle of the places listed under a ZIP code', async () => {
+    expect(await geocodeZip('02144')).toEqual({ zipcode: '02144', lat: 42.4, lon: -71.1, count: 1 });
   });
 });

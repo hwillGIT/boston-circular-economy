@@ -5,7 +5,7 @@ import { costKindForServices, formatLastVerified, serviceText, tierForActivity }
 function service(overrides: Partial<Service> = {}): Service {
   return {
     id: 1,
-    location_id: 1,
+    location_id: '1',
     activity: 'repair_paid',
     item_category: 'electronics',
     ...overrides,

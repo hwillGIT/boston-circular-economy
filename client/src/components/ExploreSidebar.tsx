@@ -5,6 +5,7 @@
  * The parent owns every value. The sidebar receives the filtered list and the filter state, and
  * reports each change through the setter props.
  */
+import type { LocationId } from '../lib/types';
 import { useNavigate } from '@tanstack/react-router';
 import CategoryChip from './CategoryChip';
 import LocationCard from './LocationCard';
@@ -46,11 +47,11 @@ interface ExploreSidebarProps {
   /** Fires on the `Try again` button, which renders in the error state when this prop is set. */
   onRetry?: () => void;
   /** Holds the id of the hovered card, or `null`. */
-  hoveredId: number | null;
+  hoveredId: LocationId | null;
   /** Receives a card id when the pointer enters a card, and `null` when it leaves. */
-  setHoveredId: (id: number | null) => void;
+  setHoveredId: (id: LocationId | null) => void;
   /** Holds the id of the selected card, or `null`. */
-  selectedId: number | null;
+  selectedId: LocationId | null;
   /** Receives the location of a card that was activated. */
   handleCardClick: (loc: Location) => void;
 }

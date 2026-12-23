@@ -7,8 +7,10 @@
  * problem sentences.
  */
 
+import type { ServiceType } from '../lib/activities';
+
 /** Names the three service types that `/search` accepts. */
-export type ServiceType = 'repair' | 'reuse' | 'donate';
+export type { ServiceType };
 
 /** Names the six item categories that `/search` accepts. */
 export type ItemCategory =

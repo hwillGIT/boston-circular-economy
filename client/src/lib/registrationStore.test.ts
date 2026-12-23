@@ -11,7 +11,7 @@ async function loadPage() {
 
 const record = {
   id: 2,
-  locationId: 1,
+  locationId: '1',
   name: 'Sample Visitor',
   contact: '617-555-0100',
   context: {
@@ -37,35 +37,35 @@ afterEach(() => vi.unstubAllGlobals());
 describe('registrationStore', () => {
   it('reads back the record that this tab saved', () => {
     saveRegistration(record);
-    expect(readRegistration(2, 1)).toEqual(record);
+    expect(readRegistration(2, '1')).toEqual(record);
   });
 
   it('gives nothing for another registration or another provider', () => {
     saveRegistration(record);
-    expect(readRegistration(1, 1)).toBeUndefined();
-    expect(readRegistration(2, 3)).toBeUndefined();
+    expect(readRegistration(1, '1')).toBeUndefined();
+    expect(readRegistration(2, '3')).toBeUndefined();
   });
 
   it('reads back the record after a reload', async () => {
     saveRegistration(record);
     await loadPage();
-    expect(readRegistration(2, 1)).toEqual(record);
+    expect(readRegistration(2, '1')).toEqual(record);
   });
 
   it('gives nothing for a damaged entry', async () => {
     saveRegistration(record);
     await loadPage();
     for (const key of stored.keys()) stored.set(key, '{"name":1}');
-    expect(readRegistration(2, 1)).toBeUndefined();
+    expect(readRegistration(2, '1')).toBeUndefined();
     for (const key of stored.keys()) stored.set(key, 'not json');
-    expect(readRegistration(2, 1)).toBeUndefined();
+    expect(readRegistration(2, '1')).toBeUndefined();
   });
 
   it('reads back a search context after a reload', async () => {
     const context = { kind: 'search' as const, link: { zipcode: '02124', radius: 5 } };
     saveRegistration({ ...record, context });
     await loadPage();
-    expect(readRegistration(2, 1)?.context).toEqual(context);
+    expect(readRegistration(2, '1')?.context).toEqual(context);
   });
 
   it('reads a missing or damaged context as the listing alone', async () => {
@@ -82,7 +82,7 @@ describe('registrationStore', () => {
     ];
     for (const context of damaged) {
       stored.set(key, JSON.stringify({ ...record, context }));
-      expect(readRegistration(2, 1)).toEqual({ ...record, context: { kind: 'listing' } });
+      expect(readRegistration(2, '1')).toEqual({ ...record, context: { kind: 'listing' } });
     }
   });
 
@@ -96,8 +96,8 @@ describe('registrationStore', () => {
       },
     });
     expect(() => saveRegistration(record)).not.toThrow();
-    expect(readRegistration(2, 1)).toEqual(record);
+    expect(readRegistration(2, '1')).toEqual(record);
     await loadPage();
-    expect(readRegistration(2, 1)).toBeUndefined();
+    expect(readRegistration(2, '1')).toBeUndefined();
   });
 });

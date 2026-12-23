@@ -6,6 +6,7 @@
  * the list alone, or beside the map on a desktop width and below it on a narrow width. The list
  * and the map share one selected provider, identified by `locationId`.
  */
+import type { LocationId } from '../lib/types';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -87,7 +88,7 @@ function SearchPage() {
   const [view, setView] = useState<ResultsView>('list');
   // The picked provider, shared by the list and the map. Both read one filtered set in one
   // order, and the pick is a `locationId`, so the two sides match by id.
-  const [selectedLocationId, setSelectedLocationId] = useState<number | null>(null);
+  const [selectedLocationId, setSelectedLocationId] = useState<LocationId | null>(null);
   // The legend filters the map and the list to one cost group.
   const [costFilter, setCostFilter] = useState<CostFilter>('all');
   // A desktop width is 769px and above. Map view then shows the list on the left and the map on
@@ -327,14 +328,14 @@ function SearchPage() {
   }));
 
   // A marker click selects the matching option as a map pick.
-  const handleMarkerClick = (locationId: number) => {
+  const handleMarkerClick = (locationId: LocationId) => {
     const option = filteredOptions.find((candidate) => candidate.locationId === locationId);
     if (option) selectOption(option, 'map');
   };
 
   // A cluster at the maximum zoom is fully expanded, so activation selects the first provider
   // of the cluster as a map pick. That pick scrolls to its row and focuses it.
-  const handleClusterFocusFirst = (locationIds: number[]) => {
+  const handleClusterFocusFirst = (locationIds: LocationId[]) => {
     const option = filteredOptions.find(
       (candidate) => candidate.locationId === locationIds[0],
     );

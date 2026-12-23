@@ -4,6 +4,7 @@
  * The page collects a repair request in three form steps and ends on a preview note that the
  * visitor copies, edits, or prints.
  */
+import { isLocationId, type LocationId } from '../lib/types';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import {
@@ -72,7 +73,7 @@ export function parseRepairFormSearchParams(
 
 /** Holds the result of {@link checkRepairFormParams}: the numeric ids, or the list of problems. */
 export type RepairFormCheck =
-  | { valid: true; params: { registrationId?: number; locationId: number } }
+  | { valid: true; params: { registrationId?: number; locationId: LocationId } }
   | { valid: false; problems: string[] };
 
 /**
@@ -95,7 +96,7 @@ export type RepairFormCheck =
  * checkRepairFormParams({ registration: 'x', location: 24 });
  * // { valid: false, problems: ['Registration is missing or not a valid number.'] }
  * checkRepairFormParams({ registration: 3 });
- * // { valid: false, problems: ['Provider is missing or not a valid number.'] }
+ * // { valid: false, problems: ['Provider is missing or not valid.'] }
  */
 export function checkRepairFormParams(search: RepairFormSearchParams): RepairFormCheck {
   const problems: string[] = [];
@@ -107,7 +108,9 @@ export function checkRepairFormParams(search: RepairFormSearchParams): RepairFor
     }
     return id;
   };
-  const locationId = toId(search.location, 'Provider');
+  // The router reads an id made only of digits as a number.
+  const locationId = search.location === undefined ? undefined : String(search.location);
+  if (!isLocationId(locationId)) problems.push('Provider is missing or not valid.');
   let registrationId: number | undefined;
   let registrationBad = false;
   if (search.registration !== undefined) {
@@ -115,7 +118,7 @@ export function checkRepairFormParams(search: RepairFormSearchParams): RepairFor
     if (id !== null) registrationId = id;
     else registrationBad = true;
   }
-  if (locationId === null || registrationBad) {
+  if (!isLocationId(locationId) || registrationBad) {
     return { valid: false, problems };
   }
   return { valid: true, params: { registrationId, locationId } };

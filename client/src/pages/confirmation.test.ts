@@ -22,17 +22,17 @@ describe('parseConfirmationSearchParams', () => {
 });
 
 describe('checkConfirmationParams', () => {
-  it('accepts numeric ids', () => {
-    expect(checkConfirmationParams({ registration: 3, location: 24 })).toEqual({
+  it('accepts the text provider id of the server', () => {
+    expect(checkConfirmationParams({ registration: 3, location: 'dsid_ab12' })).toEqual({
       valid: true,
-      params: { registrationId: 3, locationId: 24 },
+      params: { registrationId: 3, locationId: 'dsid_ab12' },
     });
   });
 
-  it('accepts numeric strings', () => {
-    expect(checkConfirmationParams({ registration: '3', location: '24' })).toEqual({
+  it('accepts a provider id that the router read as a number', () => {
+    expect(checkConfirmationParams({ registration: '3', location: 24 })).toEqual({
       valid: true,
-      params: { registrationId: 3, locationId: 24 },
+      params: { registrationId: 3, locationId: '24' },
     });
   });
 
@@ -44,10 +44,10 @@ describe('checkConfirmationParams', () => {
     }
   });
 
-  it('reports a problem for a non-numeric or non-positive id', () => {
+  it('reports a problem for an id that is not valid', () => {
     expect(checkConfirmationParams({ registration: 'abc', location: 24 }).valid).toBe(false);
     expect(checkConfirmationParams({ registration: 0, location: 24 }).valid).toBe(false);
-    expect(checkConfirmationParams({ registration: 3, location: -1 }).valid).toBe(false);
+    expect(checkConfirmationParams({ registration: 3, location: '../feedback' }).valid).toBe(false);
   });
 });
 

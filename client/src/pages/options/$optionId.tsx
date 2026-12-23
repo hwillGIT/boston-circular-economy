@@ -34,10 +34,10 @@ export const Route = createFileRoute('/options/$optionId')({
  *
  * @remarks
  * 1. The page reads `optionId` from the route params. The pattern `^location-(\d+)$` gives the
- *    numeric `locationId`. Any other text gives `null`.
+ *    `locationId`. Any other text gives `null`.
  * 2. `providerContext` picks the context: the search params, the complete journey, or the listing
  *    alone.
- * 3. For a numeric id, an effect calls `getLocation(locationId)` and adapts the row with
+ * 3. For an id, an effect calls `getLocation(locationId)` and adapts the row with
  *    `adaptProvider`. A result sets `option`. An empty result sets an error: for a journey, that the
  *    listing no longer matches the selected items, else that it has no matching service.
  * 4. A rejection sets a load-failure error, or the missing-service sentence for a missing route.
@@ -56,8 +56,8 @@ function OptionPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const context = providerContext(search, journey);
-  const optionMatch = /^location-(\d+)$/.exec(optionId);
-  const locationId = optionMatch ? Number(optionMatch[1]) : null;
+  const optionMatch = /^location-([\w-]+)$/.exec(optionId);
+  const locationId = optionMatch ? optionMatch[1] : null;
 
   useEffect(() => {
     if (locationId === null) return;

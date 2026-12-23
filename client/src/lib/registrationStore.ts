@@ -7,6 +7,7 @@
  * the page reloads.
  */
 
+import type { LocationId } from './types';
 import type { DecisionSearchParams } from '../decision/journeySearchParams';
 import type { RepairItem } from '../decision/journeyState';
 import type { SearchParams } from '../decision/searchParams';
@@ -28,13 +29,13 @@ export interface SavedRegistration {
   /** Holds the registration number that the server gave. */
   id: number;
   /** Holds the provider id. */
-  locationId: number;
+  locationId: LocationId;
   name: string;
   contact: string;
   context: RegistrationContext;
 }
 
-const keyFor = (id: number, locationId: number) => `boston-repair-registration:${locationId}:${id}`;
+const keyFor = (id: number, locationId: LocationId) => `boston-repair-registration:${locationId}:${id}`;
 
 // Holds the records that this page load saved, so a failed storage write loses none.
 const saved = new Map<string, SavedRegistration>();
@@ -83,7 +84,7 @@ export function saveRegistration(record: SavedRegistration): void {
  * readRegistration(2, 1)?.name; // 'Visitor'
  * readRegistration(1, 1); // undefined
  */
-export function readRegistration(id: number, locationId: number): SavedRegistration | undefined {
+export function readRegistration(id: number, locationId: LocationId): SavedRegistration | undefined {
   const key = keyFor(id, locationId);
   const held = saved.get(key);
   if (held) return { ...held };

@@ -29,16 +29,16 @@ describe('parseRepairFormSearchParams', () => {
 
 describe('checkRepairFormParams', () => {
   it('accepts both ids', () => {
-    expect(checkRepairFormParams({ registration: 3, location: 24 })).toEqual({
+    expect(checkRepairFormParams({ registration: 3, location: 'dsid_ab12' })).toEqual({
       valid: true,
-      params: { registrationId: 3, locationId: 24 },
+      params: { registrationId: 3, locationId: 'dsid_ab12' },
     });
   });
 
   it('accepts a missing registration id — the form starts blank', () => {
     expect(checkRepairFormParams({ location: 24 })).toEqual({
       valid: true,
-      params: { registrationId: undefined, locationId: 24 },
+      params: { registrationId: undefined, locationId: '24' },
     });
   });
 
@@ -46,7 +46,7 @@ describe('checkRepairFormParams', () => {
     const check = checkRepairFormParams({ registration: 3 });
     expect(check.valid).toBe(false);
     if (!check.valid) {
-      expect(check.problems).toContain('Provider is missing or not a valid number.');
+      expect(check.problems).toContain('Provider is missing or not valid.');
     }
   });
 

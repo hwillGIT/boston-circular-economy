@@ -7,6 +7,8 @@
  * shows and the label that a screen reader announces.
  */
 
+import type { LocationId } from '../types';
+
 /** Names the outcome of a cluster activation: zoom to a level, or focus the first list entry. */
 export type ClusterActivation =
   | { action: 'zoom'; zoom: number }
@@ -71,9 +73,9 @@ export function resolveClusterActivation(args: {
  * firstMemberInListOrder([9], [1, 3, 5]); // null
  */
 export function firstMemberInListOrder(
-  memberIds: number[],
-  orderedIds: number[],
-): number | null {
+  memberIds: LocationId[],
+  orderedIds: LocationId[],
+): LocationId | null {
   // Step 1: index the members for constant-time lookup.
   const members = new Set(memberIds);
   // Step 2: walk the list order, so the first hit is the entry the list

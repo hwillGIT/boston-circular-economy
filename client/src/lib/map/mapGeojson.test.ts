@@ -10,7 +10,7 @@ import type { MarkerLocation } from './MapProviderInterface';
 // -71.1216433. GeoJSON order is [lon, lat] — a swap would put it in
 // the Atlantic off West Africa with no error.
 const GOODWILL: MarkerLocation = {
-  id: 1,
+  id: '1',
   lat: 42.3947393,
   lng: -71.1216433,
   type: 'community',
@@ -48,7 +48,7 @@ describe('hasUsableCoordinates', () => {
 describe('locationsToFeatureCollection', () => {
   it('converts through toLngLat and keeps list order', () => {
     const second: MarkerLocation = {
-      id: 2,
+      id: '2',
       lat: 42.312046,
       lng: -71.1140475,
       type: 'community',
@@ -61,7 +61,7 @@ describe('locationsToFeatureCollection', () => {
       -71.1216433, 42.3947393,
     ]);
     expect(collection.features[0].properties).toMatchObject({
-      id: 1,
+      id: '1',
       name: 'Goodwill',
       address: '1010 Massachusetts Ave, Boston, MA',
       service: 'donation drop-off, free',
@@ -73,7 +73,7 @@ describe('locationsToFeatureCollection', () => {
 
   it('leaves results without usable coordinates out, never at (0, 0)', () => {
     const unmapped: MarkerLocation = {
-      id: 3,
+      id: '3',
       lat: 0,
       lng: 0,
       type: 'unknown',
@@ -81,7 +81,7 @@ describe('locationsToFeatureCollection', () => {
     };
     const collection = locationsToFeatureCollection([GOODWILL, unmapped]);
     expect(collection.features).toHaveLength(1);
-    expect(collection.features[0].properties.id).toBe(1);
+    expect(collection.features[0].properties.id).toBe('1');
     expect(
       collection.features.some(
         (f) => f.geometry.coordinates[0] === 0 && f.geometry.coordinates[1] === 0,

@@ -6,6 +6,7 @@
  * reports clicks and moves to the parent. It replaces the map with a message while the provider
  * fetch has failed or matched nothing.
  */
+import type { LocationId } from '../lib/types';
 import { useEffect, useRef, useState } from 'react';
 import { MapFacade } from '../lib/map/MapFacade';
 import { mapAriaLabel } from '../lib/map/mapAriaLabel';
@@ -15,7 +16,7 @@ import './MapView.css';
 
 /** Describes one provider on the map. */
 interface LocationData {
-  id: number;
+  id: LocationId;
   lat: number;
   lng: number;
   /** Cost kind. It selects the marker colour from `MARKER_COLORS`. */
@@ -29,18 +30,18 @@ interface MapViewProps {
   /** Lists the providers to mark. The first non-empty set also sets the initial view. */
   locations: LocationData[];
   /** Receives the id of the clicked marker. */
-  onMarkerClick?: (locationId: number) => void;
+  onMarkerClick?: (locationId: LocationId) => void;
   /**
    * Fires when a cluster at the maximum zoom is activated. It cannot expand further, so the call
    * carries the member ids in list order and the page focuses the first list entry.
    */
-  onClusterFocusFirst?: (locationIds: number[]) => void;
+  onClusterFocusFirst?: (locationIds: LocationId[]) => void;
   /** Receives the view bounds in degrees at the end of each camera move. The call also carries `zoom`. */
   onMapMove?: (bounds: { north: number; south: number; east: number; west: number }) => void;
   /** Selects a provider by id. The camera flies to it and its marker stays highlighted. */
-  selectedLocationId?: number | null;
+  selectedLocationId?: LocationId | null;
   /** Marks the hovered provider by id. Its highlight takes precedence over the selected one. */
-  hoveredLocationId?: number | null;
+  hoveredLocationId?: LocationId | null;
   /** Adds class names to the wrapper. Defaults to `''`. */
   className?: string;
   /** Names the map region for assistive technology. The map sets it when it starts. */
@@ -221,7 +222,7 @@ export default function MapView({
   }, [locations, mapLive]);
 
   // One highlight serves the list-to-map sync: the hovered id wins, then the selected id,
-  // then none. An id of 0 counts as none.
+  // then none.
   const highlightedId = hoveredLocationId ?? selectedLocationId ?? null;
   useEffect(() => {
     if (!mapLive) return;

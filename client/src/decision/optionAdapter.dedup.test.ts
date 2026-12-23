@@ -16,14 +16,14 @@ const repairJourney: JourneyState = {
 
 function repairLocation(overrides: Partial<Location> = {}): Location {
   return {
-    id: 1,
+    id: '1',
     name: 'Neighborhood Repair',
     address: '1 Boston Street, Boston, MA',
     lat: 42.36,
     lng: -71.06,
     type: 'professional',
     activities: ['repair_paid'],
-    services: [{ id: 1, location_id: 1, activity: 'repair_paid', item_category: 'electronics' }],
+    services: [{ id: 1, location_id: '1', activity: 'repair_paid', item_category: 'electronics' }],
     ...overrides,
   };
 }
@@ -32,18 +32,18 @@ function repairLocation(overrides: Partial<Location> = {}): Location {
 describe('provider result identity', () => {
   it('renders one card for a repeated provider-location-action and keeps another address', () => {
     const repeatedProvider = repairLocation({
-      id: 2,
+      id: '2',
       name: '  NEIGHBORHOOD REPAIR ',
       address: '1 Boston Street,  Boston, MA',
       services: [
-        { id: 2, location_id: 2, activity: 'repair_paid', item_category: 'electronics' },
+        { id: 2, location_id: '2', activity: 'repair_paid', item_category: 'electronics' },
       ],
     });
     const distinctLocation = repairLocation({
-      id: 3,
+      id: '3',
       address: '2 Boston Street, Boston, MA',
       services: [
-        { id: 3, location_id: 3, activity: 'repair_paid', item_category: 'electronics' },
+        { id: 3, location_id: '3', activity: 'repair_paid', item_category: 'electronics' },
       ],
     });
 
