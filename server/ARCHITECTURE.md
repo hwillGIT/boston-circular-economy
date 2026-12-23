@@ -28,7 +28,7 @@ A business folder uses the same file names as the others:
 | `models.py` | The data that goes in and comes out |
 | `rules.py`, or a clearer name such as `stages.py` | Decisions, as plain functions with no database |
 | `actions.py` | One function for each thing a person can do |
-| `storage.py` | What the actions need saved, as a description without code |
+| `storage.py` | Says what the actions need to find and save. `persistence/` does the work |
 
 ## The rules
 
