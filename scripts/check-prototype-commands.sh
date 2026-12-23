@@ -73,6 +73,9 @@ run status
 says "status in git shows the commit" 0 "commit: abc1234"
 says "status in git shows changes" 0 "changed files: yes"
 
+run start
+says "start repeats the account warning" 0 "Warning: the seed holds 4 accounts"
+
 run stop
 says "stop reports success" 0 "Stopped. Your data is kept."
 FAILS=down run stop
