@@ -1,4 +1,6 @@
-"""Defines the source normalizer, the step between a querier and the data store."""
+"""Describes what every translator has to do. Each source has its own way of describing a
+place, and a translator turns that into ours.
+"""
 
 from abc import ABC, abstractmethod
 
@@ -8,17 +10,9 @@ from etl.dtos import RawLocation
 
 
 class BaseNormalizer(ABC):
-    """Maps the RawLocations of one data source to the shared schema."""
+    """Write one of these for each new source."""
 
     @abstractmethod
     def normalize(self, raw_locations: list[RawLocation]) -> list[NormalizedLocation]:
-        """Transform raw locations into NormalizedLocations.
-
-        Args:
-            raw_locations: The records that the querier of the same source fetched.
-
-        Returns:
-            The NormalizedLocations, with the source-specific fields mapped to
-            the shared schema.
-        """
+        """Rewrites what a source sent as places in our own words."""
         pass

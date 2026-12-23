@@ -1,15 +1,8 @@
-"""Keeps each data store collection as an indented JSON file.
+"""Keeps everything in plain JSON files in one folder. You can open them in any editor,
+which helps when something looks odd.
 
-Layout under the data directory:
-
-- `snapshots/<source>_snapshot.json`, key `locations`: NormalizedLocations of one source.
-- `snapshots/service_claims.json`, key `service_claims`: ServiceClaims of all sources.
-- `output/locations.json`, key `locations`: merged output Locations.
-- `output/location_provenance.json`, key `locations`: LocationProvenance rows.
-
-Snapshot and claim writes merge into the stored file, and output writes replace
-it. Every write opens the file for writing and dumps the whole payload in one
-call. A failure during the dump leaves a truncated or empty file.
+- `snapshots/`: what each source told us.
+- `output/`: the finished places.
 """
 
 import json
@@ -26,46 +19,18 @@ from contracts.domain import (
 
 from data_store.base import BaseDataStore
 
-# Top-level JSON keys of the files that the layout above lists.
+# The name of the list of places inside a file.
 loc_key = "locations"
+# The name of the list of services inside a file.
 service_claims_key = "service_claims"
 
 
 class LocalDataStore(BaseDataStore):
-    """Store the extract, transform, load (ETL) collections as JSON files under
-    one data directory.
 
-    Directories are created at the first write. A read validates each stored
-    item with its pydantic model.
-
-    Example:
-        >>> import tempfile
-        >>> from pathlib import Path
-        >>> from contracts.domain import (
-        ...     Address, Availability, Contact, DataSource, NormalizedLocation)
-        >>> def make(source_id, name):
-        ...     return NormalizedLocation(
-        ...         data_source_id=source_id, data_source=DataSource.OPENSTREETMAP,
-        ...         name=name, lat=42.3, lon=-71.1, address=Address(),
-        ...         contact=Contact(), services=[], availability=Availability())
-        >>> with tempfile.TemporaryDirectory() as tmp:
-        ...     store = LocalDataStore(Path(tmp))
-        ...     store.write_source_snapshot(
-        ...         DataSource.OPENSTREETMAP, [make("node/1", "One"), make("node/2", "Two")])
-        ...     store.write_source_snapshot(
-        ...         DataSource.OPENSTREETMAP, [make("node/2", "Two v2"), make("node/3", "Three")])
-        ...     [(loc.data_source_id, loc.name)
-        ...      for loc in store.read_source_snapshot(DataSource.OPENSTREETMAP)]
-        [('node/1', 'One'), ('node/2', 'Two v2'), ('node/3', 'Three')]
-    """
+    """A storage room made of files."""
 
     def __init__(self, data_dir: Path) -> None:
-        """Set the directory that holds the snapshot and output files.
-
-        Args:
-            data_dir: The root directory. Snapshots live in `data_dir/snapshots`
-                and merged output lives in `data_dir/output`.
-        """
+        """Remembers which folder to use. The folders inside it are made when something is saved."""
         self.data_dir = data_dir
         self.snapshots_dir = data_dir / "snapshots"
         self.output_dir = data_dir / "output"
@@ -75,44 +40,24 @@ class LocalDataStore(BaseDataStore):
         source: DataSource,
         normalized_locations: list[NormalizedLocation],
     ) -> None:
-        """Merge the locations into the stored snapshot of one source.
-
-        A location replaces the stored location with the same `data_source_id`.
-        Other stored locations stay, and a new location goes to the end.
-
-        Args:
-            source: The data source whose snapshot file is written.
-            normalized_locations: The locations to create or update.
+        """Adds these places to what we already had from this source. A place with the same
+        number is replaced by the newer record.
         """
-        # Step 1: load the stored snapshot, if the file exists, as the base of the merge.
         file_path = self._get_snapshot_path(source)
         existing_locations = (
             self._read_locations(file_path, NormalizedLocation) if file_path.exists() else []
         )
-        # Step 2: key by `data_source_id`. A later entry replaces an earlier one,
-        # so an incoming location wins over the stored location.
         merged_locations = {
             location.data_source_id: location
             for location in [*existing_locations, *normalized_locations]
         }
-        # Step 3: write the merged list back to the same file.
         self._write_locations(file_path, list(merged_locations.values()))
 
     def read_source_snapshot(
         self,
         source: DataSource,
     ) -> list[NormalizedLocation]:
-        """Load the stored snapshot of one source.
-
-        Args:
-            source: The data source whose snapshot file is read.
-
-        Returns:
-            The stored NormalizedLocations, in file order.
-
-        Raises:
-            FileNotFoundError: The snapshot file of the source is missing.
-        """
+        """Gets everything this source told us."""
         file_path = self._get_snapshot_path(source)
         return self._read_locations(file_path, NormalizedLocation)
 
@@ -120,21 +65,13 @@ class LocalDataStore(BaseDataStore):
         self,
         service_claims: list[ServiceClaim],
     ) -> None:
-        """Merge the claims into the stored ServiceClaims.
-
-        A claim is its identity: data source, `data_source_id`, activity, and
-        item category. A claim that is already stored stays as one copy.
-
-        Args:
-            service_claims: The claims to create or update.
-        """
-        # Step 1: load the stored claims, if the file exists, as the base of the merge.
+        """Adds these services to what we already had. The same one twice is kept once."""
         file_path = self._get_service_claims_path()
         existing_claims = (
             self.read_service_claims() if file_path.exists() else []
         )
-        # Step 2: key by the identity tuple. A claim is its identity,
-        # so a repeated claim collapses into one copy.
+        # A line has nothing in it but who offers what. Writing the same one again changes
+        # nothing.
         merged_claims = {
             (
                 claim.data_source,
@@ -144,26 +81,17 @@ class LocalDataStore(BaseDataStore):
             ): claim
             for claim in [*existing_claims, *service_claims]
         }
-        # Step 3: serialize the merged claims under the `service_claims` key.
         claims_serialized = [
             claim.model_dump(mode="json") for claim in merged_claims.values()
         ]
         payload = {service_claims_key: claims_serialized}
 
-        # Step 4: create the directory if needed, then replace the file contents.
         file_path.parent.mkdir(parents=True, exist_ok=True)
         with open(file_path, "w") as file:
             file.write(json.dumps(payload, indent=2))
 
     def read_service_claims(self) -> list[ServiceClaim]:
-        """Load the stored ServiceClaims of all sources.
-
-        Returns:
-            The stored claims, in file order.
-
-        Raises:
-            FileNotFoundError: The claims file is missing.
-        """
+        """Gets everything we know about who offers what."""
         file_path = self._get_service_claims_path()
         if not file_path.exists():
             raise FileNotFoundError(file_path)
@@ -177,23 +105,13 @@ class LocalDataStore(BaseDataStore):
         ]
 
     def read_output_locations(self) -> list[Location]:
-        """Load the merged output locations.
-
-        Returns:
-            The stored Locations, in file order.
-
-        Raises:
-            FileNotFoundError: The output locations file is missing.
-        """
+        """Gets the finished places."""
         file_path = self.output_dir / "locations.json"
         return self._read_locations(file_path, Location)
 
     def read_location_provenance(self) -> list[LocationProvenance]:
-        """Load the rows that link each output Location to its source records.
-
-        Returns:
-            The stored LocationProvenance rows, or an empty list before the first
-            write.
+        """Gets which records each place was made from. Before the first run there is no
+        such file, and the list is empty.
         """
         file_path = self.output_dir / "location_provenance.json"
         if not file_path.exists():
@@ -203,10 +121,8 @@ class LocalDataStore(BaseDataStore):
     def _read_locations[T: Location | NormalizedLocation | LocationProvenance](
         self, file_path: Path, model: type[T]
     ) -> list[T]:
-        """Read the `locations` list of one JSON file as instances of `model`.
-
-        Raises:
-            FileNotFoundError: `file_path` is missing.
+        """Reads a file and turns every entry back into an object. An entry with the wrong
+        shape stops the reading, before it can do harm further on.
         """
         if not file_path.exists():
             raise FileNotFoundError(file_path)
@@ -223,12 +139,7 @@ class LocalDataStore(BaseDataStore):
         self,
         output_locations: list[Location],
     ) -> None:
-        """Replace the stored output locations with the given list.
-
-        Args:
-            output_locations: The merged Locations. The stored file holds exactly
-                this list afterwards.
-        """
+        """Saves the finished places, in place of the old ones."""
         file_path = self.output_dir / "locations.json"
         self._write_locations(file_path, output_locations)
 
@@ -236,12 +147,7 @@ class LocalDataStore(BaseDataStore):
             self,
             output_location_provenance: list[LocationProvenance],
     ) -> None:
-        """Replace the stored provenance rows with the given list.
-
-        Args:
-            output_location_provenance: Replaces the stored rows. The stored
-                file holds exactly this list afterwards.
-        """
+        """Saves which records each place was made from, in place of the old list."""
         file_path = self.output_dir / "location_provenance.json"
         self._write_locations(file_path, output_location_provenance)
 
@@ -250,11 +156,7 @@ class LocalDataStore(BaseDataStore):
         file_path: Path,
         locations: Sequence[Location | NormalizedLocation | LocationProvenance],
     ) -> None:
-        """Write the models as indented JSON under the `locations` key.
-
-        The parent directory is created when it is missing, and the file
-        contents are replaced.
-        """
+        """Writes a list to a file, and makes the folder first if it is not there."""
         locations_serialized = [location.model_dump(mode="json") for location in locations]
         payload = { loc_key: locations_serialized }
 
@@ -263,7 +165,9 @@ class LocalDataStore(BaseDataStore):
             file.write(json.dumps(payload, indent=2))
 
     def _get_snapshot_path(self, source: DataSource) -> Path:
+        """Where the file of a source is."""
         return self.snapshots_dir / f"{source.value}_snapshot.json"
 
     def _get_service_claims_path(self) -> Path:
+        """Where the file with the services is."""
         return self.snapshots_dir / "service_claims.json"

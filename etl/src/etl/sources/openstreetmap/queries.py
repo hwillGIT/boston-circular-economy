@@ -1,20 +1,16 @@
+"""Every question we ask OpenStreetMap.
+
+- `item_queries/`: finds places by what they are.
+- `org_queries.py`: finds places by who runs them.
+
+A place can turn up in more than one answer. That is fine, because the doubles are taken out
+later.
 """
-    All OpenStreetMap queries run by scrape_to_local.
-
-    - item_queries/: find places by what they are (tags), one file per item category
-    - org_queries.py: find places by who runs them
-
-    Each entry is one query, so one Overpass request.
-    A place can match more than one query.
-
-    Example:
-        >>> len(OPENSTREETMAP_QUERY_ARGS)
-        7
-    """
 from etl.dtos import QueryArgs
 
 from etl.sources.openstreetmap.item_queries import ITEM_QUERY_ARGS
 from etl.sources.openstreetmap.org_queries import ORG_QUERY_ARGS
 
 
+# The full list, in the order they are asked.
 OPENSTREETMAP_QUERY_ARGS: list[QueryArgs] = ITEM_QUERY_ARGS + ORG_QUERY_ARGS

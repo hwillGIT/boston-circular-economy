@@ -1,7 +1,9 @@
-"""Merges the stored source snapshots into the final output locations.
+"""The second data job. It takes what every source told us, finds out which records are
+about the same place, and writes the finished list.
 
-The job reads the snapshots that scrape_to_local wrote. It writes the output
-Locations and their LocationProvenance rows to the local data store.
+Run it after `scrape_to_local`:
+
+    uv run merge-process-to-local
 """
 
 import os
@@ -15,37 +17,26 @@ from etl.resolve_id import resolve_location_ids
 
 
 def main() -> None:
-    """Merge the source snapshots into output Locations and write them to the store.
+    """Runs the job from start to finish.
 
-    The data directory is the `ETL_DATA_DIR` environment variable, or `data`
-    under the current working directory when the variable is unset.
-
-    Returns:
-        None. The job prints `merge-process-to-local finished` at the end.
-
-    Raises:
-        FileNotFoundError: The Google Places or the OpenStreetMap snapshot file is missing.
+    A place that was in the last list keeps its number. Links to it, and the repair requests
+    that were sent there, go on working.
     """
-    # Step 1: open the store and read the snapshot of each source.
+    # The files go to the folder in ETL_DATA_DIR, or to "data" right here.
     data_dir = Path(os.environ.get("ETL_DATA_DIR", "data"))
     store = LocalDataStore(data_dir)
     locations_by_source = {
         DataSource.GOOGLE_PLACES: store.read_source_snapshot(DataSource.GOOGLE_PLACES),
         DataSource.OPENSTREETMAP: store.read_source_snapshot(DataSource.OPENSTREETMAP),
     }
-
-    # Step 2: match locations across sources and merge each match into one
-    # Location with its provenance row.
     merged_locations, merged_locations_provenance = MergeProcessor().process(locations_by_source)
 
-    # Step 3: reuse the Location.id of a stored provenance row with the same
-    # source ids. The id stays stable across runs.
+    # Give places their old number back, so that links keep working.
     merged_locations, merged_locations_provenance = resolve_location_ids(
         merged_locations, 
         merged_locations_provenance,
         previous_location_provenance=store.read_location_provenance())
 
-    # Step 4: write the provenance rows and the output Locations of steps 2 and 3.
     store.write_location_provenance(merged_locations_provenance)
     store.write_output_locations(merged_locations)
 

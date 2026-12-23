@@ -1,4 +1,8 @@
-"""Field-level merging logic for combining locations from multiple sources."""
+"""Makes one place out of several records about it.
+
+Imagine two friends describing the same shop. One knows the exact address, and the other
+knows when it opens. This file listens to both and writes down the best of each.
+"""
 
 import uuid
 
@@ -14,28 +18,21 @@ from contracts.domain import (
 
 from etl.dtos import MatchGroup
 
-# Source priority for most fields: prefer Google, fall back to OSM
+# Whom we believe first when both know something. Google comes first, and OpenStreetMap
+# fills in the rest.
 SOURCE_PRIORITY = [DataSource.GOOGLE_PLACES, DataSource.OPENSTREETMAP]
 
 
 def merge_group(group: MatchGroup) -> tuple[Location, LocationProvenance]:
-    """
-    Merge a MatchGroup into a single tuple[Location, LocationProvenance].
+    """Turns a group of records into one place, and notes which records it came from.
 
-    Applies field-level merge policies:
-    - Most fields: first non-empty value in SOURCE_PRIORITY order
-    - lat/lon: taken as a pair from one source (Google preferred)
-    - address: taken as a unit from the source with more non-null components
-    - services: union across sources, deduplicated
-    - availability: prefer source with opening_hours (OSM preferred)
-    - last_verified: latest date
-
-    Args:
-        group: MatchGroup containing 1-2 NormalizedLocations keyed by source.
-
-    Returns:
-        Location with the most complete data and an application-level ID.
-        LocationProvenance links Location id to all of its sources' ids.
+    - The name, phone number, and website come from the first source that has them.
+    - The spot on the map comes from one source. Half of each would point to somewhere in
+      between.
+    - The address comes from the source that knows most of it.
+    - The services of all sources are added up.
+    - The opening hours come from whoever has them.
+    - The newest check counts.
     """
     uid = str(uuid.uuid4())
     if len(group) == 1:
@@ -47,30 +44,30 @@ def merge_group(group: MatchGroup) -> tuple[Location, LocationProvenance]:
             location_id=uid,
             source_to_id={loc.data_source: loc.data_source_id})
 
-    # Get locations in priority order
+    # The source we believe most comes first.
     locs = [group[src] for src in SOURCE_PRIORITY if src in group]
 
-    # name: first non-empty
+    # The first name we can find.
     name = next((loc.name for loc in locs if loc.name), "")
 
-    # lat/lon: taken as a pair from one source (Google preferred for accuracy)
+    # Both numbers from one source.
     coords_source = locs[0]
     lat = coords_source.lat
     lon = coords_source.lon
 
-    # address: taken as a unit from the source with more non-null components
+    # The address that has the most in it.
     address = _merge_address([loc.address for loc in locs])
 
-    # contact: merged per subfield
+    # Each way to reach the place on its own.
     contact = _merge_contact([loc.contact for loc in locs])
 
-    # services: union across sources, deduplicated
+    # Everything they do, each thing once.
     services = _merge_services([loc.services for loc in locs])
 
-    # availability: prefer source with opening_hours (OSM often has better hours data)
+    # Whoever knows the opening hours. OpenStreetMap often does.
     availability = _merge_availability([loc.availability for loc in locs])
 
-    # last_verified: latest date
+    # The newest check.
     last_verified = _merge_last_verified([loc.last_verified for loc in locs])
 
     return Location(
@@ -92,26 +89,26 @@ def merge_group(group: MatchGroup) -> tuple[Location, LocationProvenance]:
 
 
 def _merge_address(addresses: list[Address]) -> Address:
-    """
-    Merge addresses by taking the most complete one as a unit.
-
-    Completeness is measured by number of non-null fields.
-    This prevents mixing a street from one source with a postcode from another.
+    """Picks the most complete address as a whole. The street of one with the ZIP code of
+    another could be an address that does not exist.
     """
 
     def completeness(addr: Address) -> int:
+        """Counts how many parts of an address are filled in."""
         return sum(
             1
             for field in [addr.street, addr.city, addr.state, addr.postcode]
             if field is not None
         )
 
-    # Sort by completeness descending, take the most complete
+    # The one with the most parts wins.
     return max(addresses, key=completeness)
 
 
 def _merge_contact(contacts: list[Contact]) -> Contact:
-    """Merge contacts by taking first non-empty value per subfield."""
+    """Takes the first phone number, email address, website, and social page it can find,
+    each on its own.
+    """
     return Contact(
         phone=next((c.phone for c in contacts if c.phone), None),
         email=next((c.email for c in contacts if c.email), None),
@@ -121,11 +118,8 @@ def _merge_contact(contacts: list[Contact]) -> Contact:
 
 
 def _merge_services(service_lists: list[list[Service]]) -> list[Service]:
-    """
-    Merge services by taking the union across sources, deduplicated.
-
-    Different sources may infer different services from their tags,
-    so we want to collect all of them. Deduplicate on (activity, item_category).
+    """Adds up what all sources say a place does, each thing once. The result is sorted, so
+    running the job twice gives the same file.
     """
     seen = set()
     merged = []
@@ -137,30 +131,26 @@ def _merge_services(service_lists: list[list[Service]]) -> list[Service]:
                 seen.add(key)
                 merged.append(service)
 
-    # Sort for stable output
+    # Always the same order, so two runs give the same file.
     merged.sort(key=lambda s: (s.activity.value, s.item_category.value))
 
     return merged
 
 
 def _merge_availability(availabilities: list[Availability]) -> Availability:
-    """
-    Merge availability by preferring the one with opening_hours.
-    """
-    # First try to find one with opening_hours
+    """Takes the first record that has opening hours."""
+    # Is there anyone who knows the opening hours?
     with_hours = next((a for a in availabilities if a.opening_hours), None)
     if with_hours:
         return with_hours
 
-    # Otherwise take the first
+    # Nobody does, so take the first.
     return availabilities[0]
 
 
 def _merge_last_verified(dates: list[str | None]) -> str | None:
-    """
-    Merge last_verified dates by taking the latest.
-
-    Assumes ISO date strings that sort lexicographically.
+    """Takes the newest date. Dates are written like 2026-03-01, so the last one in the
+    alphabet is also the newest.
     """
     valid_dates = [d for d in dates if d is not None]
     if not valid_dates:

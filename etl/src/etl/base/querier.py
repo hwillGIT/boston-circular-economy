@@ -1,4 +1,6 @@
-"""Defines the source querier, the first step of the pipeline."""
+"""Describes what every messenger has to do. A messenger goes to one source, asks a
+question, and brings back everything it was told.
+"""
 
 from abc import ABC, abstractmethod
 
@@ -6,14 +8,11 @@ from etl.dtos import RawLocation
 
 
 class BaseQuerier(ABC):
-    """Retrieves the raw locations of one data source."""
+    """Write one of these for each new source."""
 
     @abstractmethod
     def fetch(self) -> list[RawLocation]:
-        """Retrieve the raw locations of the source.
-
-        Returns:
-            Every location that the source returns for the query. An
-            implementation pages through the API when the source requires it.
+        """Brings back every place that fits the question. When the source answers in
+        pages, it goes through all of them.
         """
         pass

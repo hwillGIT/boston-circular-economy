@@ -1,6 +1,5 @@
-"""
-    OpenStreetMap queries that find places by who runs them (name, brand,
-    operator or Wikidata ID).
+"""The questions that find places by who runs them, such as "every Goodwill store". Mappers
+label the same chain in different ways, and its name is often the best thing to go by.
 """
 from dataclasses import dataclass
 
@@ -11,35 +10,27 @@ from etl.dtos import QueryArgs
 
 @dataclass(frozen=True)
 class Organization:
-    """Describes how to find one organization in OpenStreetMap.
+    """How to recognize one organization on the map.
 
-    A place matches through an identity tag of the organization and through
-    `scope`, which keeps unrelated places with similar names out of the result.
-
-    Attributes:
-        key: The short identifier of the organization, such as `goodwill`.
-        pattern: An Overpass regex, matched case-insensitively against each of `fields`.
-        scope: An Overpass tag filter that every match satisfies.
-        wikidata: The Wikidata ID that adds a match on the `brand:wikidata` tag.
-        fields: The tags that `pattern` is matched against.
+    The name alone is not enough. "Red Cross" also finds offices and blood drives, so
+    `scope` says what kind of place it has to be.
     """
 
+    # A short name for us. OpenStreetMap never sees it.
     key: str
+    # What the name looks like. Capital letters do not matter.
     pattern: str
+    # What kind of place it has to be, such as a shop.
     scope: str
+    # The number of the organization in Wikidata. It is the surest sign, if the mapper
+    # filled it in.
     wikidata: str | None = None
+    # The labels in which the name can be.
     fields: tuple[str, ...] = ("name", "brand", "operator")
 
     def filters(self) -> list[str]:
-        """Build the Overpass tag filters of the organization.
-
-        Returns:
-            One filter for each of `fields`, in order, then one `brand:wikidata`
-            filter when `wikidata` is set.
-
-        Example:
-            >>> Organization("goodwill", "Goodwill", '["shop"]', wikidata="Q5583655").filters()
-            ['["name"~"Goodwill",i]["shop"]', '["brand"~"Goodwill",i]["shop"]', '["operator"~"Goodwill",i]["shop"]', '["brand:wikidata"="Q5583655"]["shop"]']
+        """Writes one search for each label, and one for the Wikidata number. A place only
+        has to fit one of them.
         """
         selectors = [f'["{field}"~"{self.pattern}",i]{self.scope}' for field in self.fields]
         if self.wikidata:
@@ -48,27 +39,23 @@ class Organization:
 
 
 def organization_filters(organizations: list[Organization]) -> list[str]:
-    """Join the tag filters of several organizations into one list.
+    """Puts the searches of several organizations together, so OpenStreetMap gets one
+    question instead of many.
 
-    The querier wraps each filter as `nwr<filter>(bbox);` and unions all the
-    filters of one query into a single Overpass request.
+    For Goodwill, that looks like this:
 
-    Args:
-        organizations: The organizations of one query.
-
-    Returns:
-        The `filters()` of each organization, in the order of `organizations`.
-
-    Example:
-        >>> organization_filters([Organization("c", "City of Cambridge", '["amenity"="recycling"]', fields=("operator",))])
-        ['["operator"~"City of Cambridge",i]["amenity"="recycling"]']
+        ["name"~"Goodwill",i]["shop"]
+        ["brand"~"Goodwill",i]["shop"]
+        ["operator"~"Goodwill",i]["shop"]
+        ["brand:wikidata"="Q5583655"]["shop"]
     """
     return [f for org in organizations for f in org.filters()]
 
 
 # Wikidata IDs and scopes checked against live Overpass results for DEFAULT_BBOX.
 
-# Thrift chains that sell secondhand clothing and accept donations.
+# Chains that sell used clothes and take donations. The numbers and kinds were checked
+# against real answers for the Boston area.
 THRIFT_CHAINS = [
     # "Goodwill" also matches operator="Morgan Memorial Goodwill Industries",
     # the regional operator of Boston-area Goodwill stores.
@@ -78,25 +65,23 @@ THRIFT_CHAINS = [
     Organization("savers", "^Savers$", '["shop"]', wikidata="Q7428188"),
 ]
 
-# Sells donated furniture, tools and building materials.
+# Sells donated furniture, tools, and building materials. It takes no clothes.
 HABITAT_RESTORE = [
-    # The pattern "Habitat for Humanity" avoids "ReStore", which also matches
-    # "Restore Hyper Wellness" and "Restorers without Borders".
+    # Not "ReStore": that also matches "Restore Hyper Wellness" and "Restorers without Borders".
     Organization("habitat_restore", "Habitat for Humanity", '["shop"]', wikidata="Q108414596"),
 ]
 
-# Operators of clothing donation bins.
+# Who puts out the bins for used clothes.
 DONATION_BIN_OPERATORS = [
     Organization("planet_aid", "Planet Aid", '["amenity"="recycling"]', wikidata="Q7201055"),
-    # The recycling scope limits matches to donation bins.
+    # Donation bins only; the office and blood donation sites are out of scope.
     Organization("red_cross", "Red Cross", '["amenity"="recycling"]', wikidata="Q470110"),
-    # Matched through the operator tag alone, within recycling sites.
+    # Identified only as an operator; limited to recycling sites for now.
     Organization("city_of_cambridge", "City of Cambridge", '["amenity"="recycling"]', fields=("operator",)),
 ]
 
 
-# One query for each group of organizations. The services of an entry apply to
-# every place that its organizations match.
+# Each entry is one question, with what we know about every place in the answer.
 ORG_QUERY_ARGS: list[QueryArgs] = [
     {
         "querier": {"tag_filters": organization_filters(THRIFT_CHAINS)},

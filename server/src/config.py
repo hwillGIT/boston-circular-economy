@@ -1,10 +1,14 @@
-"""Reads the server settings from the environment when the module loads."""
+"""The settings of the server. They come from outside, so the same code runs on a laptop
+and on the real site.
+"""
 
 import os
 from pathlib import Path
 
-# Points to the root of the extract, transform, load (ETL) data. The ETL jobs
-# read the same ETL_DATA_DIR variable, so the API and the jobs share one
-# directory. A relative default resolves against the working directory of the
-# server process.
+# The folder where the data jobs leave their files.
 DATA_DIR = Path(os.environ.get("ETL_DATA_DIR", "data"))
+
+# Where the PostgreSQL database lives, for example postgresql://localhost/circular. Without
+# it, search still works from the files in DATA_DIR. Everything that has to be saved answers
+# "not available yet" (503).
+DATABASE_URL = os.environ.get("DATABASE_URL")

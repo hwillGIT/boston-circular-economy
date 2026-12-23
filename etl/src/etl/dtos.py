@@ -1,21 +1,13 @@
-"""Defines the data transfer types of the location pipeline.
+"""The shapes in which places travel through the data jobs.
 
-The three pipeline boundaries are:
-  - RawLocation: querier to normalizer
-  - NormalizedLocation: normalizer to data store (snapshot)
-  - Location: merge_processor to data store (location)
+Think of a workshop with three benches. On each one, the same place looks a bit more
+finished:
 
-NormalizedLocation and Location live in `contracts.domain`, because other
-parts of the project depend on them. This file defines RawLocation, the query
-description QueryArgs, and the MatchGroup alias.
+1. `RawLocation`: exactly what a source sent.
+2. `NormalizedLocation`: rewritten in our own words.
+3. `Location`: doubles are merged, and it is ready for the site.
 
-Example:
-    >>> from datetime import datetime, timezone
-    >>> raw = RawLocation(
-    ...     data_source=DataSource.OPENSTREETMAP, data_source_id="node/1",
-    ...     fetched_at=datetime(2026, 1, 1, tzinfo=timezone.utc), payload={"id": 1})
-    >>> raw.model_dump(mode="json")
-    {'data_source': 'openstreetmap', 'data_source_id': 'node/1', 'fetched_at': '2026-01-01T00:00:00Z', 'payload': {'id': 1}}
+The last two are in `contracts.domain`, because the server uses them as well.
 """
 
 from datetime import datetime
@@ -24,36 +16,41 @@ from typing import Any, TypedDict
 from contracts.domain import DataSource, NormalizedLocation, Service
 from pydantic import BaseModel
 
+"""
+DTOs for the location pipeline.
+
+The three pipeline boundaries are:
+  - RawLocation: querier → normalizer
+  - NormalizedLocation: normalizer → data store (snapshot)
+  - Location: merge_processor → data store (location)
+
+Everything else in this file is a supporting type for NormalizedLocation.
+
+Data objects migrated to contracts.domain, which is a dependency by other parts of the project.
+"""
 
 class RawLocation(BaseModel):
-    """Holds one location as a querier fetched it, before normalization.
+    """A place exactly as a source sent it."""
 
-    Attributes:
-        data_source: The source that returned the record.
-        data_source_id: The identifier of the record within its source.
-        fetched_at: The time of the fetch.
-        payload: The source response for this location, unchanged.
-    """
-
+    # Who sent it.
     data_source: DataSource
+    # The number that source gave it.
     data_source_id: str
+    # When we asked.
     fetched_at: datetime
+    # Everything the source said, untouched.
     payload: dict
 
 class QueryArgs(TypedDict):
-    """Describes one query: how to run the querier and what its results offer.
+    """One question to a source, together with what the answer tells us."""
 
-    Attributes:
-        querier: The keyword arguments of the querier constructor. They stay a
-            plain dict because each source takes different arguments.
-        services: The services that every location returned by this query offers.
-    """
-
+    # What the messenger needs to ask the question. Every source needs something else, so
+    # this is a plain dictionary.
     querier: dict[str, Any]
+    # What every place in the answer offers. Whoever turns up in a search for tailors
+    # repairs clothes.
     services: list[Service]
 
-
-# The boundary between MergeProcessor.prioritize() and MergeProcessor.merge().
-# A group holds the NormalizedLocation of one business, keyed by the DataSource
-# that supplied it, so each source appears at most once.
+# All records about one real place, with at most one from each source. A source that does
+# not know the place is left out, and there is always at least one.
 MatchGroup = dict[DataSource, NormalizedLocation]

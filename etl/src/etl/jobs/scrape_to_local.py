@@ -1,7 +1,7 @@
-"""Scrapes each data source and writes the results to the local data store.
+"""The first data job. It asks every source all of our questions, and writes down the
+answers.
 
-For each query of a source, the job runs the pipeline of querier,
-normalizer, snapshot write, and service claim write.
+    uv run scrape-to-local
 """
 
 import os
@@ -20,45 +20,44 @@ from etl.sources.openstreetmap.queries import OPENSTREETMAP_QUERY_ARGS
 
 
 def main() -> None:
-    """Run every Google Places and OpenStreetMap query through the pipeline.
+    """Runs the job from start to finish.
 
-    The data directory is the `ETL_DATA_DIR` environment variable, or `data`
-    under the current working directory when the variable is unset. Each query
-    runs the steps below in order.
-
-    Returns:
-        None. The job prints `scrape-to-local finished` at the end.
+    Each question goes through the same steps: ask it, rewrite the answers in our own words,
+    save the places, and save what they offer.
     """
-    # Step 1: open the store that every query writes to.
+    # The files go to the folder in ETL_DATA_DIR, or to "data" right here.
     data_dir = Path(os.environ.get("ETL_DATA_DIR", "data"))
     store = LocalDataStore(data_dir)
 
     for query_args in GOOGLE_PLACES_QUERY_ARGS:
-        # Step 2: fetch the raw Google Places locations of this query.
+        # Ask Google.
         querier = GooglePlacesQuerier(**query_args["querier"])
         raw_locations = querier.fetch()
 
-        # Step 3: map the raw payloads of step 2 to NormalizedLocations.
+        # Rewrite the answers in our own words.
         normalizer = GooglePlacesNormalizer()
         normalized_locations = normalizer.normalize(raw_locations)
 
-        # Step 4: merge the locations of step 3 into the Google Places snapshot.
+        # Save the places.
         store.write_source_snapshot(DataSource.GOOGLE_PLACES, normalized_locations)
 
-        # Step 5: claim the services of this query for the locations of step 3.
+        # Save what they offer.
         service_claims = build_service_claims(normalized_locations, query_args["services"])
         store.write_service_claims(service_claims)
 
-    # The OpenStreetMap queries repeat steps 2 to 5 against the Overpass API.
     for query_args in OPENSTREETMAP_QUERY_ARGS:
+        # Ask OpenStreetMap.
         querier = OpenStreetMapQuerier(**query_args["querier"])
         raw_locations = querier.fetch()
 
+        # Rewrite the answers in our own words.
         normalizer = OpenStreetMapNormalizer()
         normalized_locations = normalizer.normalize(raw_locations)
 
+        # Save the places.
         store.write_source_snapshot(DataSource.OPENSTREETMAP, normalized_locations)
 
+        # Save what they offer.
         service_claims = build_service_claims(normalized_locations, query_args["services"])
         store.write_service_claims(service_claims)
 

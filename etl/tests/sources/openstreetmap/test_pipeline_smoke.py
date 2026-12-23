@@ -1,3 +1,7 @@
+"""Asks the real OpenStreetMap one question, to see whether it still answers the way we
+expect. It needs the internet, so it only runs when you ask for it with `-m network`.
+"""
+
 import pytest
 
 
@@ -8,6 +12,7 @@ import pytest
 
 @pytest.mark.network
 def test_smoke_fetch_against_live_overpass(querier, fetch_or_skip):
+    """Some places come back, and each has what the next step needs."""
     results = fetch_or_skip(querier)
 
     print(f"\n  fetched {len(results)} locations")

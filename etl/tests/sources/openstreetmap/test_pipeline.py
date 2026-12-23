@@ -1,7 +1,10 @@
+"""Checks how we ask OpenStreetMap and unpack its answers. These tests need no internet."""
+
 from contracts.domain import DataSource
 from etl.dtos import RawLocation
 from etl.sources.openstreetmap.querier import DEFAULT_BBOX, OpenStreetMapQuerier
 
+# A real shop, marked as a single point.
 NODE_WITH_NAME = {
     "type": "node",
     "id": 2707308543,
@@ -10,7 +13,8 @@ NODE_WITH_NAME = {
     "tags": {"name": "Boomerangs", "shop": "second_hand"},
 }
 
-# Ways carry coordinates under "center", which only appears when the query ends with `out center;`.
+# A real building, marked as an outline. OpenStreetMap only sends its middle when the
+# question ends with `out center;`.
 WAY_WITH_CENTER = {
     "type": "way",
     "id": 674356526,
@@ -19,6 +23,7 @@ WAY_WITH_CENTER = {
     "tags": {"name": "The Salvation Army", "shop": "charity"},
 }
 
+# A real clothes bin. Like most bins, it has no name.
 UNNAMED_BIN = {
     "type": "node",
     "id": 13048760434,
@@ -33,6 +38,7 @@ UNNAMED_BIN = {
 
 
 def test_build_query_exact_output():
+    """The whole question, letter by letter."""
     querier = OpenStreetMapQuerier(
         tag_filters=['["shop"="tailor"]'], bbox=(1.0, 2.0, 3.0, 4.0), timeout_s=25
     )
@@ -43,6 +49,7 @@ def test_build_query_exact_output():
 
 
 def test_build_query_unions_all_filters(querier, clothing_filters):
+    """No search gets lost on the way."""
     query = querier._build_query()
 
     for tag_filter in clothing_filters:
@@ -51,17 +58,19 @@ def test_build_query_unions_all_filters(querier, clothing_filters):
 
 
 def test_build_query_requests_center(querier):
-    # Without `out center;` ways and relations come back with no coordinates.
+    """Without this, a building comes back without a spot on the map."""
     assert querier._build_query().endswith("out center;")
 
 
 def test_build_query_uses_bbox_in_south_west_north_east_order(querier):
+    """In any other order we would be looking at the wrong part of the world."""
     south, west, north, east = DEFAULT_BBOX
 
     assert f"({south},{west},{north},{east})" in querier._build_query()
 
 
 def test_to_raw_locations_builds_valid_dtos(querier):
+    """Each answer becomes one record."""
     result = querier._to_raw_locations([NODE_WITH_NAME])
 
     assert len(result) == 1
@@ -72,7 +81,7 @@ def test_to_raw_locations_builds_valid_dtos(querier):
 
 
 def test_data_source_id_includes_element_type(querier):
-    # node/123 and way/123 are different objects; the type prefix keeps them distinct.
+    """Point 123 and outline 123 are two different things."""
     same_id_different_types = [
         {"type": "node", "id": 123, "lat": 1.0, "lon": 2.0, "tags": {}},
         {"type": "way", "id": 123, "center": {"lat": 1.0, "lon": 2.0}, "tags": {}},
@@ -84,21 +93,21 @@ def test_data_source_id_includes_element_type(querier):
 
 
 def test_duplicate_elements_are_deduped(querier):
-    # MergeProcessor.match() assumes no duplicate entries per source.
+    """The next step counts on every place being there once."""
     result = querier._to_raw_locations([NODE_WITH_NAME, NODE_WITH_NAME, NODE_WITH_NAME])
 
     assert len(result) == 1
 
 
 def test_payload_is_preserved_unmodified(querier):
-    # Interpretation belongs to the normalizer, so the raw element passes through intact.
+    """We keep what we were told. Making sense of it comes later."""
     result = querier._to_raw_locations([WAY_WITH_CENTER])
 
     assert result[0].payload == WAY_WITH_CENTER
 
 
 def test_unnamed_elements_are_kept(querier):
-    # Dropping nameless donation bins is the normalizer's decision, not the querier's.
+    """Whether a bin without a name is any use is for the translator to decide."""
     result = querier._to_raw_locations([UNNAMED_BIN])
 
     assert len(result) == 1
@@ -106,4 +115,5 @@ def test_unnamed_elements_are_kept(querier):
 
 
 def test_empty_response_returns_empty_list(querier):
+    """Finding nothing is an answer too."""
     assert querier._to_raw_locations([]) == []

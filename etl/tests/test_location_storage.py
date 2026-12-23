@@ -1,3 +1,7 @@
+"""Checks that places survive the trip into files and back, all the way through the second
+data job.
+"""
+
 import json
 
 import pytest
@@ -9,6 +13,7 @@ from etl.jobs.merge_process_to_local import main
 
 @pytest.mark.parametrize("source", list(DataSource))
 def test_snapshot_and_output_round_trip(tmp_path, make_location, source):
+    """What goes in comes out the same."""
     store = LocalDataStore(tmp_path)
     normalized = make_location(data_source=source, data_source_id="same-id")
     store.write_source_snapshot(source, [normalized])
@@ -28,6 +33,7 @@ def test_snapshot_and_output_round_trip(tmp_path, make_location, source):
 
 
 def test_merge_job_writes_final_locations(tmp_path, make_location, monkeypatch):
+    """Runs the real job. Two records of the same business become one place."""
     store = LocalDataStore(tmp_path)
     for source in DataSource:
         store.write_source_snapshot(source, [make_location(
@@ -46,6 +52,7 @@ def test_merge_job_writes_final_locations(tmp_path, make_location, monkeypatch):
 
 
 def test_output_ids_distinguish_sources(tmp_path, make_location):
+    """Two sources can use the same number for different places. We must not mix them up."""
     store = LocalDataStore(tmp_path)
     locations = [merge_group({source: make_location(
         data_source=source, data_source_id="same-id",

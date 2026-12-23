@@ -1,23 +1,26 @@
-"""Builds the FastAPI application of the Boston Circular Economy server.
-
-The module attribute `app` is the ASGI application that uvicorn serves as
-`main:app`. The public router answers under `/api/v1`.
+"""This is where the server starts. Think of it as the front desk of a building: it knows
+which department answers which question, and sends every request to the right door.
 """
 
+from api.internal.router import router as clinic_router
+from api.public.impact import router as impact_router
+from api.public.personas import router as persona_router
+from api.public.repair_requests import router as repair_router
 from api.public.router import router as public_router
 from fastapi import FastAPI
 
-# Step 1: construct the application. The title, description, and version
-# become the `info` block of the OpenAPI schema.
+# The server itself, and the name it goes by in its own documentation at /docs.
 app = FastAPI(
     title="Boston Circular Economy API",
     description="API for interacting with server-side functionalities",
     version="0.1.0",
 )
-# Step 2: mount the public router on the application from step 1 under the
-# `/api/v1` prefix. The `public` tag groups its operations in the OpenAPI schema.
 app.include_router(
     public_router,
     prefix="/api/v1",
     tags=["public"],
 )
+app.include_router(repair_router, prefix="/api/v1", tags=["repair requests"])
+app.include_router(impact_router, prefix="/api/v1", tags=["impact"])
+app.include_router(persona_router, prefix="/api/v1", tags=["personas"])
+app.include_router(clinic_router, prefix="/api/v1/clinic", tags=["clinic"])

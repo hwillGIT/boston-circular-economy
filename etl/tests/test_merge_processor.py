@@ -1,15 +1,19 @@
+"""Checks the whole way from many records to one clean list, with the situations that are
+hard to get right.
+"""
+
 import pytest
 from contracts.domain import Address, Contact, DataSource
 from etl.merge_processor import MergeProcessor
 
 
 def _source_groups(provenance):
-    """Source record IDs grouped by merged location, independent of order."""
+    """Shows which records ended up together. The order does not matter."""
     return {tuple(sorted(p.source_to_id.values())) for p in provenance}
 
 
 def _location_with_source(locations, provenance, source_id):
-    """Find the merged location that contains a source record."""
+    """Finds the place that a record became part of."""
     location_id = next(
         p.location_id for p in provenance if source_id in p.source_to_id.values()
     )
@@ -17,22 +21,25 @@ def _location_with_source(locations, provenance, source_id):
 
 
 class TestMergeProcessorMatch:
-    """Test the MergeProcessor group+prioritize methods."""
+    """Finding the pairs and picking the best ones."""
 
     @pytest.fixture
     def processor(self):
+        """A fresh one for every test."""
         return MergeProcessor()
 
     def _match(self, processor, locations_by_source):
-        """Helper: combines group + prioritize for tests that check match groups."""
+        """Does the first two steps in one go."""
         matched_pairs = processor.group(locations_by_source)
         return processor.prioritize(matched_pairs, locations_by_source)
 
     def test_match_returns_empty_for_empty_input(self, processor):
+        """Nothing in, nothing out."""
         result = self._match(processor, {})
         assert result == []
 
     def test_single_source_creates_single_source_groups(self, processor, make_location):
+        """With one source there is nobody to pair up with."""
         locations = {
             DataSource.GOOGLE_PLACES: [
                 make_location(
@@ -50,6 +57,7 @@ class TestMergeProcessorMatch:
         assert all(DataSource.GOOGLE_PLACES in g for g in groups)
 
     def test_distant_locations_dont_match(self, processor, make_location):
+        """The same name in another part of town is another place."""
         locations = {
             DataSource.GOOGLE_PLACES: [
                 make_location(
@@ -77,6 +85,7 @@ class TestMergeProcessorMatch:
         assert all(len(g) == 1 for g in groups)
 
     def test_nearby_similar_names_match(self, processor, make_location):
+        """Close together and almost the same name."""
         locations = {
             DataSource.GOOGLE_PLACES: [
                 make_location(
@@ -108,7 +117,7 @@ class TestMergeProcessorMatch:
         assert DataSource.OPENSTREETMAP in groups[0]
 
     def test_phone_match_prioritized_over_name(self, processor, make_location):
-        # Same phone number should match even with different names
+        """The same phone number beats two different names."""
         locations = {
             DataSource.GOOGLE_PLACES: [
                 make_location(
@@ -137,7 +146,7 @@ class TestMergeProcessorMatch:
         assert len(groups[0]) == 2
 
     def test_one_to_one_assignment_no_double_claiming(self, processor, make_location):
-        # If Google loc matches both OSM locs, only the best match should happen
+        """One record fits two others. It goes with the better one, and only with that one."""
         locations = {
             DataSource.GOOGLE_PLACES: [
                 make_location(
@@ -185,7 +194,7 @@ class TestMergeProcessorMatch:
         assert single[0][DataSource.OPENSTREETMAP].data_source_id == "o2"
 
     def test_multiple_sources_all_single(self, processor, make_location):
-        # All locations far apart, should all be single-source groups
+        """All far apart, so everyone stays alone."""
         locations = {
             DataSource.GOOGLE_PLACES: [
                 make_location(
@@ -211,14 +220,15 @@ class TestMergeProcessorMatch:
 
 
 class TestMergeProcessorEndToEnd:
-    """Test the full MergeProcessor.process() pipeline."""
+    """All three steps together."""
 
     @pytest.fixture
     def processor(self):
+        """A fresh one for every test."""
         return MergeProcessor()
 
     def test_process_merges_matched_locations(self, processor, make_location):
-        """End-to-end test: match and merge."""
+        """Two records become one place."""
         locations = {
             DataSource.GOOGLE_PLACES: [
                 make_location(
@@ -275,7 +285,7 @@ class TestMergeProcessorEndToEnd:
         assert merged.contact.website == "https://goodwill.org"
 
     def test_process_keeps_unmatched_separate(self, processor, make_location):
-        """Unmatched locations should pass through unchanged."""
+        """Places without a partner come out just as they went in."""
         locations = {
             DataSource.GOOGLE_PLACES: [
                 make_location(
@@ -308,12 +318,8 @@ class TestMergeProcessorEndToEnd:
     def test_chain_with_close_locations_one_source_knows_both(
         self, processor, make_location
     ):
-        """
-        Chain business with 2 nearby locations (e.g., Starbucks 100m apart).
-        Google knows about both, OSM only knows about one.
-
-        Expected: OSM location matches with closest Google location,
-        other Google location stays separate.
+        """Two coffee shops of one chain, 100 meters apart. Google knows both, and
+        OpenStreetMap knows one. The right two have to find each other.
         """
         locations = {
             DataSource.GOOGLE_PLACES: [
@@ -359,10 +365,7 @@ class TestMergeProcessorEndToEnd:
         assert merged.contact.phone == "617-555-0100"
 
     def test_multiple_chains_interleaved_locations(self, processor, make_location):
-        """
-        Two different chains (Starbucks, Dunkin) with nearby locations.
-        Tests that different businesses don't get crossed.
-        """
+        """Two chains side by side. Nobody may end up with the wrong brand."""
         locations = {
             DataSource.GOOGLE_PLACES: [
                 make_location(
@@ -414,11 +417,7 @@ class TestMergeProcessorEndToEnd:
         assert "Dunkin Donuts" in names
 
     def test_three_goodwill_locations_all_stay_separate(self, processor, make_location):
-        """
-        Real-world scenario: Three Goodwill stores kilometers apart.
-        Same name, brand, website but different locations and phones.
-        Should NOT merge despite name similarity.
-        """
+        """Three real stores with the same name and website, kilometers apart. They stay three."""
         locations = {
             DataSource.GOOGLE_PLACES: [
                 make_location(
@@ -462,11 +461,7 @@ class TestMergeProcessorEndToEnd:
     def test_same_building_different_units_stay_separate(
         self, processor, make_location
     ):
-        """
-        Two businesses in same building at different suites.
-        Unit veto rule should prevent them from merging on ADDRESS tier,
-        and different names prevent NAME tier match.
-        """
+        """Two businesses in one building, behind different doors."""
         locations = {
             DataSource.GOOGLE_PLACES: [
                 make_location(
@@ -499,10 +494,8 @@ class TestMergeProcessorEndToEnd:
         assert _source_groups(provenance) == {("g1",), ("o1",)}
 
     def test_asymmetric_match_quality(self, processor, make_location):
-        """
-        Google location is equidistant from two OSM locations,
-        but has a phone match with one of them.
-        Should match on phone tier, not name tier.
+        """Two records are equally far away, and one of them has the same phone number.
+        That one wins.
         """
         locations = {
             DataSource.GOOGLE_PLACES: [

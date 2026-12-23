@@ -121,7 +121,7 @@ function save(visit: PersonaVisitInput): void {
 
 In Python the same comments are docstrings: one at the top of the file, and one in each class and function. A comment above a constant starts with `#`.
 
-`npm run lint -w client` reports every TypeScript part without a comment (the rule is [`explain-code`](client/eslint-rules/explain-code.js)). It can see that a comment is missing. Only a reviewer can see that it is unclear, so read the comments of a pull request as closely as its code.
+`npm run lint -w client` reports every TypeScript part without a comment (the rule is [`explain-code`](client/eslint-rules/explain-code.js)). `uv run pytest` does the same for Python (see [`tests/test_comments.py`](tests/test_comments.py)). Both can see that a comment is missing. Only a reviewer can see that it is unclear, so read the comments of a pull request as closely as its code.
 
 #### How do guides and contracts relate?
 

@@ -1,9 +1,5 @@
-"""Defines the storage interface for the extract, transform, load (ETL) collections.
-
-A data store persists four collections. They are the NormalizedLocations of
-each source, the ServiceClaims of all sources, the merged output Locations, and
-the LocationProvenance rows. A provenance row links an output Location to its
-source records. Each collection has one write method and one read method.
+"""Describes what a storage room has to be able to do, without saying how. Today everything
+goes into files. A database could take over by doing the same eight things.
 """
 
 from abc import ABC, abstractmethod
@@ -18,7 +14,7 @@ from contracts.domain import (
 
 
 class BaseDataStore(ABC):
-    """Stores the four ETL collections, as the interface of a backend."""
+    """The job description. Write a class that does all of this, and the data jobs can use it."""
 
     @abstractmethod
     def write_source_snapshot(
@@ -26,13 +22,8 @@ class BaseDataStore(ABC):
         source: DataSource,
         normalized_locations: list[NormalizedLocation],
     ) -> None:
-        """Create or update the NormalizedLocations of one source.
-
-        Locations already stored for the source stay in the snapshot.
-
-        Args:
-            source: The data source whose snapshot changes.
-            normalized_locations: The locations to create or update.
+        """Puts away the places one source knows. Known ones are updated, and nothing is
+        ever deleted.
         """
 
     @abstractmethod
@@ -40,36 +31,19 @@ class BaseDataStore(ABC):
         self,
         source: DataSource,
     ) -> list[NormalizedLocation]:
-        """Load the latest NormalizedLocation snapshot of one source.
-
-        Args:
-            source: The data source whose snapshot is read.
-
-        Returns:
-            The NormalizedLocations stored for the source.
-        """
+        """Gets the places one source knows."""
 
     @abstractmethod
     def write_service_claims(
         self,
         service_claims: list[ServiceClaim],
     ) -> None:
-        """Create or update the ServiceClaims of all sources.
-
-        Claims already stored stay in the store.
-
-        Args:
-            service_claims: The claims to create or update.
-        """
+        """Puts away which place offers which service. Nothing is ever deleted."""
         pass
 
     @abstractmethod
     def read_service_claims(self) -> list[ServiceClaim]:
-        """Load the ServiceClaims of all sources.
-
-        Returns:
-            Every ServiceClaim stored.
-        """
+        """Gets everything we know about who offers what."""
         pass
 
     @abstractmethod
@@ -77,35 +51,19 @@ class BaseDataStore(ABC):
         self,
         output_locations: list[Location],
     ) -> None:
-        """Persist the merged locations that remain after deduplication across sources.
-
-        Args:
-            output_locations: The merged Locations to store.
-        """
+        """Puts away the finished places, with doubles already merged."""
 
     @abstractmethod
     def read_output_locations(self) -> list[Location]:
-        """Load the merged locations that remain after deduplication across sources.
-
-        Returns:
-            The stored output Locations.
-        """
+        """Gets the finished places."""
 
     @abstractmethod
     def write_location_provenance(
         self,
         location_provenance: list[LocationProvenance],
     ) -> None:
-        """Persist the rows that link each output Location to its source records.
-
-        Args:
-            location_provenance: The LocationProvenance rows to store.
-        """
+        """Puts away which records each finished place was made from."""
 
     @abstractmethod
     def read_location_provenance(self) -> list[LocationProvenance]:
-        """Load the rows that link each output Location to its source records.
-
-        Returns:
-            The stored LocationProvenance rows.
-        """
+        """Gets which records each finished place was made from."""
