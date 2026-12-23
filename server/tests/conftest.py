@@ -13,6 +13,7 @@ from api.dependencies import get_database
 from main import app
 from persistence.connection import connect
 from persistence.database import open_database
+from repairs.actions import register_clinic
 
 
 @pytest.fixture
@@ -54,3 +55,9 @@ def client(database_url):
     app.dependency_overrides[get_database] = override
     yield TestClient(app)
     app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def clinic(database):
+    """Headers that sign in as the clinic with location id `roslindale`."""
+    return {"Authorization": f"Bearer {register_clinic(database, 'roslindale', 'Roslindale Fix-It Clinic')}"}

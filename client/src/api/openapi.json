@@ -90,6 +90,276 @@
           }
         }
       }
+    },
+    "/api/v1/clinics": {
+      "get": {
+        "tags": [
+          "repair requests"
+        ],
+        "summary": "List Clinics",
+        "description": "Lists the places that receive repair requests through this site.",
+        "operationId": "list_clinics_api_v1_clinics_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Clinic"
+                  },
+                  "type": "array",
+                  "title": "Response List Clinics Api V1 Clinics Get"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No database is set up."
+          }
+        }
+      }
+    },
+    "/api/v1/repair-requests": {
+      "post": {
+        "tags": [
+          "repair requests"
+        ],
+        "summary": "Submit Repair Request",
+        "description": "Sends a request to a clinic. Sending the same `submission_id` again returns the first request.",
+        "operationId": "submit_repair_request_api_v1_repair_requests_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RepairRequestInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepairRequestStatus"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No database is set up."
+          },
+          "404": {
+            "description": "The place does not receive requests here."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/repair-requests/{tracking_code}": {
+      "get": {
+        "tags": [
+          "repair requests"
+        ],
+        "summary": "Get Repair Request",
+        "operationId": "get_repair_request_api_v1_repair_requests__tracking_code__get",
+        "parameters": [
+          {
+            "name": "tracking_code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Tracking Code"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepairRequestStatus"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No database is set up."
+          },
+          "404": {
+            "description": "No request has this tracking code."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/repair-requests/{tracking_code}/cancel": {
+      "post": {
+        "tags": [
+          "repair requests"
+        ],
+        "summary": "Cancel Repair Request",
+        "description": "Cancels a request for the resident. Answers 422 once the clinic has the item.",
+        "operationId": "cancel_repair_request_api_v1_repair_requests__tracking_code__cancel_post",
+        "parameters": [
+          {
+            "name": "tracking_code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Tracking Code"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepairRequestStatus"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No database is set up."
+          },
+          "404": {
+            "description": "No request has this tracking code."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/clinic/repair-requests": {
+      "get": {
+        "tags": [
+          "clinic"
+        ],
+        "summary": "List Repair Requests",
+        "operationId": "list_repair_requests_api_v1_clinic_repair_requests_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ClinicRepairRequest"
+                  },
+                  "type": "array",
+                  "title": "Response List Repair Requests Api V1 Clinic Repair Requests Get"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No database is set up."
+          },
+          "401": {
+            "description": "The clinic key is missing or wrong."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/clinic/repair-requests/{tracking_code}/stage": {
+      "post": {
+        "tags": [
+          "clinic"
+        ],
+        "summary": "Change Repair Request Stage",
+        "description": "Moves a request to one of its `next_stages`. Answers 422 for any other stage.",
+        "operationId": "change_repair_request_stage_api_v1_clinic_repair_requests__tracking_code__stage_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "tracking_code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Tracking Code"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StageChangeInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "503": {
+            "description": "No database is set up."
+          },
+          "401": {
+            "description": "The clinic key is missing or wrong."
+          },
+          "404": {
+            "description": "No request has this tracking code."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -181,6 +451,192 @@
         },
         "type": "object",
         "title": "Availability"
+      },
+      "Clinic": {
+        "properties": {
+          "location_id": {
+            "type": "string",
+            "title": "Location Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "location_id",
+          "name"
+        ],
+        "title": "Clinic"
+      },
+      "ClinicRepairRequest": {
+        "properties": {
+          "tracking_code": {
+            "type": "string",
+            "title": "Tracking Code"
+          },
+          "clinic_id": {
+            "type": "string",
+            "title": "Clinic Id"
+          },
+          "clinic_name": {
+            "type": "string",
+            "title": "Clinic Name"
+          },
+          "item": {
+            "type": "string",
+            "title": "Item"
+          },
+          "stage": {
+            "$ref": "#/components/schemas/Stage"
+          },
+          "appointment_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Appointment At"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/StageChange"
+            },
+            "type": "array",
+            "title": "History"
+          },
+          "zipcode": {
+            "type": "string",
+            "title": "Zipcode"
+          },
+          "problem": {
+            "type": "string",
+            "title": "Problem"
+          },
+          "already_tried": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Already Tried"
+          },
+          "brand": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brand"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "year_bought": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year Bought"
+          },
+          "photos_allowed": {
+            "type": "boolean",
+            "title": "Photos Allowed"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "can_cancel": {
+            "type": "boolean",
+            "title": "Can Cancel",
+            "readOnly": true
+          },
+          "next_stages": {
+            "items": {
+              "$ref": "#/components/schemas/Stage"
+            },
+            "type": "array",
+            "title": "Next Stages",
+            "readOnly": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "tracking_code",
+          "clinic_id",
+          "clinic_name",
+          "item",
+          "stage",
+          "appointment_at",
+          "history",
+          "zipcode",
+          "problem",
+          "already_tried",
+          "brand",
+          "model",
+          "year_bought",
+          "photos_allowed",
+          "name",
+          "email",
+          "phone",
+          "can_cancel",
+          "next_stages"
+        ],
+        "title": "ClinicRepairRequest",
+        "description": "What the clinic sees. The contact fields are empty once the request is finished."
       },
       "Contact": {
         "properties": {
@@ -287,6 +743,197 @@
         ],
         "title": "ItemCategory"
       },
+      "RepairRequestInput": {
+        "properties": {
+          "submission_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Submission Id",
+            "description": "A random number for this submission. Send the same one when you try again."
+          },
+          "clinic_id": {
+            "type": "string",
+            "title": "Clinic Id",
+            "description": "The location id of a place listed by GET /clinics."
+          },
+          "zipcode": {
+            "type": "string",
+            "pattern": "^0(1\\d|2[0-7])\\d{2}$",
+            "title": "Zipcode",
+            "description": "Where the visitor lives. Credits the repair to that area."
+          },
+          "item": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Item"
+          },
+          "problem": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Problem"
+          },
+          "already_tried": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Already Tried"
+          },
+          "brand": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brand"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "year_bought": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2100.0,
+                "minimum": 1900.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year Bought"
+          },
+          "photos_allowed": {
+            "type": "boolean",
+            "title": "Photos Allowed",
+            "default": false
+          },
+          "waiver_accepted": {
+            "type": "boolean",
+            "const": true,
+            "title": "Waiver Accepted"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "email": {
+            "type": "string",
+            "maxLength": 254,
+            "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
+            "title": "Email"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          }
+        },
+        "type": "object",
+        "required": [
+          "clinic_id",
+          "zipcode",
+          "item",
+          "problem",
+          "waiver_accepted",
+          "name",
+          "email"
+        ],
+        "title": "RepairRequestInput"
+      },
+      "RepairRequestStatus": {
+        "properties": {
+          "tracking_code": {
+            "type": "string",
+            "title": "Tracking Code"
+          },
+          "clinic_id": {
+            "type": "string",
+            "title": "Clinic Id"
+          },
+          "clinic_name": {
+            "type": "string",
+            "title": "Clinic Name"
+          },
+          "item": {
+            "type": "string",
+            "title": "Item"
+          },
+          "stage": {
+            "$ref": "#/components/schemas/Stage"
+          },
+          "appointment_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Appointment At"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/StageChange"
+            },
+            "type": "array",
+            "title": "History"
+          },
+          "can_cancel": {
+            "type": "boolean",
+            "title": "Can Cancel",
+            "readOnly": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "tracking_code",
+          "clinic_id",
+          "clinic_name",
+          "item",
+          "stage",
+          "appointment_at",
+          "history",
+          "can_cancel"
+        ],
+        "title": "RepairRequestStatus",
+        "description": "What anyone with the tracking code can see. It never holds a name, email, or phone number."
+      },
       "SearchResponse": {
         "properties": {
           "results": {
@@ -377,6 +1024,103 @@
         ],
         "title": "Service"
       },
+      "Stage": {
+        "type": "string",
+        "enum": [
+          "submitted",
+          "triaged",
+          "scheduled",
+          "in_repair",
+          "resolved_fixed",
+          "resolved_unfixable",
+          "abandoned"
+        ],
+        "title": "Stage"
+      },
+      "StageChange": {
+        "properties": {
+          "stage": {
+            "$ref": "#/components/schemas/Stage"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "changed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Changed At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "stage",
+          "note",
+          "changed_at"
+        ],
+        "title": "StageChange"
+      },
+      "StageChangeInput": {
+        "properties": {
+          "stage": {
+            "$ref": "#/components/schemas/Stage"
+          },
+          "appointment_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Appointment At",
+            "description": "Required to schedule a request."
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note",
+            "description": "Shown to the visitor. Required to close a request unfinished."
+          },
+          "weight_lb": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 500.0,
+                "exclusiveMinimum": 0.0,
+                "description": "Weight of the item, in pounds."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weight Lb",
+            "description": "Saved when the item is fixed."
+          }
+        },
+        "type": "object",
+        "required": [
+          "stage"
+        ],
+        "title": "StageChangeInput"
+      },
       "ValidationError": {
         "properties": {
           "loc": {
@@ -416,6 +1160,12 @@
           "type"
         ],
         "title": "ValidationError"
+      }
+    },
+    "securitySchemes": {
+      "HTTPBearer": {
+        "type": "http",
+        "scheme": "bearer"
       }
     }
   }

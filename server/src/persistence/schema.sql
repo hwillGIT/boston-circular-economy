@@ -37,3 +37,50 @@ CREATE TABLE IF NOT EXISTS place_sources (
     place_id       text NOT NULL REFERENCES places ON DELETE CASCADE,
     PRIMARY KEY (data_source, data_source_id)
 );
+
+-- A place in the directory that agreed to receive repair requests.
+CREATE TABLE IF NOT EXISTS clinics (
+    location_id text PRIMARY KEY,
+    name        text NOT NULL,
+    key_hash    text NOT NULL UNIQUE
+);
+
+-- `stage` holds a value of repairs.stages.Stage. The order of stages is defined there and nowhere else.
+CREATE TABLE IF NOT EXISTS repair_requests (
+    id             bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    submission_id  uuid NOT NULL UNIQUE,  -- a request sent twice is saved once
+    tracking_code  text NOT NULL UNIQUE,
+    clinic_id      text NOT NULL REFERENCES clinics,
+    zipcode        text NOT NULL,
+    item           text NOT NULL,
+    problem        text NOT NULL,
+    already_tried  text,
+    brand          text,
+    model          text,
+    year_bought    int,
+    photos_allowed boolean NOT NULL,
+    stage          text NOT NULL,
+    appointment_at timestamptz,
+    weight_lb      numeric(6, 1)
+);
+CREATE INDEX IF NOT EXISTS repair_requests_by_clinic ON repair_requests (clinic_id, stage);
+
+-- Personal details sit apart from the request, so they can be deleted while the request is kept.
+CREATE TABLE IF NOT EXISTS repair_request_contacts (
+    request_id bigint PRIMARY KEY REFERENCES repair_requests ON DELETE CASCADE,
+    name       text NOT NULL,
+    email      text NOT NULL,
+    phone      text,
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- One row for each change of stage, the first submission included. Rows are never updated.
+CREATE TABLE IF NOT EXISTS repair_request_changes (
+    id         bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    request_id bigint NOT NULL REFERENCES repair_requests ON DELETE CASCADE,
+    stage      text NOT NULL,
+    changed_by text NOT NULL,
+    note       text,
+    changed_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS repair_request_changes_by_request ON repair_request_changes (request_id);

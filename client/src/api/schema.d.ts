@@ -55,6 +55,120 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/clinics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Clinics
+         * @description Lists the places that receive repair requests through this site.
+         */
+        get: operations["list_clinics_api_v1_clinics_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/repair-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Submit Repair Request
+         * @description Sends a request to a clinic. Sending the same `submission_id` again returns the first request.
+         */
+        post: operations["submit_repair_request_api_v1_repair_requests_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/repair-requests/{tracking_code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Repair Request */
+        get: operations["get_repair_request_api_v1_repair_requests__tracking_code__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/repair-requests/{tracking_code}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel Repair Request
+         * @description Cancels a request for the resident. Answers 422 once the clinic has the item.
+         */
+        post: operations["cancel_repair_request_api_v1_repair_requests__tracking_code__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clinic/repair-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Repair Requests */
+        get: operations["list_repair_requests_api_v1_clinic_repair_requests_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clinic/repair-requests/{tracking_code}/stage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change Repair Request Stage
+         * @description Moves a request to one of its `next_stages`. Answers 422 for any other stage.
+         */
+        post: operations["change_repair_request_stage_api_v1_clinic_repair_requests__tracking_code__stage_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -84,6 +198,56 @@ export interface components {
              * @default true
              */
             is_persistent: boolean;
+        };
+        /** Clinic */
+        Clinic: {
+            /** Location Id */
+            location_id: string;
+            /** Name */
+            name: string;
+        };
+        /**
+         * ClinicRepairRequest
+         * @description What the clinic sees. The contact fields are empty once the request is finished.
+         */
+        ClinicRepairRequest: {
+            /** Tracking Code */
+            tracking_code: string;
+            /** Clinic Id */
+            clinic_id: string;
+            /** Clinic Name */
+            clinic_name: string;
+            /** Item */
+            item: string;
+            stage: components["schemas"]["Stage"];
+            /** Appointment At */
+            appointment_at: string | null;
+            /** History */
+            history: components["schemas"]["StageChange"][];
+            /** Zipcode */
+            zipcode: string;
+            /** Problem */
+            problem: string;
+            /** Already Tried */
+            already_tried: string | null;
+            /** Brand */
+            brand: string | null;
+            /** Model */
+            model: string | null;
+            /** Year Bought */
+            year_bought: number | null;
+            /** Photos Allowed */
+            photos_allowed: boolean;
+            /** Name */
+            name: string | null;
+            /** Email */
+            email: string | null;
+            /** Phone */
+            phone: string | null;
+            /** Can Cancel */
+            readonly can_cancel: boolean;
+            /** Next Stages */
+            readonly next_stages: components["schemas"]["Stage"][];
         };
         /** Contact */
         Contact: {
@@ -120,6 +284,74 @@ export interface components {
          * @enum {string}
          */
         ItemCategory: "shoes" | "electronics" | "clothing" | "books" | "furniture" | "tools";
+        /** RepairRequestInput */
+        RepairRequestInput: {
+            /**
+             * Submission Id
+             * Format: uuid
+             * @description A random number for this submission. Send the same one when you try again.
+             */
+            submission_id?: string;
+            /**
+             * Clinic Id
+             * @description The location id of a place listed by GET /clinics.
+             */
+            clinic_id: string;
+            /**
+             * Zipcode
+             * @description Where the visitor lives. Credits the repair to that area.
+             */
+            zipcode: string;
+            /** Item */
+            item: string;
+            /** Problem */
+            problem: string;
+            /** Already Tried */
+            already_tried?: string | null;
+            /** Brand */
+            brand?: string | null;
+            /** Model */
+            model?: string | null;
+            /** Year Bought */
+            year_bought?: number | null;
+            /**
+             * Photos Allowed
+             * @default false
+             */
+            photos_allowed: boolean;
+            /**
+             * Waiver Accepted
+             * @constant
+             */
+            waiver_accepted: true;
+            /** Name */
+            name: string;
+            /** Email */
+            email: string;
+            /** Phone */
+            phone?: string | null;
+        };
+        /**
+         * RepairRequestStatus
+         * @description What anyone with the tracking code can see. It never holds a name, email, or phone number.
+         */
+        RepairRequestStatus: {
+            /** Tracking Code */
+            tracking_code: string;
+            /** Clinic Id */
+            clinic_id: string;
+            /** Clinic Name */
+            clinic_name: string;
+            /** Item */
+            item: string;
+            stage: components["schemas"]["Stage"];
+            /** Appointment At */
+            appointment_at: string | null;
+            /** History */
+            history: components["schemas"]["StageChange"][];
+            /** Can Cancel */
+            readonly can_cancel: boolean;
+        };
         /** SearchResponse */
         SearchResponse: {
             /**
@@ -153,6 +385,41 @@ export interface components {
         Service: {
             activity: components["schemas"]["Activity"];
             item_category: components["schemas"]["ItemCategory"];
+        };
+        /**
+         * Stage
+         * @enum {string}
+         */
+        Stage: "submitted" | "triaged" | "scheduled" | "in_repair" | "resolved_fixed" | "resolved_unfixable" | "abandoned";
+        /** StageChange */
+        StageChange: {
+            stage: components["schemas"]["Stage"];
+            /** Note */
+            note: string | null;
+            /**
+             * Changed At
+             * Format: date-time
+             */
+            changed_at: string;
+        };
+        /** StageChangeInput */
+        StageChangeInput: {
+            stage: components["schemas"]["Stage"];
+            /**
+             * Appointment At
+             * @description Required to schedule a request.
+             */
+            appointment_at?: string | null;
+            /**
+             * Note
+             * @description Shown to the visitor. Required to close a request unfinished.
+             */
+            note?: string | null;
+            /**
+             * Weight Lb
+             * @description Saved when the item is fixed.
+             */
+            weight_lb?: number | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -256,6 +523,258 @@ export interface operations {
             };
             /** @description Feedback submission is not implemented yet. */
             501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_clinics_api_v1_clinics_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Clinic"][];
+                };
+            };
+            /** @description No database is set up. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    submit_repair_request_api_v1_repair_requests_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RepairRequestInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepairRequestStatus"];
+                };
+            };
+            /** @description The place does not receive requests here. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description No database is set up. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_repair_request_api_v1_repair_requests__tracking_code__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tracking_code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepairRequestStatus"];
+                };
+            };
+            /** @description No request has this tracking code. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description No database is set up. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    cancel_repair_request_api_v1_repair_requests__tracking_code__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tracking_code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepairRequestStatus"];
+                };
+            };
+            /** @description No request has this tracking code. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description No database is set up. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_repair_requests_api_v1_clinic_repair_requests_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClinicRepairRequest"][];
+                };
+            };
+            /** @description The clinic key is missing or wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No database is set up. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    change_repair_request_stage_api_v1_clinic_repair_requests__tracking_code__stage_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tracking_code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StageChangeInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The clinic key is missing or wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No request has this tracking code. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description No database is set up. */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -4,8 +4,10 @@ from collections.abc import Iterator
 from contextlib import AbstractContextManager, contextmanager
 from pathlib import Path
 
+from persistence.clinics import ClinicRepository
 from persistence.connection import Connection, connect
 from persistence.places import PlaceRepository
+from persistence.repair_requests import RepairRequestRepository
 
 SCHEMA = Path(__file__).with_name("schema.sql")
 
@@ -19,6 +21,8 @@ class Database:
     def __init__(self, connection: Connection) -> None:
         self._connection = connection
         self.places = PlaceRepository(connection)
+        self.clinics = ClinicRepository(connection)
+        self.repair_requests = RepairRequestRepository(connection)
 
     def transaction(self) -> AbstractContextManager:
         return self._connection.transaction()

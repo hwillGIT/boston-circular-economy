@@ -1,3 +1,5 @@
+from api.internal.router import router as clinic_router
+from api.public.repair_requests import router as repair_router
 from api.public.router import router as public_router
 from fastapi import FastAPI
 
@@ -11,3 +13,5 @@ app.include_router(
     prefix="/api/v1",
     tags=["public"],
 )
+app.include_router(repair_router, prefix="/api/v1", tags=["repair requests"])
+app.include_router(clinic_router, prefix="/api/v1/clinic", tags=["clinic"])
