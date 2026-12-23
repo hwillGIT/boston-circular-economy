@@ -87,6 +87,37 @@ Please also communicate conversations you had with other organizations relevant 
 
 Document software decisions in implementation details, code-discussion summaries, GitHub PRs, or tickets. Document product resources and research in the [Google Drive](https://drive.google.com/drive/folders/0AOq9AjRQulY0Uk9PVA).
 
+#### How do I comment code?
+
+Every TypeScript and Python file explains itself, so that a new volunteer understands it without asking anyone. Write for someone who has never seen the project.
+
+1. **Start the file with an overview.** Say what the file is for. A comparison with something from everyday life helps when the idea is hard to picture. Explain the comparison too.
+2. **Put a comment above every part:** each type, option, constant, class, field, function, and effect. Say what it does, and why it is there when the code cannot show that.
+3. **Use everyday words.** "Closes the panel with Escape" beats "handles the keydown event". Keep the technical word only when a reader has to search for it.
+4. **Explain, do not repeat.** `/** The name. */` above `name` is fine when there is nothing more to say. Add an example, a limit, or a reason wherever there is one.
+5. **Leave out tags** such as `@param` and `@returns`. The types already say that part.
+6. **Change the comment together with the code.** A wrong comment is worse than none.
+
+```python
+"""Saves repair requests in the database, and finds them again.
+
+Names and phone numbers have a table of their own. That way they can be deleted, while the
+request itself stays for our counts.
+"""
+
+# A request that never gets finished keeps its name and phone number for this many days. After
+# that we delete them, since nobody needs them anymore.
+CONTACT_DAYS = 180
+
+
+def _tidy(tracking_code: str) -> str:
+    """Accepts a code the way people type it: in small letters, with spaces, or with a dash."""
+```
+
+In Python these are docstrings: one at the top of the file, and one in each class and function. A comment above a constant starts with `#`.
+
+`uv run pytest` fails when a Python part has no explanation (see [`tests/test_comments.py`](tests/test_comments.py)). It can see that an explanation is missing. Only a reviewer can see that it is unclear, so read the comments of a pull request as closely as its code.
+
 ## Prototyping
 
 ### Client-Side Prototyping

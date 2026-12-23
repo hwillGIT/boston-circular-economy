@@ -51,6 +51,10 @@ A business folder uses the same file names as the others:
     belong in the address, so a refresh or a shared link shows the same page. Contact details do not.
 11. **A refusal is an exception with a plain name.** `api/refusals.py` turns it into the answer the
     visitor reads. Its message must make sense to someone who has never seen the code.
+12. **Every file, class, function, and constant explains itself in everyday words.** (checked by
+    `tests/test_comments.py` in the root) [CONTRIBUTING.md](../CONTRIBUTING.md#how-do-i-comment-code) says
+    how. Docstrings of routes and of the models they use also appear in the API documentation at `/docs`,
+    so write those for people outside the team.
 
 ## Names
 
