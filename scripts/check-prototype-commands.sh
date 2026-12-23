@@ -27,7 +27,7 @@ stub() {
   chmod +x "$work/stubs/$name"
 }
 reset_stubs() {
-  stub docker 'case "$*" in "compose "*"$FAILS"*) exit 1 ;; "compose exec "*) echo 204 ;; esac'
+  stub docker 'case "$*" in "compose "*"$FAILS"*) exit 1 ;; "compose exec "*dev.db.warning*) echo "Warning: the seed holds 4 accounts" ;; "compose exec "*) echo 204 ;; esac'
   stub curl 'exit 0'
   stub git 'exit 128'
   stub sleep 'exit 0'

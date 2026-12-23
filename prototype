@@ -65,7 +65,9 @@ abort_reset() {
 }
 
 # Runs in the container. Prints the count of listings, and fails on zero.
-COUNT_LISTINGS="const db = require('better-sqlite3')(process.env.SQLITE_PATH, { readonly: true });
+# The folder is named here: Git Bash rewrites a path given as its own argument.
+COUNT_LISTINGS="const load = require('module').createRequire('/app/server/');
+const db = load('better-sqlite3')(process.env.SQLITE_PATH, { readonly: true });
 const { n } = db.prepare('select count(*) as n from locations').get();
 console.log(n);
 process.exit(n > 0 ? 0 : 1);"
@@ -92,6 +94,8 @@ case "${1:-}" in
       echo ""
       echo "Your prototype is running:  $URL"
       echo "Stop it with:               ./prototype stop"
+      # Present when the seed holds accounts. The build log can hide it.
+      docker compose exec -T prototype sh -c 'cat /app/seed/dev.db.warning 2>/dev/null' || true
     else
       echo "The prototype started but did not answer on port $PORT."
       echo "See what it says with: ./prototype logs"
@@ -143,7 +147,7 @@ case "${1:-}" in
     check_url "search page" "$URL/search?zipcode=02131&radius=5&category=electronics&service-type=repair"
     check_url "API" "$URL/api/v1/ping"
     # A page answers on any address, so the listings are counted in the data.
-    if listings="$(docker compose exec -T -w /app/server prototype node -e "$COUNT_LISTINGS" 2>/dev/null)"; then
+    if listings="$(docker compose exec -T prototype node -e "$COUNT_LISTINGS" 2>/dev/null)"; then
       echo "ok    listing data${listings:+ ($listings listings)}"
     else
       echo "FAIL  listing data  (see ./prototype logs)"
