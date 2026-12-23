@@ -1,3 +1,10 @@
+/**
+ * @fileoverview mapStyle.test.ts
+ *
+ * Checks the thank-you line on the map. The license of the map data asks for it, so it has to
+ * be there and read well.
+ */
+
 import { describe, expect, it } from 'vitest';
 import type { StyleSpecification } from 'maplibre-gl';
 import {
@@ -6,13 +13,9 @@ import {
   correctMapAttribution,
 } from './mapStyle';
 
-// Attribution wording (S12.2). The live TileJSON's attribution has
-// no em dash — "OpenFreeMap © OpenMapTiles Data from OpenStreetMap"
-// — and MapLibre renders the TileJSON wording verbatim, so the map
-// must correct it in the style before commit. The transform is a
-// pure function of the style document, so it is tested here without
-// a map.
+/** What the line says, and that nothing else about the map changes. */
 describe('map attribution wording (S12.2)', () => {
+  /** Makes a map design with one source, like the real one. */
   const styleWithSource = (attribution?: string): StyleSpecification =>
     ({
       version: 8,
@@ -62,7 +65,7 @@ describe('map attribution wording (S12.2)', () => {
     expect(sources.ne2_shaded).toEqual(input.sources.ne2_shaded);
     expect(sources.openmaptiles.type).toBe('vector');
     expect(sources.openmaptiles.url).toBe('https://tiles.openfreemap.org/planet');
-    // The input style is not mutated: the transform returns a new object.
+    // The design we passed in has to stay as it was. We get a changed copy.
     expect(
       (input.sources as Record<string, { attribution?: string }>).openmaptiles.attribution,
     ).toBeUndefined();

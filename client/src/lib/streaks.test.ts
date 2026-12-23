@@ -1,6 +1,13 @@
+/**
+ * @fileoverview streaks.test.ts
+ *
+ * Checks how weeks are counted, above all around New Year, when simple sums go wrong.
+ */
+
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getCurrentWeek, recordActivity } from './streaks';
 
+/** A pretend browser store. */
 const stored = new Map<string, string>();
 
 beforeEach(() => {
@@ -16,6 +23,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+/** The name of a week on tricky dates. */
 describe('getCurrentWeek', () => {
   it.each([
     ['2026-12-31T12:00:00Z', '2026-W53'],
@@ -29,6 +37,7 @@ describe('getCurrentWeek', () => {
   });
 });
 
+/** Whether a streak survives the turn of the year. */
 describe('recordActivity', () => {
   it('keeps the streak from the last week of 2026 into 2027', () => {
     stored.set(

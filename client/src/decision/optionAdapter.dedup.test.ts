@@ -1,9 +1,17 @@
+/**
+ * @fileoverview optionAdapter.dedup.test.ts
+ *
+ * Checks that a place listed twice shows up once. Our data comes from several sources, so this
+ * happens a lot.
+ */
+
 import { describe, expect, it } from 'vitest';
 import type { Location } from '../lib/types';
 import type { JourneyState } from './journeyState';
 import { adaptRepairOptions } from './optionAdapter';
 
 
+/** A visitor who wants a television repaired. */
 const repairJourney: JourneyState = {
   goal: 'repair',
   items: [{ id: 'tv', type: 'Television', brand: '', model: '' }],
@@ -14,6 +22,7 @@ const repairJourney: JourneyState = {
 };
 
 
+/** Makes a repair shop to test with. Say what should be different, and the rest stays as it is. */
 function repairLocation(overrides: Partial<Location> = {}): Location {
   return {
     id: '1',
@@ -29,6 +38,7 @@ function repairLocation(overrides: Partial<Location> = {}): Location {
 }
 
 
+/** When two listings count as the same place. */
 describe('provider result identity', () => {
   it('renders one card for a repeated provider-location-action and keeps another address', () => {
     const repeatedProvider = repairLocation({

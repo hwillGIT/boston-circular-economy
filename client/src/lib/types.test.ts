@@ -1,7 +1,15 @@
+/**
+ * @fileoverview types.test.ts
+ *
+ * Checks what we say about cost, and about how old our information is. Both decide whether
+ * people trust the site.
+ */
+
 import { describe, expect, it } from 'vitest';
 import type { Service } from './types';
 import { costKindForServices, formatLastVerified, serviceText, tierForActivity } from './types';
 
+/** Makes a service to test with. Say what should be different, and the rest stays as it is. */
 function service(overrides: Partial<Service> = {}): Service {
   return {
     id: 1,
@@ -12,6 +20,7 @@ function service(overrides: Partial<Service> = {}): Service {
   };
 }
 
+/** When a place is free, paid, a mix, or unknown. */
 describe('cost tier derivation (S4.7)', () => {
   it('derives paid and free from the activity names', () => {
     expect(tierForActivity('repair_paid')).toBe('paid');
@@ -54,7 +63,8 @@ describe('cost tier derivation (S4.7)', () => {
   });
 
   it('never calls a paid repair free: the S4.6 case reads paid, then both costs', () => {
-    // The Computer Loft: paid repair and resale, free donation pick-up.
+    // A real shop, The Computer Loft: it charges for repairs and sells things, and gives some
+    // away for free.
     const announcement = serviceText(
       ['repair_paid', 'resale_buy', 'donation_pick'],
       'mixed',
@@ -73,9 +83,10 @@ describe('cost tier derivation (S4.7)', () => {
   });
 });
 
+/** How the last check is shown, including when nobody knows the date. */
 describe('verification date display (S8.2)', () => {
   it('shows a dated listing as a plain calendar date, old dates included', () => {
-    // Savers, the oldest date in the data: shown as it is, not hidden.
+    // The oldest date in our data. Old information is shown as old, and not hidden.
     expect(formatLastVerified('2020-10-14')).toBe('Last checked: October 14, 2020');
     expect(formatLastVerified('2025-12-15')).toBe('Last checked: December 15, 2025');
   });

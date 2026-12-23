@@ -1,3 +1,10 @@
+/**
+ * @fileoverview sheetHeights.test.ts
+ *
+ * Checks the sums behind the panel with results on a phone, and the line that repeats what the
+ * visitor searched for.
+ */
+
 import { describe, expect, it } from 'vitest';
 import {
   nearestSheetHeight,
@@ -9,7 +16,9 @@ import {
 import { resultSummaryLine } from '../decision/resultSummary';
 import type { JourneyState } from '../decision/journeyState';
 
+/** The three heights, and where the panel settles after a drag. */
 describe('sheet heights (S4.9)', () => {
+  /** A map 700 pixels tall, about what a phone leaves for it. */
   const mapArea = 700;
 
   it('peek is a fixed 144px; half is 50% and full is 88% of the map area', () => {
@@ -47,7 +56,9 @@ describe('sheet heights (S4.9)', () => {
   });
 });
 
+/** The line that repeats the search, such as "Shoes. Repair. Free first." */
 describe('results summary line (S4.9)', () => {
+  /** A visitor who answered every question. */
   const journey: JourneyState = {
     goal: 'repair',
     items: [{ id: 'jacket', type: 'Clothing or textiles', brand: '', model: '' }],

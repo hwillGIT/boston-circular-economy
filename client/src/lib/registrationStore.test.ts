@@ -1,14 +1,24 @@
+/**
+ * @fileoverview registrationStore.test.ts
+ *
+ * Checks that a sign-up can be found again after a reload, and that a damaged or refused store
+ * never breaks the page.
+ */
+
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+/** The code we test. It is loaded fresh for every test, below. */
 let readRegistration: typeof import('./registrationStore').readRegistration;
+/** The other half of the code we test. */
 let saveRegistration: typeof import('./registrationStore').saveRegistration;
 
-// A fresh module stands for a fresh page load, which keeps the stored entries.
+/** Acts like opening the page again: memory is empty, and the browser's store is still there. */
 async function loadPage() {
   vi.resetModules();
   ({ readRegistration, saveRegistration } = await import('./registrationStore'));
 }
 
+/** A sign-up to test with. The visitor is made up. */
 const record = {
   id: 2,
   locationId: '1',
@@ -20,6 +30,7 @@ const record = {
     item: { type: 'Computer or phone', brand: 'Sony', model: 'X1' },
   },
 };
+/** A pretend browser store. */
 const stored = new Map<string, string>();
 
 beforeEach(async () => {
@@ -34,6 +45,7 @@ beforeEach(async () => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
+/** Saving a sign-up and finding it again. */
 describe('registrationStore', () => {
   it('reads back the record that this tab saved', () => {
     saveRegistration(record);

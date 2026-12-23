@@ -1,3 +1,10 @@
+/**
+ * @fileoverview webglSupport.test.ts
+ *
+ * Checks how we notice that a browser cannot draw maps. The tests run without a browser, so
+ * they use a pretend drawing surface.
+ */
+
 import { describe, expect, it } from 'vitest';
 import {
   isWebGLAvailable,
@@ -6,17 +13,14 @@ import {
   type WebGLCanvasLike,
 } from './webglSupport';
 
-// The client tests run in a node environment (no jsdom installed),
-// so the probe is tested through its canvas seam: a fake canvas
-// whose getContext answers per kind. The live probe — a real canvas
-// in a real browser — is covered by the S11.3 browser gates, which
-// force no-WebGL by stubbing getContext to null.
+/** Makes a pretend drawing surface that offers only the tools we name. */
 function fakeCanvas(contexts: Record<string, unknown>): WebGLCanvasLike {
   return {
     getContext: (kind: string) => (kind in contexts ? contexts[kind] : null),
   };
 }
 
+/** Which browsers pass. */
 describe('isWebGLAvailable', () => {
   it('is available when a WebGL2 context exists', () => {
     expect(isWebGLAvailable(() => fakeCanvas({ webgl2: {} }))).toBe(true);
@@ -43,6 +47,7 @@ describe('isWebGLAvailable', () => {
   });
 });
 
+/** Which problems get the special note about an old browser. */
 describe('isWebGLFailure', () => {
   it('classifies the probe throw as a WebGL failure', () => {
     expect(isWebGLFailure(new Error(WEBGL_UNAVAILABLE_MESSAGE))).toBe(true);

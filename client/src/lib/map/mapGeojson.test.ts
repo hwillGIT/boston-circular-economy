@@ -1,3 +1,10 @@
+/**
+ * @fileoverview mapGeojson.test.ts
+ *
+ * Checks how places are rewritten for the map. If north and east were swapped, nothing would
+ * crash, and Boston would end up near Antarctica. Only a test notices that.
+ */
+
 import { describe, expect, it } from 'vitest';
 import {
   hasUsableCoordinates,
@@ -6,9 +13,7 @@ import {
 } from './mapGeojson';
 import type { MarkerLocation } from './MapProviderInterface';
 
-// Known Boston provider (dev.db row 1): Goodwill, 42.3947393,
-// -71.1216433. GeoJSON order is [lon, lat] — a swap would put it in
-// the Atlantic off West Africa with no error.
+/** A real place in our data, on Massachusetts Avenue. */
 const GOODWILL: MarkerLocation = {
   id: '1',
   lat: 42.3947393,
@@ -19,6 +24,7 @@ const GOODWILL: MarkerLocation = {
   address: '1010 Massachusetts Ave, Boston, MA',
 };
 
+/** The order of the two numbers. */
 describe('toLngLat', () => {
   it('returns [lon, lat] for a known Boston provider', () => {
     expect(toLngLat(GOODWILL.lat, GOODWILL.lng)).toEqual([-71.1216433, 42.3947393]);
@@ -30,6 +36,7 @@ describe('toLngLat', () => {
   });
 });
 
+/** Which spots can be drawn. */
 describe('hasUsableCoordinates', () => {
   it('accepts a real Boston position', () => {
     expect(hasUsableCoordinates(42.3601, -71.0589)).toBe(true);
@@ -45,6 +52,7 @@ describe('hasUsableCoordinates', () => {
   });
 });
 
+/** A whole list, in the same order and without the places we cannot locate. */
 describe('locationsToFeatureCollection', () => {
   it('converts through toLngLat and keeps list order', () => {
     const second: MarkerLocation = {

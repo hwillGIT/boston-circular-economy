@@ -1,3 +1,11 @@
+/**
+ * @fileoverview decisionRules.test.ts
+ *
+ * Checks the rules behind the results page, with the promises that matter most to visitors:
+ * never call something free when it is not, never hide a place because it is far away, and say
+ * so when we do not know.
+ */
+
 import { describe, expect, it } from 'vitest';
 import type { Location } from '../lib/types';
 import {
@@ -13,6 +21,7 @@ import {
 import { adaptRepairOptions, adaptSearchOptions, acceptanceNoteForCategories, chosenCategories, countOptionsByActivity, recycleCoverageRows, reuseActivitySentence } from './optionAdapter';
 import { resultQueriesForGoal, REUSE_ACTIVITY_NAMES } from './resultRequestPlan';
 
+/** A visitor who answered every question. Each test changes only the answer it is about. */
 const completeJourney: JourneyState = {
   goal: 'repair',
   items: [{ id: 'tv', type: 'Television', brand: '', model: '' }],
@@ -22,6 +31,7 @@ const completeJourney: JourneyState = {
   willingDistance: 5,
 };
 
+/** Makes a repair shop to test with. Say what should be different, and the rest stays as it is. */
 function location(overrides: Partial<Location> = {}): Location {
   return {
     id: '1',
@@ -36,6 +46,7 @@ function location(overrides: Partial<Location> = {}): Location {
   };
 }
 
+/** Which question comes next, and what each answer leads to. */
 describe('journey validation', () => {
   it('returns the earliest incomplete step', () => {
     expect(firstIncompleteRoute({ items: [], locationInput: '' })).toBe('/decision/goal');
@@ -100,9 +111,8 @@ describe('journey validation', () => {
     };
 
     expect(plans.repair.map((query) => query.activity)).toEqual(['repair_free', 'repair_paid']);
-    // S5.1: reuse asks for the full eight-activity set, not donation
-    // only — activities with no providers return nothing, and the
-    // results page says so plainly.
+    // Someone who wants to reuse an item asks for all eight ways, even the ones that nobody
+    // nearby offers yet.
     expect(plans.reuse.map((query) => query.activity)).toEqual(REUSE_ACTIVITY_NAMES);
     expect(REUSE_ACTIVITY_NAMES).toEqual([
       'donation_drop',
@@ -123,11 +133,8 @@ describe('journey validation', () => {
       'lending',
     ]);
     expect(plans.recycle).toEqual([{ activity: 'recycle', limit: 100 }]);
-    // S3.1: each single query is bounded by the API maximum (100); the
-    // page caps the final list at 100 after ordering (results.tsx), so
-    // the per-goal fetch budget is no longer the bound — repair asks
-    // for 100 per activity because distance ordering makes a smaller
-    // per-activity slice starve a category.
+    // The server gives at most 100 places at a time. We ask for all of them, because the
+    // nearest one could be the last on the list.
     expect(
       Object.values(plans).every((queries) =>
         queries.every((query) => query.limit >= 1 && query.limit <= 100),
@@ -137,6 +144,7 @@ describe('journey validation', () => {
   });
 });
 
+/** How places turn into cards, and in which order the cards appear. */
 describe('repair option adapter', () => {
   it('keeps paid repair explicit and never promotes unrelated services', () => {
     const options = adaptRepairOptions(
@@ -155,9 +163,7 @@ describe('repair option adapter', () => {
 
     expect(options).toHaveLength(1);
     expect(options[0]?.costGroup).toBe('paid');
-    // S5.4: the card states acceptance for the chosen category, from
-    // the provider's services — the old "contact to confirm" line is
-    // replaced by the per-category note.
+    // The card names the item, instead of a vague "contact them to confirm".
     expect(options[0]?.acceptedItems).toBe('Takes electronics');
     expect(options[0]?.distance).toContain('not available');
   });
@@ -200,9 +206,8 @@ describe('repair option adapter', () => {
     });
     const options = adaptRepairOptions([far, mid, near], completeJourney);
 
-    // Willing distance is 5 miles: the 2.1- and 4.6-mile providers come
-    // first (nearest first), and the 12.4-mile provider still appears,
-    // after them — ordering, not hiding.
+    // The visitor would go 5 miles. The shop at 12.4 miles still shows, after the two that are
+    // closer.
     expect(options.map((option) => option.name)).toEqual([
       'Near Repair',
       'Mid Repair',
@@ -258,9 +263,7 @@ describe('repair option adapter', () => {
       'Thrift Shop',
     ]);
     expect(options.every((option) => option.optionType === 'Reuse provider')).toBe(true);
-    // S4.7: a donation costs the user nothing, so the reuse group is
-    // free — the old 'unknown' came from a cost rule that only knew
-    // the repair activity names.
+    // Giving something away costs nothing, so the card says "free".
     expect(options.find((option) => option.name === 'Donation Center')?.costGroup).toBe('free');
   });
 
@@ -400,6 +403,7 @@ describe('repair option adapter', () => {
 
   it('requests every activity that the circular adapter accepts', () => {
     const activities = ['repair_free', 'repair_paid', ...REUSE_ACTIVITY_NAMES, 'recycle'];
+    /** Every service that the circular cards know how to show. */
     const accepted = activities.filter((activity, index) => {
       const offer = location({
         id: String(index + 70),
@@ -470,7 +474,9 @@ describe('repair option adapter', () => {
   });
 });
 
+/** The list that says how many places recycle each item. */
 describe('recycle coverage (S5.2)', () => {
+  /** Makes an item of one kind. */
   const item = (type: string) => ({ id: type, type, brand: '', model: '' });
 
   it('lists one zero row per chosen category when the data has no recycling providers', () => {
@@ -518,7 +524,9 @@ describe('recycle coverage (S5.2)', () => {
   });
 });
 
+/** What a card says about taking the visitor's item. */
 describe('acceptance notes (S5.4)', () => {
+  /** Makes an item of one kind. */
   const item = (type: string) => ({ id: type, type, brand: '', model: '' });
 
   it('confirms a category the provider lists, in plain words', () => {

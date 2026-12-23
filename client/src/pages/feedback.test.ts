@@ -1,6 +1,13 @@
+/**
+ * @fileoverview feedback.test.ts
+ *
+ * Checks how the feedback page reads its address, and what it takes for an email address.
+ */
+
 import { describe, expect, it } from 'vitest';
 import { looksLikeEmail, parseFeedbackSearchParams } from './feedback';
 
+/** What is picked out of the address. */
 describe('parseFeedbackSearchParams', () => {
   it('keeps kind, listing id, and page', () => {
     expect(parseFeedbackSearchParams({ kind: 'provider', location: 24, page: '/explore' })).toEqual({
@@ -32,6 +39,7 @@ describe('parseFeedbackSearchParams', () => {
   });
 });
 
+/** What counts as an email address. */
 describe('looksLikeEmail', () => {
   it('accepts a plain address and rejects a bare name', () => {
     expect(looksLikeEmail('denise@example.org')).toBe(true);

@@ -1,8 +1,17 @@
+/**
+ * @fileoverview locations.test.ts
+ *
+ * Checks how we find places: which ones match, which are closest, and what happens when the
+ * server has nothing to give.
+ */
+
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { geocodeZip, getAllLocations, getLocation, getLocations, getNearbyLocations } from './locations';
 
+/** A service and the kind of items it is for. */
 type ServicePair = [activity: string, item_category: string];
 
+/** Makes a place the way the server sends it. */
 function place(id: string, lat: number, postcode: string | null, services: ServicePair[]) {
   return {
     id,
@@ -17,16 +26,26 @@ function place(id: string, lat: number, postcode: string | null, services: Servi
   };
 }
 
-// 0.01 degrees of latitude is about 0.69 miles.
+/**
+ * Repairs clothes, in the south. The three shops lie on one line from south to north. A step of
+ * 0.01 is about 0.7 miles.
+ */
 const TAILOR = place('tailor', 42.3, '02130', [['repair_paid', 'clothing']]);
+/**
+ * Takes clothes and sells shoes, a little further north. Nobody wrote down its ZIP code, which
+ * happens a lot in real data.
+ */
 const THRIFT = place('thrift', 42.31, null, [['donation_drop', 'clothing'], ['resale_buy', 'shoes']]);
+/** Repairs shoes and sells clothes, far to the north. It must not turn up for "clothing repair". */
 const COBBLER = place('cobbler', 42.4, '02144', [['repair_paid', 'shoes'], ['resale_buy', 'clothing']]);
 
+/** Pretends to be the server, with these places. */
 function serve(results: unknown[], status = 200) {
   const body = status === 200 ? { results } : { detail: 'Location data is not available yet.' };
   vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => Response.json(body, { status })));
 }
 
+/** Searches, and gives the name tags of what was found. */
 const ids = async (filters: Parameters<typeof getLocations>[0]) =>
   (await getLocations(filters)).data.map((location) => location.id);
 
@@ -39,6 +58,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+/** Getting places from the server and into the shape the screens use. */
 describe('reading the directory', () => {
   it('asks the one route the server has', async () => {
     await getAllLocations();
@@ -69,6 +89,7 @@ describe('reading the directory', () => {
   });
 });
 
+/** Finding the right places. */
 describe('filters', () => {
   it('needs one service to match the activity and the category together', async () => {
     expect(await ids({ 'service-type': 'repair', category: 'clothing' })).toEqual(['tailor']);
@@ -86,7 +107,7 @@ describe('filters', () => {
   });
 
   it('says when no provider is listed under a ZIP code', async () => {
-    // The search page matches these words.
+    // The search page looks for these exact words.
     await expect(getLocations({ zipcode: '99999' })).rejects.toThrow('not covered by the listings');
   });
 
@@ -97,6 +118,7 @@ describe('filters', () => {
   });
 });
 
+/** Measuring from a spot on the map instead of a ZIP code. */
 describe('places near a point', () => {
   it('uses a radius in meters', async () => {
     const { data, meta } = await getNearbyLocations(42.3, -71.1, 2000);

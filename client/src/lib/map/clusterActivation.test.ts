@@ -1,3 +1,10 @@
+/**
+ * @fileoverview clusterActivation.test.ts
+ *
+ * Checks what happens when someone presses a group of places on the map. It should always do
+ * something useful, even when the group cannot be spread out.
+ */
+
 import { describe, expect, it } from 'vitest';
 import {
   clusterAriaLabel,
@@ -6,6 +13,7 @@ import {
   resolveClusterActivation,
 } from './clusterActivation';
 
+/** Moving closer, or going to the list. */
 describe('resolveClusterActivation', () => {
   it('zooms to the expansion zoom when the cluster can expand', () => {
     expect(
@@ -32,6 +40,7 @@ describe('resolveClusterActivation', () => {
   });
 });
 
+/** Which place in the group comes first. */
 describe('firstMemberInListOrder', () => {
   it('returns the member earliest in the list, not in leaf order', () => {
     expect(firstMemberInListOrder(['9', '4', '7'], ['1', '4', '7', '9'])).toBe('4');
@@ -42,6 +51,7 @@ describe('firstMemberInListOrder', () => {
   });
 });
 
+/** The number on the button. */
 describe('clusterCountText', () => {
   it('says "12 providers" for a cluster', () => {
     expect(clusterCountText(12)).toBe('12 providers');
@@ -52,6 +62,7 @@ describe('clusterCountText', () => {
   });
 });
 
+/** What a screen reader says for the button. */
 describe('clusterAriaLabel', () => {
   it('announces the count and the action as one sentence', () => {
     expect(clusterAriaLabel(12)).toBe('12 providers in this area — press Enter to zoom in');

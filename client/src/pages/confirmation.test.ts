@@ -1,6 +1,13 @@
+/**
+ * @fileoverview confirmation.test.ts
+ *
+ * Checks how the confirmation page reads its address.
+ */
+
 import { describe, expect, it } from 'vitest';
 import { checkConfirmationParams, parseConfirmationSearchParams } from './confirmation';
 
+/** What is picked out of the address. */
 describe('parseConfirmationSearchParams', () => {
   it('keeps numeric ids as numbers and string ids as strings', () => {
     expect(parseConfirmationSearchParams({ registration: 3, location: 24 })).toEqual({
@@ -21,6 +28,7 @@ describe('parseConfirmationSearchParams', () => {
   });
 });
 
+/** Which addresses work, and what we say about the others. */
 describe('checkConfirmationParams', () => {
   it('accepts the text provider id of the server', () => {
     expect(checkConfirmationParams({ registration: 3, location: 'dsid_ab12' })).toEqual({
@@ -51,7 +59,9 @@ describe('checkConfirmationParams', () => {
   });
 });
 
+/** Whether the way back to the search survives. */
 describe('parseConfirmationSearchParams with a search link', () => {
+  /** An address of the search page. */
   const link = { zipcode: '02124', radius: 5, category: 'electronics', 'service-type': 'repair' };
 
   it('keeps the four search params', () => {

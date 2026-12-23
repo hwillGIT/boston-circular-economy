@@ -1,7 +1,18 @@
+/**
+ * @fileoverview personas.test.ts
+ *
+ * Checks how visits are counted. The promise on our FAQ page is tested here: a visit never
+ * holds anything that could say who someone is.
+ */
+
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { JourneyState } from '../decision/journeyState';
 import { describePersona, personaFromJourney, personaFromSearch } from './persona';
 
+/**
+ * A visitor with a coat, a shirt, and a teapot. One brand holds a person's name, to prove that
+ * it never leaves the browser.
+ */
 const journey: JourneyState = {
   goal: 'repair',
   items: [
@@ -15,8 +26,11 @@ const journey: JourneyState = {
   locationInput: '02124',
 };
 
+/** A pretend browser store. */
 let stored: Map<string, string>;
+/** The code we test. It is loaded fresh for every test, like opening the page again. */
 let visit: typeof import('./visit');
+/** Everything that was sent to the server so far. */
 const sent = () =>
   vi.mocked(fetch).mock.calls.map(([, request]) => JSON.parse(request!.body as string));
 
@@ -39,6 +53,7 @@ beforeEach(async () => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
+/** What the answers add up to. */
 describe('a persona', () => {
   it('holds the answers, and nothing the visitor typed', () => {
     const persona = personaFromJourney(journey);
@@ -62,6 +77,7 @@ describe('a persona', () => {
   });
 });
 
+/** How changed minds are kept, in order. */
 describe('the trail of choices', () => {
   it('keeps every answer in order, including a change of mind', async () => {
     const { updateJourneyState } = await import('../decision/journeyState');
@@ -97,6 +113,7 @@ describe('the trail of choices', () => {
   });
 });
 
+/** What counts as one visit, and what counts as something new within it. */
 describe('a visit', () => {
   it('survives a page reload in the same tab', async () => {
     visit.startVisit();

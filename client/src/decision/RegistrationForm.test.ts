@@ -1,6 +1,14 @@
+/**
+ * @fileoverview RegistrationForm.test.ts
+ *
+ * Checks what the sign-up form accepts as a name and as a way to reach someone. If it is too
+ * strict, people cannot sign up. If it is too loose, nobody can call them back.
+ */
+
 import { describe, expect, it } from 'vitest';
 import { isPlausibleContact, validateRegistrationInput } from './RegistrationForm';
 
+/** What counts as a phone number or an email address. */
 describe('isPlausibleContact', () => {
   it('accepts a plain phone number', () => {
     expect(isPlausibleContact('617-555-0100')).toBe(true);
@@ -27,6 +35,7 @@ describe('isPlausibleContact', () => {
   });
 });
 
+/** What the form says about each field. */
 describe('validateRegistrationInput', () => {
   it('passes for a name and a phone number', () => {
     expect(validateRegistrationInput('Denise', '617-555-0100')).toEqual({});

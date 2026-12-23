@@ -1,10 +1,14 @@
+/**
+ * @fileoverview client.test.ts
+ *
+ * Checks what visitors read when a request to the server fails. They should get the server's
+ * own explanation, and a number they can mention in feedback.
+ */
+
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, fetchJSON, isServiceMissing, requestIdOf } from './client';
 
-// S8.3: a failed call throws an ApiError whose message is the server's
-// plain-words message and whose requestId is the id to quote in
-// feedback. The fetch layer is stubbed here; the live shape is checked
-// against the real server in the endpoint proof and the Playwright gates.
+/** Pretends the server said no, with an answer of our choice. No real server is needed. */
 function stubFailedFetch(status: number, body: unknown, requestId: string | null) {
   vi.stubGlobal(
     'fetch',
@@ -22,6 +26,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+/** What becomes of a failed answer. */
 describe('fetchJSON errors (S8.3)', () => {
   it('throws the server message with the request id from the body', async () => {
     vi.stubGlobal('localStorage', { getItem: () => null });
@@ -76,7 +81,9 @@ describe('fetchJSON errors (S8.3)', () => {
   });
 });
 
+/** How we tell "this part of the server is not running yet" from "that place does not exist". */
 describe('isServiceMissing', () => {
+  /** Makes a failure with a status and a message. */
   const error = (status: number, message: string) => new ApiError(status, 'UNKNOWN', message, null);
 
   it.each([404, 405, 501])('reads a %i without the error body as a missing service', (status) => {
@@ -90,7 +97,9 @@ describe('isServiceMissing', () => {
   });
 });
 
+/** The same question, starting from what a server really sends. */
 describe('isServiceMissing on a fetched failure', () => {
+  /** Sends a request that fails with this body, and asks whether the service is missing. */
   const failure = async (body: unknown) => {
     stubFailedFetch(404, body, null);
     vi.stubGlobal('localStorage', { getItem: () => null });

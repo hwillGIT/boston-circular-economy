@@ -1,12 +1,21 @@
+/**
+ * @fileoverview repairRequests.test.ts
+ *
+ * Checks how the site talks to the server about repair requests, mostly when things go wrong. A
+ * visitor should read why something was refused, and never a technical message.
+ */
+
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { changeStage, findClinic, getRepairRequest, refusalReason } from './repairRequests';
 
+/** Pretends to be the server, with one answer. */
 function answer(status: number, body?: unknown) {
   const response = () =>
     body === undefined ? new Response(null, { status }) : Response.json(body, { status });
   vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => response()));
 }
 
+/** Waits for something to fail, and hands over the failure. */
 const caught = (promise: Promise<unknown>) =>
   promise.then(
     () => undefined,
@@ -16,6 +25,7 @@ const caught = (promise: Promise<unknown>) =>
 beforeEach(() => vi.stubGlobal('localStorage', { getItem: () => null }));
 afterEach(() => vi.unstubAllGlobals());
 
+/** Finding out whether a place takes requests through this site. */
 describe('findClinic', () => {
   const roslindale = { location_id: 'a1', name: 'Roslindale Fix-It Clinic' };
 
@@ -31,6 +41,7 @@ describe('findClinic', () => {
   });
 });
 
+/** Moving a request along, with the clinic's key. */
 describe('changeStage', () => {
   it('sends the change and the clinic key together', async () => {
     answer(204);
@@ -46,6 +57,7 @@ describe('changeStage', () => {
   });
 });
 
+/** Picking the sentence a visitor can read out of a refusal. */
 describe('refusalReason', () => {
   it('reads the explanation from `message` as well as `detail`', async () => {
     answer(422, { code: 'INVALID_INPUT', message: 'Call the clinic.' });

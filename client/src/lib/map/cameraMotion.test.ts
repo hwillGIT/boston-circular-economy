@@ -1,11 +1,16 @@
+/**
+ * @fileoverview cameraMotion.test.ts
+ *
+ * Checks when the map glides and when it jumps. People who get dizzy from movement must never
+ * see it glide.
+ *
+ * The device setting is passed in here, so no browser is needed.
+ */
+
 import { describe, expect, it } from 'vitest';
 import { cameraDurationMs } from './cameraMotion';
 
-// The decision table is pure — the reduced-motion value is passed
-// in, so these tests need no DOM. The live read
-// (`prefersReducedMotion`, `window.matchMedia`) is covered by the
-// S11.3 browser gates, which run with reduced motion emulated and
-// check the cluster zoom and fly-to jump instead of animating.
+/** How long a move takes in each case. */
 describe('cameraDurationMs', () => {
   it('jumps when the user prefers reduced motion, even with the style loaded', () => {
     expect(cameraDurationMs(500, { styleLoaded: true, reducedMotion: true })).toBe(0);

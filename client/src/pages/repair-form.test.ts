@@ -1,3 +1,10 @@
+/**
+ * @fileoverview repair-form.test.ts
+ *
+ * Checks the repair form: how it reads its address, what it fills in for the visitor, and what
+ * ends up on the note for the volunteer.
+ */
+
 import { describe, expect, it } from 'vitest';
 import {
   buildRepairNote,
@@ -7,6 +14,7 @@ import {
   splitRegistrationName,
 } from './repair-form';
 
+/** What is picked out of the address. */
 describe('parseRepairFormSearchParams', () => {
   it('keeps numeric ids as numbers and string ids as strings', () => {
     expect(parseRepairFormSearchParams({ registration: 3, location: 24 })).toEqual({
@@ -27,6 +35,7 @@ describe('parseRepairFormSearchParams', () => {
   });
 });
 
+/** Which addresses work, and what we say about the others. */
 describe('checkRepairFormParams', () => {
   it('accepts both ids', () => {
     expect(checkRepairFormParams({ registration: 3, location: 'dsid_ab12' })).toEqual({
@@ -59,6 +68,7 @@ describe('checkRepairFormParams', () => {
   });
 });
 
+/** Turning a full name into a first and a last name. */
 describe('splitRegistrationName', () => {
   it('splits on the first space', () => {
     expect(splitRegistrationName('Denise Carter')).toEqual({
@@ -72,6 +82,7 @@ describe('splitRegistrationName', () => {
   });
 });
 
+/** Telling an email address from a phone number. */
 describe('splitRegistrationContact', () => {
   it('treats a contact with @ as an email', () => {
     expect(splitRegistrationContact('denise@example.org')).toEqual({
@@ -85,7 +96,9 @@ describe('splitRegistrationContact', () => {
   });
 });
 
+/** What the note says. */
 describe('buildRepairNote', () => {
+  /** A visitor with a broken jacket. She is made up. */
   const base = {
     provider: 'Oak Hill Cleaners & Tailors',
     item: 'Jacket',
@@ -131,7 +144,9 @@ describe('buildRepairNote', () => {
   });
 });
 
+/** Whether the way back to the search survives. */
 describe('parseRepairFormSearchParams with a search link', () => {
+  /** An address of the search page. */
   const link = { zipcode: '02124', radius: 5, category: 'electronics', 'service-type': 'repair' };
 
   it('keeps the four search params', () => {

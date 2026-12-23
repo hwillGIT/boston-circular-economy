@@ -1,3 +1,10 @@
+/**
+ * @fileoverview journeySearchParams.test.ts
+ *
+ * Checks that answers survive the trip into a web address and back. A link someone sends to a
+ * friend has to show the friend the same list.
+ */
+
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   hydrateJourneyFromSearch,
@@ -10,6 +17,7 @@ import {
 } from './journeySearchParams';
 import type { JourneyState } from './journeyState';
 
+/** A visitor who answered every question. */
 const completeJourney: JourneyState = {
   goal: 'repair',
   condition: 'broken',
@@ -22,6 +30,7 @@ const completeJourney: JourneyState = {
   willingDistance: 5,
 };
 
+/** What we pick out of an address before checking it. */
 describe('parseDecisionSearchParams', () => {
   it('keeps string values and accepts a numeric distance', () => {
     expect(
@@ -64,6 +73,7 @@ describe('parseDecisionSearchParams', () => {
   });
 });
 
+/** Which answers are taken over, and which nonsense is left behind. */
 describe('journeyFromSearchParams', () => {
   it('reads every valid field, including a numeric distance', () => {
     const patch = journeyFromSearchParams({
@@ -134,6 +144,7 @@ describe('journeyFromSearchParams', () => {
   });
 });
 
+/** How answers are written into an address. */
 describe('searchParamsFromJourney', () => {
   it('round-trips a complete journey', () => {
     const params = searchParamsFromJourney(completeJourney);
@@ -189,11 +200,16 @@ describe('searchParamsFromJourney', () => {
   });
 });
 
+/** What happens to the notepad when an address brings new answers. */
 describe('hydrateJourneyFromSearch', () => {
+  /** A pretend browser store. */
   const stored = new Map<string, string>();
+  /** Makes an item with a brand. */
   const item = (id: string, type: string, brand: string) => ({ id, type, brand, model: '' });
+  /** Puts items on the notepad, as if the visitor had typed them earlier. */
   const seed = (items: JourneyState['items']) =>
     stored.set('boston-repair-journey', JSON.stringify({ items, locationInput: '' }));
+  /** Reads the items that are on the notepad now. */
   const items = () => JSON.parse(stored.get('boston-repair-journey') ?? '{}').items;
 
   beforeEach(() => {
@@ -231,8 +247,11 @@ describe('hydrateJourneyFromSearch', () => {
   });
 });
 
+/** What happens when the browser refuses to store anything. */
 describe('saveSharedSearch', () => {
+  /** What the browser already had before it was full. */
   const stored = JSON.stringify(completeJourney);
+  /** Pretends the browser's store is full. */
   const rejectWrites = () =>
     vi.stubGlobal('window', {
       sessionStorage: {
@@ -258,6 +277,7 @@ describe('saveSharedSearch', () => {
   });
 });
 
+/** When a bare address gets the answers added to it. */
 describe('sharedResultsSearch', () => {
   it('gives the journey parameters to a bare address with a complete journey', () => {
     expect(sharedResultsSearch(parseDecisionSearchParams({}), completeJourney)).toEqual(

@@ -1,9 +1,21 @@
+/**
+ * @fileoverview resultSummary.test.ts
+ *
+ * Checks the sentence that says how many places were found. It must never sound as if the list
+ * is complete when it is not.
+ */
+
 import { describe, expect, it } from 'vitest';
 import { searchCountSentence } from './resultSummary';
 
+/**
+ * Writes the sentence for four numbers: on the screen, in the list, sent by the server, and
+ * known to the server.
+ */
 const count = (shown: number, listed: number, loaded: number, total: number) =>
   searchCountSentence({ shown, listed, loaded, total, pageSize: 10 });
 
+/** Every way that sentence can come out. */
 describe('searchCountSentence', () => {
   it('counts the listed providers, not the listing rows', () => {
     expect(count(96, 96, 100, 100)).toBe('Showing all 96 matching providers.');

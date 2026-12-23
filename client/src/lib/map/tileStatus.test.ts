@@ -1,11 +1,14 @@
+/**
+ * @fileoverview tileStatus.test.ts
+ *
+ * Checks when we say that the background of the map did not arrive. Too early, and we scare
+ * people with a slow connection. Too late, and they stare at a gray square.
+ */
+
 import { describe, expect, it } from 'vitest';
 import { decideTileStatus } from './tileStatus';
 
-// Tile-load outcome (S4.8). The decision is a pure function of the
-// counts MapLibre reports — `load` for the style, `data` with
-// sourceDataType `content` for each tile arrived, `error` for each
-// tile failed, `idle` for the tiles in view settled — so the same cases cover the MapLibre
-// provider (S11.1) as covered the previous provider before it.
+/** The verdict for each mix of pieces that arrived and pieces that failed. */
 describe('tile-load outcome (S4.8)', () => {
   it('is pending before the map settles', () => {
     expect(decideTileStatus({ loaded: 0, errored: 0, settled: false })).toBe('pending');
@@ -26,10 +29,8 @@ describe('tile-load outcome (S4.8)', () => {
     expect(decideTileStatus({ loaded: 0, errored: 0, settled: true })).toBe('pending');
   });
 
-  // The MapLibre event mapping (S11.1): the provider settles only
-  // once the style loaded AND the map went idle, so an error that
-  // arrives before the style loads is still pending, not failed —
-  // the map has not had its chance to show tiles yet.
+  // A failure during the first moments says nothing yet. The map has not had a fair chance to
+  // show itself.
   it('is pending on errors that arrive before the map settles', () => {
     expect(decideTileStatus({ loaded: 0, errored: 4, settled: false })).toBe('pending');
   });

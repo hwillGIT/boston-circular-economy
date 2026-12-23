@@ -1,6 +1,13 @@
+/**
+ * @fileoverview mapAriaLabel.test.ts
+ *
+ * Checks what a screen reader says about the map.
+ */
+
 import { describe, expect, it } from 'vitest';
 import { mapAriaLabel } from './mapAriaLabel';
 
+/** The sentence for many places, for one, and for none. */
 describe('mapAriaLabel', () => {
   it('announces the count and the list as the full-details surface', () => {
     expect(mapAriaLabel(147)).toBe(
