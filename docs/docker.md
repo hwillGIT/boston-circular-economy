@@ -170,6 +170,10 @@ The plain command runs these under the surface:
 - "The saved data cannot be read" or "cannot be written":
   run ./prototype reset-data. It backs up the data first.
 - "The seed data could not be copied": free disk space.
+- "A write-ahead log is in the data folder without its database":
+  run ./prototype reset-data.
+- "The database library cannot start" or "The image holds no seed data":
+  run ./prototype start again. It builds the image again. Keep your data.
 
 ## Staging
 
