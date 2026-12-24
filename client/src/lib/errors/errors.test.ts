@@ -30,7 +30,7 @@ describe('the phrase book', () => {
     [answer(422), 'VALIDATION_ERROR'],
     [answer(429), 'RATE_LIMITED'],
     [answer(500), 'INTERNAL_SERVER_ERROR'],
-    [answer(503), 'SERVICE_UNAVAILABLE'],
+    [answer(503), 'DATABASE_UNAVAILABLE'],
     [answer(504), 'INTERNAL_SERVER_ERROR'],
     // The same thing, in the words of Chrome, Firefox, and Safari.
     [new TypeError('Failed to fetch'), 'SERVER_UNREACHABLE'],
@@ -48,7 +48,7 @@ describe('the phrase book', () => {
     vi.stubGlobal('navigator', { onLine: false });
     expect(mapBrowserErrorToCatalog(new TypeError('Failed to fetch')).code).toBe('NET_001');
     // The server answered, so there is a connection.
-    expect(mapBrowserErrorToCatalog(answer(500)).code).toBe('SYS_500');
+    expect(mapBrowserErrorToCatalog(answer(500)).code).toBe('INTERNAL_SERVER_ERROR');
   });
 
   it('keeps the number of the request and hides the technical text', () => {

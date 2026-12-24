@@ -12,8 +12,7 @@ without the website. `tests/test_error_catalog.py` fails when a refusal has no e
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 
-from fastapi import HTTPException, Request, status
-from fastapi.responses import JSONResponse
+from fastapi import HTTPException, status
 from places.actions import NoPlacesYet
 from repairs.actions import UnknownClinic, UnknownRequest
 from repairs.stages import (
@@ -26,7 +25,7 @@ from repairs.stages import (
 
 # Every "no" the rules can give, with the number and the code that go with it.
 REFUSALS: dict[type[Exception], tuple[int, str]] = {
-    NoPlacesYet: (status.HTTP_503_SERVICE_UNAVAILABLE, "SYS_001"),
+    NoPlacesYet: (status.HTTP_503_SERVICE_UNAVAILABLE, "LOCATION_DATA_UNAVAILABLE"),
     UnknownRequest: (status.HTTP_404_NOT_FOUND, "RES_005"),
     UnknownClinic: (status.HTTP_404_NOT_FOUND, "RES_006"),
     RequestFinished: (status.HTTP_422_UNPROCESSABLE_CONTENT, "DOM_001"),
@@ -54,17 +53,6 @@ class Refusal(HTTPException):
         super().__init__(status_code, message, headers)
         self.code = code
         self.details = details
-
-
-async def answer_refusal(request: Request, refusal: Refusal) -> JSONResponse:
-    """Writes the answer. It has the fields of the answer in `failures.py`, except the reference
-    code: nothing broke, so there is nothing to look up in the log.
-    """
-    return JSONResponse(
-        {"code": refusal.code, "message": refusal.detail, "details": refusal.details},
-        status_code=refusal.status_code,
-        headers=refusal.headers,
-    )
 
 
 @contextmanager

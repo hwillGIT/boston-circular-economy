@@ -4,14 +4,16 @@ which department answers which question, and sends every request to the right do
 
 import logging
 
+from api.answers import ERROR_ANSWERS, answer_http_error, answer_invalid_input
 from api.failures import catch_failures
 from api.internal.router import router as clinic_router
 from api.public.impact import router as impact_router
 from api.public.personas import router as persona_router
 from api.public.repair_requests import router as repair_router
 from api.public.router import router as public_router
-from api.refusals import Refusal, answer_refusal
 from fastapi import FastAPI
+from fastapi.exceptions import RequestValidationError
+from starlette.exceptions import HTTPException
 
 # Puts the time in front of every line in the log. `deliver_events.py` writes its lines the same way.
 logging.basicConfig(format="%(asctime)s %(levelname)s %(message)s")
@@ -21,9 +23,12 @@ app = FastAPI(
     title="Boston Circular Economy API",
     description="API for interacting with server-side functionalities",
     version="0.1.0",
+    responses=ERROR_ANSWERS,
 )
 app.middleware("http")(catch_failures)
-app.exception_handler(Refusal)(answer_refusal)
+# Every "no" gets the same five parts, whoever says it.
+app.exception_handler(HTTPException)(answer_http_error)
+app.exception_handler(RequestValidationError)(answer_invalid_input)
 app.include_router(
     public_router,
     prefix="/api/v1",

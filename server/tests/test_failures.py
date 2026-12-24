@@ -1,5 +1,5 @@
 """Breaks the server on purpose, and checks who hears what: the visitor a calm sentence, and the
-log the whole story, with the same reference code in both.
+log the whole story, with the number of the request in both.
 """
 
 import logging
@@ -29,28 +29,28 @@ def broken_server():
 
 
 def test_the_visitor_reads_a_calm_sentence_and_the_log_gets_the_cause(broken_server, caplog):
-    """The reference code is the only thing that both of them have."""
+    """The number of the request is the only thing that both of them have."""
     response = broken_server.get("/api/v1/search")
-    reference = response.json()["request_id"]
+    number = response.json()["request_id"]
     assert response.status_code == 500
     assert response.json() == {
-        "code": "SYS_500",
-        "message": "Something went wrong on our side. Try again in a few minutes.",
-        "request_id": reference,
+        "code": "INTERNAL_SERVER_ERROR",
+        "message": "An unexpected error occurred",
+        "request_id": number,
         "retryable": False,
         "details": None,
     }
-    assert response.headers["X-Request-ID"] == reference
+    assert response.headers["X-Request-ID"] == number
     assert SECRET not in response.text
     [line] = caplog.records
-    assert line.getMessage() == f"Reference {reference}: search failed"
+    assert line.getMessage() == f"Request {number}: search failed"
     assert SECRET in caplog.text and "Traceback" in caplog.text
 
 
-def test_every_failure_gets_a_code_of_its_own(broken_server):
-    """Two visitors with the same code would lead us to the wrong line."""
-    codes = {broken_server.get("/api/v1/search").json()["request_id"] for _ in range(20)}
-    assert len(codes) == 20
+def test_every_request_gets_a_number_of_its_own(broken_server):
+    """Two requests with the same number would lead us to the wrong line."""
+    numbers = {broken_server.get("/api/v1/search").json()["request_id"] for _ in range(20)}
+    assert len(numbers) == 20
 
 
 def test_a_tracking_code_stays_out_of_the_log(broken_server, caplog):

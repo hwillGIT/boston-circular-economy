@@ -1,5 +1,6 @@
 """The routes that anyone may use without a key: finding places, and sending feedback."""
 
+from api.answers import ErrorResponse
 from api.dependencies import CurrentPlaceList
 from api.refusals import Refusal, explains_refusals
 from fastapi import APIRouter, status
@@ -22,7 +23,8 @@ async def ping():
     response_model=SearchResponse,
     responses={
         status.HTTP_503_SERVICE_UNAVAILABLE: {
-            "description": "No places have been loaded yet."
+            "model": ErrorResponse,
+            "description": "No places have been loaded yet.",
         }
     },
 )
@@ -41,7 +43,8 @@ def search(places: CurrentPlaceList):
     status_code=status.HTTP_201_CREATED,
     responses={
         status.HTTP_501_NOT_IMPLEMENTED: {
-            "description": "Feedback submission is not implemented yet."
+            "model": ErrorResponse,
+            "description": "Feedback submission is not implemented yet.",
         }
     },
 )
@@ -52,6 +55,6 @@ async def submit_user_feedback(feedback: FeedbackInput):
     # TODO: Store feedback once the backend database is set up, then return 201.
     raise Refusal(
         status.HTTP_501_NOT_IMPLEMENTED,
-        "SYS_002",
+        "SERVICE_UNAVAILABLE",
         "Feedback submission is not implemented yet.",
     )

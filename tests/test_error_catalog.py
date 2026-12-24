@@ -170,6 +170,14 @@ def test_the_server_decides_about_codes_and_numbers(project):
     assert "httpStatus: 410" in entry(project, "LAMP_UNKNOWN")
 
 
+def test_a_code_made_of_words_counts_as_well(project):
+    """The most common problems have a name in place of a number, such as `INVALID_INPUT`."""
+    write(project, "server/src/api/routes.py", "def switch_on", 'ERROR_CODES = {status.HTTP_429_TOO_MANY_REQUESTS: "TOO_MANY_LAMPS"}\n\n\ndef switch_on')
+    server_editor().complete(project)
+    assert "httpStatus: 429" in entry(project, "SERVER_TOO_MANY_LAMPS")
+    assert server_editor().complete(project) == []
+
+
 @pytest.mark.parametrize(
     ("mistake", "becomes", "name", "words"),
     [

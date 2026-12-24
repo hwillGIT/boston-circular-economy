@@ -117,7 +117,14 @@ describe('isServiceMissing on a fetched failure', () => {
     return isServiceMissing(await fetchJSON('/x').catch((err: unknown) => err));
   };
 
-  it.each([{ detail: 'Not Found' }, '', 'Not Found', '<h1>404</h1>'])(
+  it.each([
+    { detail: 'Not Found' },
+    // How our server says that it does not know the address.
+    { code: 'UNKNOWN_ERROR', message: 'Not Found', request_id: 'r-1', retryable: false, details: null },
+    '',
+    'Not Found',
+    '<h1>404</h1>',
+  ])(
     'reads the 404 body %j as a missing route',
     async (body) => expect(await failure(body)).toBe(true),
   );
@@ -125,8 +132,8 @@ describe('isServiceMissing on a fetched failure', () => {
   it.each([
     { detail: 'Location not found' },
     { detail: [{ msg: 'no such row' }] },
-    // The format our server is moving to.
-    { code: 'UNKNOWN_ERROR', message: 'We do not have a request with this code.', request_id: 'r-1' },
+    // How our server says that it does not have this record.
+    { code: 'RES_005', message: 'We do not have a request with this code.', request_id: 'r-1' },
   ])(
     'reads the 404 body %j as a missing record',
     async (body) => expect(await failure(body)).toBe(false),

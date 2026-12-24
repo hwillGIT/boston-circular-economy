@@ -4,6 +4,7 @@ clinic's requests and no others.
 
 from typing import Annotated
 
+from api.answers import ErrorResponse
 from api.dependencies import NO_DATABASE, CurrentDatabase
 from api.public.repair_requests import UNKNOWN_CODE
 from api.refusals import Refusal, explains_refusals
@@ -42,7 +43,12 @@ def get_clinic(
 # Write this as the type of a parameter, and only a clinic with a working key gets in.
 CurrentClinic = Annotated[Clinic, Depends(get_clinic)]
 # Tells readers of the documentation that a route can answer 401.
-WRONG_KEY = {status.HTTP_401_UNAUTHORIZED: {"description": "The clinic key is missing or wrong."}}
+WRONG_KEY = {
+    status.HTTP_401_UNAUTHORIZED: {
+        "model": ErrorResponse,
+        "description": "The clinic key is missing or wrong.",
+    }
+}
 
 
 @router.get("/repair-requests", responses={**NO_DATABASE, **WRONG_KEY})

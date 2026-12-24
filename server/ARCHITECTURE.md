@@ -58,6 +58,8 @@ A business folder uses the same file names as the others:
     [`errorCatalog.ts`](../client/src/lib/errors/errorCatalog.ts). Visitors read the words in that entry,
     which the product team writes. Its own message is for people who use the API without the website.
     A rule without a code gets one from `scripts/complete_refusals.py`, before the tests run.
+    Every error answer has the same five parts, from the team's work in issue #51: `code`, `message`,
+    `request_id`, `retryable`, and `details`. `api/answers.py` fills them in.
 12. **Every file, class, function, and constant explains itself in everyday words.** (checked by
     `tests/test_comments.py` in the root) [CONTRIBUTING.md](../CONTRIBUTING.md#how-do-i-comment-code) says
     how. Docstrings of routes and of the models they use also appear in the API documentation at `/docs`,
@@ -69,7 +71,7 @@ A business folder uses the same file names as the others:
     went out. Use `event.id` to notice it where that matters.
 15. **Something nobody expected is told twice.** `api/failures.py` stands around the whole server, so a
     route needs no code for it. The visitor reads a calm sentence, and the log gets the whole cause. Both
-    carry the same reference code, which the website keeps off the screen. Never put the cause in the
+    carry the number of the request, which the website keeps off the screen. Never put the cause in the
     answer. The log can repeat what the database said, so only people who look after the site may read it.
 
 ## Names

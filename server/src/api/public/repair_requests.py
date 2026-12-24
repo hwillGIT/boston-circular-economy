@@ -5,6 +5,7 @@ There are no accounts. The tracking code works like the ticket from a dry cleane
 holds it can ask how things are going.
 """
 
+from api.answers import ErrorResponse
 from api.dependencies import NO_DATABASE, CurrentDatabase
 from api.refusals import explains_refusals
 from fastapi import APIRouter, status
@@ -15,7 +16,12 @@ from repairs.models import Clinic, RepairRequestInput, RepairRequestStatus
 router = APIRouter()
 
 # Tells readers of the documentation that a route can answer 404.
-UNKNOWN_CODE = {status.HTTP_404_NOT_FOUND: {"description": "No request has this tracking code."}}
+UNKNOWN_CODE = {
+    status.HTTP_404_NOT_FOUND: {
+        "model": ErrorResponse,
+        "description": "No request has this tracking code.",
+    }
+}
 
 
 @router.get("/clinics", responses=NO_DATABASE)
@@ -29,7 +35,10 @@ def list_clinics(database: CurrentDatabase) -> list[Clinic]:
     status_code=status.HTTP_201_CREATED,
     responses={
         **NO_DATABASE,
-        status.HTTP_404_NOT_FOUND: {"description": "The place does not receive requests here."},
+        status.HTTP_404_NOT_FOUND: {
+            "model": ErrorResponse,
+            "description": "The place does not receive requests here.",
+        },
     },
 )
 @explains_refusals()

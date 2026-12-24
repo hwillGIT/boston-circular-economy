@@ -11,7 +11,8 @@
  * 1. Every error has one entry. The line above it says when the error happens and what the visitor was
  *    doing.
  * 2. The `code` is its name for the people who look after the site. It never changes once it is in use,
- *    like a license plate, so an old log stays readable.
+ *    like a license plate, so an old log stays readable. Four of them, such as `INVALID_INPUT`, are the
+ *    names our server gives to the most common problems. See `server/src/api/answers.py`.
  * 3. The `title`, `message`, and `hint` are what the visitor reads.
  * 4. `explainError.ts` looks up the entry when something goes wrong, and the page shows it.
  *
@@ -61,7 +62,7 @@ export const ERROR_CATALOG = {
 
   /** When: the server refuses a form because a field is missing or wrong, and names no reason. */
   VALIDATION_ERROR: {
-    code: 'VALID_001',
+    code: 'INVALID_INPUT',
     title: 'Something went wrong',
     message: 'Something in the form is missing or not right. Check the fields and try again.',
     nextStep: 'fix',
@@ -93,14 +94,14 @@ export const ERROR_CATALOG = {
   },
   /** When: something breaks on the server that nobody expected. */
   INTERNAL_SERVER_ERROR: {
-    code: 'SYS_500',
+    code: 'INTERNAL_SERVER_ERROR',
     title: 'Something went wrong',
     message: 'Something went wrong on our side. Try again in a few minutes.',
     nextStep: 'retry',
     httpStatus: 500,
   },
   /** When: the server runs, and its database does not answer. */
-  SERVICE_UNAVAILABLE: {
+  DATABASE_UNAVAILABLE: {
     code: 'SYS_503',
     title: 'Something went wrong',
     message: 'This part of the site is not available right now. Try again in a few minutes.',
@@ -826,7 +827,7 @@ export const ERROR_CATALOG = {
   },
   /** When: someone sends feedback, and the server does not take it yet. Our server answers this today. */
   FEEDBACK_NOT_OFFERED: {
-    code: 'SYS_002',
+    code: 'SERVICE_UNAVAILABLE',
     message: 'This server does not accept feedback reports yet. Your text stays in the form.',
     nextStep: 'fix',
     httpStatus: 501,
@@ -846,7 +847,7 @@ export const ERROR_CATALOG = {
 
   /** When: nobody has loaded any places on the server yet. The pages with a list say it in their own words. */
   PLACES_NOT_LOADED_YET: {
-    code: 'SYS_001',
+    code: 'LOCATION_DATA_UNAVAILABLE',
     title: 'Something went wrong',
     message: 'Location data is not available yet.',
     nextStep: 'fix',

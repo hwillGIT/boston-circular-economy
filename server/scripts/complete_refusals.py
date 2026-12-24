@@ -186,9 +186,12 @@ def add_unknown_codes(path: Path, catalog: Catalog) -> None:
     """
     for part in ast.walk(ast.parse(path.read_text())):
         values = part.args if isinstance(part, ast.Call) else getattr(part, "elts", [])
+        if isinstance(part, ast.Dict):
+            # A list such as `ERROR_CODES`, with a number in front of every code.
+            values = [half for pair in zip(part.keys, part.values) for half in pair]
         for place, status in enumerate(values[:-1]):
             number, code = number_in(status), text_in(values[place + 1])
-            if number is None or not re.fullmatch(r"[A-Z]+_\d+", code or ""):
+            if number is None or not re.fullmatch(r"[A-Z]+(?:_[A-Z\d]+)+", code or ""):
                 continue
             known = catalog.numbers().get(code)
             if known is None:
