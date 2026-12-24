@@ -76,6 +76,7 @@ The API and both pipeline jobs read and write the directory in `ETL_DATA_DIR`. T
 
 | Guide | Question it answers |
 | --- | --- |
+| [Design guide](docs/design-guide.md) | What does the whole app look like on the inside, in 14 drawings? |
 | [Architecture](docs/architecture.md) | How do the client and server divide the work, and where does journey state live? |
 | [Data and API](docs/data-and-api.md) | Which calls exist, what do they send, and what happens when one fails? |
 | [Domain and schema](docs/domain-and-schema.md) | What does each project term mean, and which values are allowed? |
